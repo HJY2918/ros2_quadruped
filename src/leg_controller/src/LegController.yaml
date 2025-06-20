@@ -1,0 +1,78 @@
+LegController:
+  update_rate: {
+    type: int,
+    default_value: 1000,
+    description: "Update rate of the controller in Hz.",
+    read_only: true,
+  }
+  joints: {
+    type: string_array,
+    default_value: [],
+    description: "Specifies joints used by the controller. If state joints parameter is defined, then only command joints are defined with this parameter.",
+    read_only: true,
+    validation: {
+      unique<>: null,
+      not_empty<>: null,
+    }
+  }
+  stand_pos: {
+    type: double_array,
+    default_value: [],
+    description: "Stand position of the robot in radians.",
+    read_only: true,
+  }
+  down_pos: {
+    type: double_array,
+    default_value: [],
+    description: "Down position of the robot in radians.",
+    read_only: true,
+  }
+  command_interfaces: {
+    type: string_array,
+    default_value: [],
+    description: "Name of the interface used by the controller on joints and command_joints.",
+    read_only: true,
+  }
+  state_interfaces: {
+    type: string_array,
+    default_value: [],
+    description: ".",
+    read_only: true,
+  }
+  feet_names: {
+    type: string_array,
+    default_value: [],
+    description: "Names of the feet sensor.",
+    read_only: true,
+  }
+  foot_force_name: {
+    type: string,
+    default_value: "",
+    description: "Names of the foot force sensor.",
+    read_only: true,
+  }
+  foot_force_interfaces: {
+    type: string_array,
+    default_value: [],
+    description: "Names of the foot force interfaces.",
+    read_only: true,
+  }
+  imu_name: {
+    type: string,
+    default_value: "",
+    description: "Name of the IMU sensor.",
+    read_only: true,
+  }
+  base_name: {
+    type: string,
+    default_value: "",
+    description: "Name of the base link.",
+    read_only: true,
+  }
+  imu_interfaces: {
+    type: string_array,
+    default_value: [],
+    description: "Name of the IMU interfaces.",
+    read_only: true,
+  }
+ 
