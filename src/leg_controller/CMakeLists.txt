@@ -31,6 +31,7 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
 foreach(Dependency IN ITEMS ${THIS_PACKAGE_INCLUDE_DEPENDS})
   find_package(${Dependency} REQUIRED)
 endforeach()
+# include_directories(${xacro_INCLUDE_DIRS})
 
 
 # set(quad_utils_INCLUDE_DIRS "/home/hjy/quadruped_ws/install/quad_utils/include/quad_utils/")
@@ -44,13 +45,13 @@ generate_parameter_library(LegController_parameters
 
 add_library(${PROJECT_NAME} SHARED
   src/LegController.cpp
+  src/estimators/filter_estimator.cpp
 )
 
 
 target_include_directories(${PROJECT_NAME} PUBLIC
   "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>" # BUILD_INTERFACE:指定编译时包含的头文件目录
   "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>"     # INSTALL_INTERFACE:指定安装时包含的头文件目录
-   ${quad_utils_INCLUDE_DIRS} # Include quad_utils headers
 )
 
 target_link_libraries(${PROJECT_NAME} PUBLIC 
@@ -80,6 +81,10 @@ install(
 install(
         DIRECTORY launch
         DESTINATION share/${PROJECT_NAME}
+)
+install(
+  DIRECTORY config
+  DESTINATION share/${PROJECT_NAME}/
 )
 
 

@@ -64,6 +64,7 @@ controller_interface::CallbackReturn LegController::on_init()
   {
     param_listener_ = std::make_shared<::LegController::ParamListener>(get_node());
     RCLCPP_INFO(get_node()->get_logger(), "Controller Manager Update Rate: %ld Hz", param_listener_->get_params().update_rate);
+    params_ = param_listener_->get_params();
   }
   catch (const std::exception & e)
   {
@@ -71,92 +72,6 @@ controller_interface::CallbackReturn LegController::on_init()
     return controller_interface::CallbackReturn::ERROR;
   }
 
-  return controller_interface::CallbackReturn::SUCCESS;
-}
-
-controller_interface::CallbackReturn LegController::on_configure(
-  const rclcpp_lifecycle::State & /*previous_state*/)
-{
-
-  // Reference Subscriber
-  control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
-      "/control_input", 10, [this](const quad_msgs::msg::Inputs::SharedPtr msg) {
-        // Handle message
-        control_inputs_.command = msg->command;
-        control_inputs_.lx = msg->lx;
-        control_inputs_.ly = msg->ly;
-        control_inputs_.rx = msg->rx;
-        control_inputs_.ry = msg->ry;
-        control_inputs_.roll = msg->roll;
-        control_inputs_.pitch = msg->pitch;
-      });
-
-  robot_description_subscription_ = get_node()->create_subscription<std_msgs::msg::String>(
-      "/robot_description", rclcpp::QoS(rclcpp::KeepLast(1)).transient_local(),
-      [this](const std_msgs::msg::String::SharedPtr msg) {
-        // 回调内容
-        robot_model_  = std::make_shared<quad_utils::QUADKD>(msg->data, params_.feet_names, params_.base_name);
-      });
-
-  params_ = param_listener_->get_params();
-
-  // state_joints_ = params_.joints;
-
-  // topics QoS
-  auto subscribers_qos = rclcpp::SystemDefaultsQoS();
-  subscribers_qos.keep_last(1);
-  subscribers_qos.best_effort();
-
-  // // Reference Subscriber
-  // ref_subscriber_ = get_node()->create_subscription<ControllerReferenceMsg>(
-  //   "~/reference", subscribers_qos,
-  //   std::bind(&LegController::reference_callback, this, std::placeholders::_1));
-
-  // std::shared_ptr<ControllerReferenceMsg> msg = std::make_shared<ControllerReferenceMsg>();
-  // reset_controller_reference_msg(msg, params_.joints);
-  // input_ref_.writeFromNonRT(msg);
-
-  // auto set_slow_mode_service_callback =
-  //   [&](
-  //     const std::shared_ptr<ControllerModeSrvType::Request> request,
-  //     std::shared_ptr<ControllerModeSrvType::Response> response)
-  // {
-  //   if (request->data)
-  //   {
-  //     control_mode_.writeFromNonRT(control_mode_type::SLOW);
-  //   }
-  //   else
-  //   {
-  //     control_mode_.writeFromNonRT(control_mode_type::FAST);
-  //   }
-  //   response->success = true;
-  // };
-
-  // set_slow_control_mode_service_ = get_node()->create_service<ControllerModeSrvType>(
-  //   "~/set_slow_control_mode", set_slow_mode_service_callback,
-  //   rmw_qos_profile_services_hist_keep_all);
-
-  // try
-  // {
-  //   // State publisher
-  //   s_publisher_ =
-  //     get_node()->create_publisher<ControllerStateMsg>("~/state", rclcpp::SystemDefaultsQoS());
-  //   state_publisher_ = std::make_unique<ControllerStatePublisher>(s_publisher_);
-  // }
-  // catch (const std::exception & e)
-  // {
-  //   fprintf(
-  //     stderr, "Exception thrown during publisher creation at configure stage with message : %s \n",
-  //     e.what());
-  //   return controller_interface::CallbackReturn::ERROR;
-  // }
-
-  // // TODO(anyone): Reserve memory in state publisher depending on the message type
-  // state_publisher_->lock();
-  // state_publisher_->msg_.header.frame_id = params_.joints[0];
-  // state_publisher_->unlock();
-
-  RCLCPP_INFO(get_node()->get_logger(), "configure successful");
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
@@ -204,6 +119,124 @@ controller_interface::InterfaceConfiguration LegController::state_interface_conf
   return state_interfaces_config;
 }
 
+controller_interface::CallbackReturn LegController::on_configure(
+  const rclcpp_lifecycle::State & /*previous_state*/)
+{
+  // Reference Subscriber
+  control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
+      "/control_input", 10, [this](const quad_msgs::msg::Inputs::SharedPtr msg) {
+        // Handle message
+        control_inputs_.command = msg->command;
+        control_inputs_.lx = msg->lx;
+        control_inputs_.ly = msg->ly;
+        control_inputs_.rx = msg->rx;
+        control_inputs_.ry = msg->ry;
+        control_inputs_.roll = msg->roll;
+        control_inputs_.pitch = msg->pitch;
+      });
+  
+  
+  // rclcpp::QoS(rclcpp::KeepLast(1)).transient_local()回调函数会在每次接收到新消息时被调用，这里其实只执行了一次
+  robot_description_subscription_ = get_node()->create_subscription<std_msgs::msg::String>(
+      "/robot_description", rclcpp::QoS(rclcpp::KeepLast(1)).transient_local(),
+      [this](const std_msgs::msg::String::SharedPtr msg) {
+        robot_model_ = std::make_shared<quad_utils::QUADKD>(msg->data, params_.feet_names, params_.base_name);
+        filter_estimator_ = std::make_shared<FilterEstimator>(get_node(), robot_model_);
+      });
+  
+  
+    
+  // 初始化
+  last_joint_state_msg_.name.resize(12);
+  last_joint_state_msg_.position.resize(12);
+  last_joint_state_msg_.velocity.resize(12);
+  last_joint_state_msg_.effort.resize(12);
+  last_contact_msg_.leg_contacts.resize(4);
+  last_robot_state_msg_.feet.feet.resize(4);
+
+
+  // topics QoS
+  auto subscribers_qos = rclcpp::SystemDefaultsQoS();
+  subscribers_qos.keep_last(1);
+  subscribers_qos.best_effort();
+
+  // // Reference Subscriber
+  // ref_subscriber_ = get_node()->create_subscription<ControllerReferenceMsg>(
+  //   "~/reference", subscribers_qos,
+  //   std::bind(&LegController::reference_callback, this, std::placeholders::_1));
+
+  // std::shared_ptr<ControllerReferenceMsg> msg = std::make_shared<ControllerReferenceMsg>();
+  // reset_controller_reference_msg(msg, params_.joints);
+  // input_ref_.writeFromNonRT(msg);
+
+
+  // // ---------------------------------------------------------服务-----------------------------------
+  // auto set_slow_mode_service_callback =
+  //   [&](
+  //     const std::shared_ptr<ControllerModeSrvType::Request> request,
+  //     std::shared_ptr<ControllerModeSrvType::Response> response)
+  // {
+  //   if (request->data)
+  //   {
+  //     control_mode_.writeFromNonRT(control_mode_type::SLOW);
+  //   }
+  //   else
+  //   {
+  //     control_mode_.writeFromNonRT(control_mode_type::FAST);
+  //   }
+  //   response->success = true;
+  // };
+
+  // set_slow_control_mode_service_ = get_node()->create_service<ControllerModeSrvType>(
+  //   "~/set_slow_control_mode", set_slow_mode_service_callback,
+  //   rmw_qos_profile_services_hist_keep_all);
+  // // ------------------------------------------------------------------------------------------------
+
+  try
+  {
+    // State publisher
+    // robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("robot_state_topic", 10);
+    // 创建一个实时发布者
+    robot_s_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", rclcpp::SystemDefaultsQoS());
+    robot_state_publisher_ = std::make_unique<RobotStatePublisher>(robot_s_publisher_);
+    // robot_state_publisher_ = std::make_unique<quad_msgs::msg::RobotState>(robot_state_publisher_);
+  }
+  catch (const std::exception & e)
+  {
+    fprintf(
+      stderr, "Exception thrown during publisher creation at configure stage with message : %s \n",
+      e.what());
+    return controller_interface::CallbackReturn::ERROR;
+  }
+
+  // TODO(anyone): Reserve memory in state publisher depending on the message type
+  // robot_state_publisher_->lock();
+  // robot_state_publisher_->unlock();
+  
+  // try
+  // {
+  //   // State publisher
+  //   s_publisher_ =
+  //     get_node()->create_publisher<ControllerStateMsg>("~/state", rclcpp::SystemDefaultsQoS());
+  //   state_publisher_ = std::make_unique<ControllerStatePublisher>(s_publisher_);
+  // }
+  // catch (const std::exception & e)
+  // {
+  //   fprintf(
+  //     stderr, "Exception thrown during publisher creation at configure stage with message : %s \n",
+  //     e.what());
+  //   return controller_interface::CallbackReturn::ERROR;
+  // }
+
+  // // TODO(anyone): Reserve memory in state publisher depending on the message type
+  // state_publisher_->lock();
+  // state_publisher_->msg_.header.frame_id = params_.joints[0];
+  // state_publisher_->unlock();
+
+  RCLCPP_INFO(get_node()->get_logger(), "configure successful");
+  return controller_interface::CallbackReturn::SUCCESS;
+}
+
 // void LegController::reference_callback(const std::shared_ptr<ControllerReferenceMsg> msg)
 // {
 //   if (msg->joint_names.size() == params_.joints.size())
@@ -219,40 +252,9 @@ controller_interface::InterfaceConfiguration LegController::state_interface_conf
 //   }
 // }
 
-std::vector<hardware_interface::CommandInterface> LegController::on_export_reference_interfaces()
-{
-  reference_interfaces_.resize(params_.joints.size() * params_.command_interfaces.size(), std::numeric_limits<double>::quiet_NaN());
-
-  std::vector<hardware_interface::CommandInterface> reference_interfaces;
-  reference_interfaces.reserve(reference_interfaces_.size());
-
-  size_t i = 0;
-  for (const auto & joint : params_.joints)
-  {
-    for (const auto & command_interface : params_.command_interfaces)
-    {
-      reference_interfaces.push_back(hardware_interface::CommandInterface(
-      get_node()->get_name(), joint + "/" + command_interface,
-      &reference_interfaces_[i]));
-      ++i;
-    }
-  }
-
-  return reference_interfaces;
-}
-
-bool LegController::on_set_chained_mode(bool chained_mode)
-{
-  // Always accept switch to/from chained mode
-  return true || chained_mode;
-}
-
 controller_interface::CallbackReturn LegController::on_activate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
-  // Set default value in command
-  // reset_controller_reference_msg(*(input_ref_.readFromRT()), state_joints_);
-
   // clear out vectors in case of restart
   joint_torque_command_interface_.clear();
   joint_position_command_interface_.clear();
@@ -298,34 +300,27 @@ controller_interface::CallbackReturn LegController::on_activate(
     }
   }
 
-
-
-
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
-controller_interface::CallbackReturn LegController::on_deactivate(
-  const rclcpp_lifecycle::State & /*previous_state*/)
-{
-  release_interfaces();
-  return controller_interface::CallbackReturn::SUCCESS;
-}
+
+
 
 controller_interface::return_type LegController::update_reference_from_subscribers()
 {
-
-  if (robot_model_ == nullptr || robot_model_.mass_ == 0)
+  rclcpp::Time now = get_node()->now();
+  if (robot_model_ == nullptr ||filter_estimator_ == nullptr)
   {
-    RCLCPP_ERROR(get_node()->get_logger(), "Robot model is not initialized. Cannot update reference.");
+    // RCLCPP_ERROR(get_node()->get_logger(), "Robot model or filter is not initialized.");
     return controller_interface::return_type::OK;
   }
+  // RCLCPP_INFO(get_node()->get_logger(), "Robot mass: %f kg", robot_model_->mass_);
   
-  // 读取机器人的状态
+  // 接收传感器数据
+  recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+  // 更新RobotState消息
+  filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
   
-
-
-
-
 
   // auto current_ref = input_ref_.readFromRT();
 
@@ -340,13 +335,13 @@ controller_interface::return_type LegController::update_reference_from_subscribe
   //     (*current_ref)->displacements[i] = std::numeric_limits<double>::quiet_NaN();
   //   }
   // }
-  RCLCPP_INFO(get_node()->get_logger(), "update_reference_from_subscribers successful");
+  // RCLCPP_INFO(get_node()->get_logger(), "update_reference_from_subscribers successful");
 
   return controller_interface::return_type::OK;
 }
 
 controller_interface::return_type LegController::update_and_write_commands(
-  const rclcpp::Time & time, const rclcpp::Duration & /*period*/)
+  const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/)
 {
   // TODO(anyone): depending on number of interfaces, use definitions, e.g., `CMD_MY_ITFS`,
   // instead of a loop
@@ -364,15 +359,107 @@ controller_interface::return_type LegController::update_and_write_commands(
   //   }
   // }
 
-  // if (state_publisher_ && state_publisher_->trylock())
-  // {
-  //   state_publisher_->msg_.header.stamp = time;
-  //   state_publisher_->msg_.set_point = command_interfaces_[CMD_MY_ITFS].get_value();
-
-  //   state_publisher_->unlockAndPublish();
-  // }
-  RCLCPP_INFO(get_node()->get_logger(), "update_and_write_commands successful");
+  if (robot_state_publisher_ && robot_state_publisher_->trylock())
+  {
+    robot_state_publisher_->msg_ = last_robot_state_msg_;
+    robot_state_publisher_->unlockAndPublish(); // 解锁并发布消息
+  }
+  // RCLCPP_INFO(get_node()->get_logger(), "update_and_write_commands successful");
   return controller_interface::return_type::OK;
+}
+
+
+std::vector<hardware_interface::CommandInterface> LegController::on_export_reference_interfaces()
+{
+  reference_interfaces_.resize(params_.joints.size() * params_.command_interfaces.size(), std::numeric_limits<double>::quiet_NaN());
+
+  std::vector<hardware_interface::CommandInterface> reference_interfaces;
+  reference_interfaces.reserve(reference_interfaces_.size());
+
+  size_t i = 0;
+  for (const auto & joint : params_.joints)
+  {
+    for (const auto & command_interface : params_.command_interfaces)
+    {
+      reference_interfaces.push_back(hardware_interface::CommandInterface(
+      get_node()->get_name(), joint + "/" + command_interface,
+      &reference_interfaces_[i]));
+      ++i;
+    }
+  }
+
+  return reference_interfaces;
+}
+
+bool LegController::on_set_chained_mode(bool chained_mode)
+{
+  // Always accept switch to/from chained mode
+  return true || chained_mode;
+}
+
+void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_msg,
+                    sensor_msgs::msg::Imu& imu_msg,
+                    quad_msgs::msg::ContactMode& contact_msg_)
+{
+  if (!joint_state_msg.position.empty()) {
+        rclcpp::Time now = get_node()->now();
+        joint_state_msg.header.stamp = now;
+        imu_msg.header.stamp = now;
+        contact_msg_.header.stamp = now;
+        // 读取机器人的状态
+        for (int i = 0; i < 12; i++) {
+            joint_state_msg.position[i] = joint_position_state_interface_[i].get().get_value();
+            joint_state_msg.velocity[i] = joint_velocity_state_interface_[i].get().get_value();
+            joint_state_msg.effort[i] = joint_effort_state_interface_[i].get().get_value();
+        }
+        // RCLCPP_INFO(get_node()->get_logger(), "Update joint state successfully!");  
+
+        imu_msg.orientation.w = imu_state_interface_[0].get().get_value(); // 实数部分
+        imu_msg.orientation.x = imu_state_interface_[1].get().get_value();  
+        imu_msg.orientation.y = imu_state_interface_[2].get().get_value();
+        imu_msg.orientation.z = imu_state_interface_[3].get().get_value();
+        imu_msg.angular_velocity.x = imu_state_interface_[4].get().get_value();
+        imu_msg.angular_velocity.y = imu_state_interface_[5].get().get_value();
+        imu_msg.angular_velocity.z = imu_state_interface_[6].get().get_value();
+        imu_msg.linear_acceleration.x = imu_state_interface_[7].get().get_value();
+        imu_msg.linear_acceleration.y = imu_state_interface_[8].get().get_value();
+        imu_msg.linear_acceleration.z = imu_state_interface_[9].get().get_value();
+        
+        double footforce;
+        for (int i = 0; i < 4; i++) // FR FL RR RL
+        {
+          footforce = foot_state_interface_[i].get().get_value();
+          RCLCPP_INFO(get_node()->get_logger(), "foot force %d: %f", i, footforce);
+          // RCLCPP_INFO(get_node()->get_logger(), "foot force %d: %f", i, footforce);
+          contact_msg_.leg_contacts[i].header.stamp = now;
+          contact_msg_.leg_contacts[i].contact_forces = footforce;
+          if (footforce > 16) // 根据宇树传感器读数确定的
+          {
+            contact_msg_.leg_contacts[i].contact_state = true; // 足端接触
+            contact_msg_.leg_contacts[i].contact_prob = 0.0;  // Todo:待修改，根据波形计算
+           
+          }
+          else
+          {
+            contact_msg_.leg_contacts[i].contact_state = false; // 足端未接触
+            contact_msg_.leg_contacts[i].contact_prob = 1.0;  // Todo:待修改
+          }
+        }
+  } else {
+      RCLCPP_WARN(get_node()->get_logger(), "Received empty sensor messages.");
+      return;
+  }
+  
+
+}
+
+
+
+controller_interface::CallbackReturn LegController::on_deactivate(
+  const rclcpp_lifecycle::State & /*previous_state*/)
+{
+  release_interfaces();
+  return controller_interface::CallbackReturn::SUCCESS;
 }
 
 }  // namespace leg_controller

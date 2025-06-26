@@ -43,6 +43,7 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
 add_library(${PROJECT_NAME} SHARED
   src/quadrobot/quad_kd.cpp
   src/mathtools/math_utils.cpp
+  src/mathtools/matrix_utils.cpp
 )
 
 # 包含头文件目录

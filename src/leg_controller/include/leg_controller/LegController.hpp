@@ -38,8 +38,13 @@
 #include <quad_msgs/msg/robot_plan.hpp> // 引入机器人规划消息
 #include <quad_msgs/msg/robot_state.hpp> // 引入机器人状态消息
 
-#include <quad_utils/quadrobot/quad_kd.hpp>
+#include <sensor_msgs/msg/imu.hpp> // 引入IMU消息
+#include <quad_msgs/msg/contact_mode.hpp> // 引入接触模式消息
+// #include <quad_msgs/msg/leg_contact_mode.hpp> // 引入腿部接触模式消息
 
+#include <quad_utils/quadrobot/quad_kd.hpp>
+#include "leg_controller/estimators/filter_estimator.hpp"
+// #include <xacro/xacro.hpp>
 #include <std_msgs/msg/string.hpp>
 
 #include <cmath>
@@ -98,8 +103,6 @@ protected:
   std::shared_ptr<::LegController::ParamListener> param_listener_;
   ::LegController::Params params_;
 
-  // std::vector<std::string> state_joints_;
-
   // // Command subscribers and Controller State publisher
   // rclcpp::Subscription<ControllerReferenceMsg>::SharedPtr ref_subscriber_ = nullptr;
   // realtime_tools::RealtimeBuffer<std::shared_ptr<ControllerReferenceMsg>> input_ref_;
@@ -107,22 +110,37 @@ protected:
   // rclcpp::Service<ControllerModeSrvType>::SharedPtr set_slow_control_mode_service_;
   // realtime_tools::RealtimeBuffer<control_mode_type> control_mode_;
 
-  // using ControllerStatePublisher = realtime_tools::RealtimePublisher<ControllerStateMsg>;
 
-  // rclcpp::Publisher<ControllerStateMsg>::SharedPtr s_publisher_;
-  // std::unique_ptr<ControllerStatePublisher> state_publisher_;
+  //----------------------------------订阅消息-------------------------------------------------
+  rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_;          // 订阅用户控制输入
+  quad_msgs::msg::Inputs control_inputs_;                                                       // 用户控制输入消息
+  // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::Inputs>> control_inputs_;      // 用户控制输入消息, 实时和非实时线程之间共享数据
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_;       // 订阅机器人描述信息 .urdf / .xml
+  rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr robot_plan_subscription_;          // 订阅机器人的规划消息（包括：RobotState, GRF）
+  quad_msgs::msg::RobotPlan robot_plan_msg_;                                                    // 机器人规划消息               
+  // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::RobotPlan>> robot_plan_msg_;   // 机器人规划消息, 实时和非实时线程之间共享数据
+                                             
+  sensor_msgs::msg::JointState last_joint_state_msg_;                                           // 最新传感器关节数据
+  sensor_msgs::msg::Imu last_imu_msg_;                                                          // 最新传感器IMU数据
+  quad_msgs::msg::ContactMode last_contact_msg_;                                                // 最新足端传感器数据
+
+  //------------------------------------------------------------------------------------------
 
 
-  // 机器人描述订阅者，用于接收机器人描述信息
-  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_;
-  // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
-  std::shared_ptr<quad_utils::QUADKD> robot_model_; 
-  
+  //---------------------------------发布消息--------------------------------------------------
+  using RobotStatePublisher = realtime_tools::RealtimePublisher<quad_msgs::msg::RobotState>;
+  std::shared_ptr<RobotStatePublisher> robot_state_publisher_;                                  // 机器人状态发布者，用于实时发布机器人状态
+  std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::RobotState>> robot_s_publisher_;                               
+  // rclcpp::Publisher<quad_msgs::msg::RobotState>::SharedPtr robot_state_publisher_;              // 机器人状态发布者，用于发布机器人状态
+  quad_msgs::msg::RobotState last_robot_state_msg_;                                             // 机器人状态消息
 
-  // 命令订阅者，用于接收控制输入
-  rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_;
-  // 用户控制输入消息
-  quad_msgs::msg::Inputs control_inputs_;
+
+  //------------------------------------------------------------------------------------------
+
+
+  std::shared_ptr<quad_utils::QUADKD> robot_model_;                                             // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
+  std::shared_ptr<FilterEstimator> filter_estimator_;                                           // 机器人状态滤波器
+  // std::string last_robot_description = "";
 
   // // 地面反作用力数组订阅者，用于接收地面反作用力数据
   // rclcpp::Subscription<quad_msgs::msg::GRFArray>::SharedPtr grf_array_subscription_;
@@ -139,17 +157,7 @@ protected:
   // quad_msgs::msg::MotorCommand motor_command_msg_;
 
 
-  // 机器人状态发布者，用于发布机器人状态(滤波之后的机器人实际状态RobotState：位置/速度，姿态/角速度，关节位置/速度，足端的位置/速度/加速度/接触状态)
-  rclcpp::Publisher<quad_msgs::msg::RobotState>::SharedPtr robot_state_publisher_;
-  // 机器人状态消息
-  quad_msgs::msg::RobotState robot_state_msg_;
-
-  // 机器人规划订阅者，用于订阅机器人的规划消息（包括：RobotState, GRF）
-  rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr robot_plan_subscription_;
-  // 机器人规划消息
-  quad_msgs::msg::RobotPlan robot_plan_msg_;
-
-
+  //-------------------------------------------------------命令接口------------------------------------------------------------------
   // 命令接口，写入命令
   std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface> >
   joint_torque_command_interface_; // 力矩接口
@@ -162,6 +170,17 @@ protected:
   std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface> >
   joint_kd_command_interface_; // 速度增益接口
 
+  // 控制器命令接口映射，用于将命令接口与命令类型关联
+  std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*>
+      command_interface_map_ = { { "effort", &joint_torque_command_interface_ },
+                                 { "position", &joint_position_command_interface_ },
+                                 { "velocity", &joint_velocity_command_interface_ },
+                                 { "kp", &joint_kp_command_interface_ },
+                                 { "kd", &joint_kd_command_interface_ } };
+  //-----------------------------------------------------------------------------------------------------------------------------
+
+
+  //-------------------------------------------------------状态接口------------------------------------------------------------------
   // 状态接口，可以读取
   std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface> >
   joint_effort_state_interface_; // 力矩状态接口
@@ -170,25 +189,17 @@ protected:
   std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface> >
   joint_velocity_state_interface_; // 速度状态接口
 
-  std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface> >
-  imu_state_interface_; // IMU状态接口
-
-  std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface> >
-  foot_state_interface_; // 足端作用力状态接口
-
-  // 控制器命令接口映射，用于将命令接口与命令类型关联
-  std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface>>*>
-      command_interface_map_ = { { "effort", &joint_torque_command_interface_ },
-                                 { "position", &joint_position_command_interface_ },
-                                 { "velocity", &joint_velocity_command_interface_ },
-                                 { "kp", &joint_kp_command_interface_ },
-                                 { "kd", &joint_kd_command_interface_ } };
-
   //  状态接口映射，用于将状态接口与状态类型关联
   std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface>>*>
       state_interface_map_ = { { "position", &joint_position_state_interface_ },
                                { "effort", &joint_effort_state_interface_ },
                                { "velocity", &joint_velocity_state_interface_ } };
+  
+  std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface> >
+  imu_state_interface_; // IMU状态接口
+  std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface> >
+  foot_state_interface_; // 足端作用力状态接口
+  //-----------------------------------------------------------------------------------------------------------------------------
 
   // double update_frequency_;
 
@@ -197,7 +208,9 @@ protected:
 
   bool on_set_chained_mode(bool chained_mode) override;
 
-  // void update_state_from_state_interface_() override;
+  void recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_msg,
+                    sensor_msgs::msg::Imu& imu_msg,
+                    quad_msgs::msg::ContactMode& contact_msg_);
 
 // private:
 //   // callback for topic interface

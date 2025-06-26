@@ -13,7 +13,6 @@ package_description = "go2_description"
 
 
 def launch_setup(context, *args, **kwargs):
-    # package_description = context.launch_configurations['pkg_description']
     # 获取package_description的路径
     pkg_path = os.path.join(get_package_share_directory(package_description))
     # 获取机器人urdf描述的robot.xacro文件的路径
@@ -41,7 +40,7 @@ def launch_setup(context, *args, **kwargs):
             {
                 'publish_frequency': 20.0,                  # TF 发布频率，单位 Hz
                 'use_tf_static': True,                      # 是否使用静态 TF    
-                'robot_description': robot_description,     # 机器人描述，一般是 URDF XML 字符串, .xacro 文件中定义好了硬件接口
+                'robot_description': robot_description,     # 机器人描述，一般是 URDF XML 字符串, .xacro 文件中定义好了硬件接口, 用于rivz显示
                 'ignore_timestamp': True                    # 是否忽略消息时间戳
             }
         ],
@@ -56,17 +55,29 @@ def launch_setup(context, *args, **kwargs):
         ]
     )
 
+    # 获取leg_controller的参数文件路径
+    leg_controller_params = PathJoinSubstitution(
+        [
+            FindPackageShare("leg_controller"),  # 包名
+            "config",
+            "leg_controller.yaml",
+        ]
+    )
+
     # 创建controller_manager节点
     controller_manager = Node(
         package="controller_manager",       # 节点所属的ROS2包
         executable="ros2_control_node",     # 要执行的程序，可理解为控制器管理器主进程
-        parameters=[robot_control],     # 传入的参数，一般是一个包含控制器配置的字典或yaml文件路径
+        parameters=[
+            robot_control,
+            leg_controller_params
+            ],     # 传入的参数，一般是一个包含控制器配置的字典或yaml文件路径
         output="both",                      # 输出到屏幕和日志文件  
         remappings=[
-            ("~/robot_description", "/robot_description"),  
+            ("~/robot_description", "/robot_description")
         ],
     )
-    # remappings把节点内部的 ~robot_description（节点私有命名空间下的参数）映射到全局 /robot_description，保证所有节点读取同一个机器人描述。
+    # remappings把节点内部的 ~/robot_description（节点私有命名空间下的参数）映射到全局 /robot_description，保证所有节点读取同一个机器人描述。
 
 
     # 创建joint_state_publisher节点
@@ -85,10 +96,11 @@ def launch_setup(context, *args, **kwargs):
                    "--controller-manager", "/controller_manager"],
     )
 
-    # 创建mit_controller节点
+
+    # 创建leg_controller节点
     leg_controller = Node(
         package="controller_manager",
-        executable="spawner",
+        executable="spawner", 
         arguments=["leg_controller", 
                    "--controller-manager", "/controller_manager"],
         output="screen"

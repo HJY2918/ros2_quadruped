@@ -23,7 +23,8 @@ template <typename T>
 using RotMat = typename Eigen::Matrix<T, 3, 3>;
 
 // Identity Matrix
-#define I3 Eigen::MatrixXd::Identity(3, 3)
+const Eigen::Matrix3d I3 = Eigen::Matrix3d::Identity();
+const Eigen::MatrixXd I12 = Eigen::MatrixXd::Identity(12, 12);
 
 // 2x1 Vector
 template <typename T>
@@ -36,6 +37,9 @@ using Vec3 = typename Eigen::Matrix<T, 3, 1>;
 // 4x1 Vector
 template <typename T>
 using Vec4 = typename Eigen::Matrix<T, 4, 1>;
+
+template <typename T>
+using Mat2 = typename Eigen::Matrix<T, 2, 2>;
 
 template <typename T>
 using Mat3 = typename Eigen::Matrix<T, 3, 3>;

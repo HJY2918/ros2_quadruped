@@ -273,6 +273,33 @@ void QUADKD::get_footPositions(
     }
 }
 
+
+void QUADKD::get_foot2BPositions(VecM<double, 3> EE_pos[4],
+    const StateType &x)
+{
+    // 直接从 x 中取出数据并赋值给临时变量
+    VecM<double, nq> q_temp = x.head<nq>();  // 取出头部前 nq 个元素，并赋给非 const 临时变量
+    VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
+    // 身体的位姿/速度和角速度设为0
+    q_temp.head<np>().setZero();  
+    v_temp.head<6>().setZero();
+    pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp);
+    for (size_t i = 0; i < 4; i++)
+    {
+        pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
+        EE_pos[i] = pin_data.oMf[contactFootFrameIds[i]].translation().head<3>();
+        // pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
+        //  // 获取身体坐标系到世界坐标系的变换矩阵 0T1
+        // Eigen::Affine3d body_in_world = pin_data.oMf[bodyFrameId];
+        // // 获取足端相对于世界坐标系的变换矩阵 0T2 = 0T1 * 1T2
+        // Eigen::Affine3d foot_in_world = pin_data.oMf[contactFootFrameIds[i]];
+        // // 计算足端相对于身体坐标系的变换 1T2 = 0T1_inv * 0T2   
+        // Eigen::Affine3d foot_in_body = body_in_world.inverse() * foot_in_world;
+        // // 获取相对于身体坐标系的足端位置
+        // EE_pos[i] = foot_in_body.translation().head<3>();
+    }
+}
+
 void QUADKD::get_footVelocities(
     VecM<double,3> EE_vel[4], 
     const StateType &x)
@@ -287,6 +314,26 @@ void QUADKD::get_footVelocities(
         EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED).toVector().head(3);        
     }
 }
+
+void QUADKD::get_foot2BVelocities(
+    VecM<double,3> EE_vel[4],
+    const StateType &x)
+{
+    // 直接从 x 中取出数据并赋值给临时变量
+    VecM<double, nq> q_temp = x.head<nq>();  // 取出头部前 nq 个元素，并赋给非 const 临时变量
+    VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
+    // 身体的位姿/速度和角速度设为0
+    q_temp.head<np>().setZero();  
+    v_temp.head<6>().setZero();
+    
+    pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp);
+    for (size_t i = 0; i < 4; i++)
+    {
+        pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);        
+        EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED).toVector().head(3);  
+    }
+}
+
 
 
 
@@ -646,33 +693,31 @@ void QUADKD::get_footJacobians(
 void QUADKD::printModelInfo()
 {
     // Print model information
-    std::cout << "--------------- Model Information -----------------\n";
-    std::cout << "Robot name: " << pin_model.name << " \n";
-    std::cout << "Number of joints: " << pin_model.njoints << " \n";
-    std::cout << "Number of bodies: " << pin_model.nbodies << " \n";
-    std::cout << "Number of position variables nq: " << pin_model.nq << " \n";
-    std::cout << "Number of velocity variables nv: " << pin_model.nv << " \n"
-              << " \n";
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "--------------- Model Information -----------------");
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Robot name: %s", pin_model.name.c_str());
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Number of joints: %d", pin_model.njoints);
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Number of bodies: %d", pin_model.nbodies);
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Number of position variables nq: %d", pin_model.nq);
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Number of velocity variables nv: %d", pin_model.nv);
 
-    std::cout << "--------------- Joint Information -----------------\n";
-    for (int j(0); j < pin_model.njoints; ++j)
-    {
-        std::cout << "Joint " << j << " name: " << pin_model.names[j] << std::endl;
+    // 打印关节信息
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "--------------- Joint Information -----------------");
+    for (int j = 0; j < pin_model.njoints; ++j) {
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Joint %d name: %s", j, pin_model.names[j].c_str());
     }
 
-    // std::cout << "--------------- Frame Information -----------------\n";
-    // for (const auto &frame : pin_model.frames)
-    // {
-    //     std::cout << "Frame id: " << pin_model.getFrameId(frame.name) << " Frame name: " << frame.name << std::endl;
-    // }
+    // 打印帧信息
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "--------------- Frame Information -----------------");
+    for (const auto& frame : pin_model.frames) {
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Frame id: %ld Frame name: %s", pin_model.getFrameId(frame.name), frame.name.c_str());
+    }
 
-    // // // Print contact information
-    // std::cout << "--------------- Current Contact Information -----------------\n";
-    // std::cout << "Numner of contacts: " << N_contacts << "\n";
-    // for (const auto & f : contactFrameIds_cur)
-    // {
-    //     std::cout << "contactFrameId = " << f << " frameName: " << pin_model.frames[f].name << " \n";
-    // }
+    // 打印接触信息
+    RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "--------------- Current Contact Information -----------------");
+    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Number of contacts: %d", N_contacts);
+    for (const auto& f : contactFootFrameIds) {
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "contactFrameId = %ld frameName: %s", f, pin_model.frames[f].name.c_str());
+    }
 }
 
 
@@ -684,8 +729,6 @@ bool QUADKD::worldToFootIK_WorldFrame(int leg_index,
 {
     // 计算脚的位置在腿基坐标系中的位置
     Vec3<double> foot_pos_legbase;
-    // // 首先，我们需要通过浮动基的状态获取当前腿的位置和速度
-    // int base_index = 6 + 3 * leg_index;  // 计算出该腿在x中的位置（位置的索引）
 
     // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
     pinocchio::forwardKinematics(pin_model, pin_data, x.head<nq>());
@@ -719,7 +762,7 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
                                        const Vec3<double> &foot_pos_legbase,
                                        Vec3<double> &joint_state)
 {
-    int base_index = 6 + 3 * leg_index; // 腿leg_index的index
+    int base_index = int(np) + 3 * leg_index; // 腿leg_index的index
 
     KDL::Frame frame_leg;
     frame_leg.p = KDL::Vector(foot_pos_legbase[0], foot_pos_legbase[1], foot_pos_legbase[2]);
@@ -826,22 +869,22 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
     auto t_ik = std::chrono::steady_clock::now();
 
     // Compute joint velocities using Jacobian
-    DMat<double> jacobian(12, 18); // 12 rows for 4 feet, 18 columns for full state
+    DMat<double> jacobian(nu, nq); // nu = 12 rows for 4 feet, nq = 19 columns for full state
     jacobian.setZero();
     MatMN<double, 3, nq> J_EE[4];
     get_footJacobians(J_EE, x);
     for (int i = 0; i < 4; i++) {
-        jacobian.block(3 * i, 0, 3, 18) = J_EE[i];
+        jacobian.block(3 * i, 0, 3, nq) = J_EE[i];
     } 
     
     auto t_jacob = std::chrono::steady_clock::now();
 
-    joint_velocities = jacobian.rightCols(12).colPivHouseholderQr().solve(
-            foot_velocities - jacobian.leftCols(6) * x.head(6));
+    joint_velocities = jacobian.rightCols(nu).colPivHouseholderQr().solve(
+            foot_velocities - jacobian.leftCols(np) * x.head(np));
     
     auto t_ik_vel = std::chrono::steady_clock::now();
 
-    torques = -jacobian.leftCols(12).transpose() * grfs;
+    torques = -jacobian.rightCols(nu).transpose() * grfs;
 
     auto t_id = std::chrono::steady_clock::now();
 

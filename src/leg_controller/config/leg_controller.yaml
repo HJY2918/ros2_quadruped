@@ -1,0 +1,26 @@
+leg_controller:
+  ros__parameters:
+    publish_rate: 500
+    filter_time_constant: 0.002 # s
+
+    # Complementary filter coefficients in state-space form(互补滤波器)
+    # which can be computed by c2d(1/s*(1-G(s))) and c2d(s*G(s)),
+    # where G(s) is a second-order low-pass filter
+    # low_pass_a: [1.863081589528582, -0.871860350323577, 1.0, 0.0]
+    # low_pass_b: [2.0, 0.0]
+    # low_pass_c: [1.469526956982712, -1.476621472298373]
+    # low_pass_d: [1.616290836790004]
+    # high_pass_a: [1.901347508294054, -0.905986628426631, 1.0, 0.0]
+    # high_pass_b: [0.062500000000000, 0.0]
+    # high_pass_c: [0.031912805108981, -0.028979795079613]
+    # high_pass_d: [0.0009996017974875904]
+
+    # 低通滤波器
+    # omega = 2 * 3.1414926 * 3.0;  % 截止频率（rad/s） 2 * PI * fc , fc = 3
+    # xi = 0.7;         % 阻尼比
+    # T = 0.002;        % 采样时间（秒）
+    low_pass_a: [1.947213504398997, -0.948597620358423, 1.0, 0.0]
+    low_pass_b: [0.031250000000000, 0.0]
+    low_pass_c: [0.043707209653614, 0.0005691748321151810]
+    low_pass_d: [0.0003460289898565821]
+

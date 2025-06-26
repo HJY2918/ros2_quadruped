@@ -27,18 +27,27 @@
 #include <kdl/chain.hpp>
 #include <kdl/chainiksolverpos_lma.hpp>
 #include <kdl_parser/kdl_parser.hpp>
-
+// #include "xacro/xacro.hpp"
 
 // 参考https://github.com/ROAM-Lab-ND/CAFE-MPC/blob/main/MHPC/MHPC-Trajopt/WBM.cpp
 
 namespace quad_utils
 {
     // Whole-Body state: eul, pos, omega_body, vel, qJ, qdJ
-    const size_t xs = 36;
+    // const size_t xs = 36;
+    // const size_t us = 12;
+    // const size_t ys = 12;
+    // const size_t nu = 12; // number of actuated joints
+    // const size_t nq = 18; // number of generalized joints (+6浮动基自由度)
+    // const size_t nv = 18; // number of generalized velocity
+    
+    // Whole-Body state: quat, pos, omega_body, vel, qJ, qdJ
+    const size_t np = 7;
+    const size_t xs = 37;
     const size_t us = 12;
     const size_t ys = 12;
     const size_t nu = 12; // number of actuated joints
-    const size_t nq = 18; // number of generalized joints(+6浮动基自由度)
+    const size_t nq = 19; // number of generalized joints (+7浮动基自由度)
     const size_t nv = 18; // number of generalized velocity
 
     
@@ -65,11 +74,16 @@ public:
         const std::string &base_name, 
         double BG_alpha_in=10)
     {
+        // 解析 xacro 文件
+        // std::string urdf = xacro::process_xacro_string(robot_description);
+
         // Initialize the model and data
-        pinocchio::urdf::buildModel(robot_description, pin_model);
+        pinocchio::JointModelFreeFlyer root_joint; // 浮动基
+        pinocchio::urdf::buildModelFromXML(robot_description, root_joint, pin_model);
         pin_data = pinocchio::Data(pin_model);
         BG_alpha = BG_alpha_in;
 
+        bodyFrameId = pin_model.getFrameId(base_name);
         fr_idx = pin_model.getFrameId(feet_names[0]);
         fl_idx = pin_model.getFrameId(feet_names[1]);
         rr_idx = pin_model.getFrameId(feet_names[2]);
@@ -104,6 +118,7 @@ public:
             mass_ += inertia.mass();
         }
 
+        printModelInfo();
         // dv_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dv_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
@@ -191,7 +206,7 @@ public:
      * @param EE_XY: (update) XY positions for all foot
      * @param x: (input) state vector
      */
-    void get_footXYPositions(VecM<double,8>& EE_XY,
+    void get_footXYPositions(VecM<double, 8>& EE_XY,
                                 const StateType& x);                                   
     
     /** 
@@ -199,7 +214,7 @@ public:
     * @param EE_pos: (update) positions for all foot
     * @param x: (input) state vector 
     */
-    void get_footPositions(VecM<double,3> EE_pos[4], 
+    void get_footPositions(VecM<double, 3> EE_pos[4], 
                             const StateType& x);
     
     /** 
@@ -207,10 +222,25 @@ public:
     * @param EE_vel: (update) velocities for all foot
     * @param x: (input) state vector
     */
-    void get_footVelocities(VecM<double,3> EE_vel[4], 
+    void get_footVelocities(VecM<double, 3> EE_vel[4], 
                             const StateType& x);
     
-
+    
+    /** 
+    * @brief: Get all foot positions in body frame
+    * @param EE_pos: (update) positions for all foot 
+    * @param x: (input) state vector
+    */
+    void get_foot2BPositions(VecM<double, 3> EE_pos[4],
+                            const StateType &x);
+    
+    /** 
+    * @brief: Get all foot velocities in body frame
+    * @param EE_vel: (update) velocities for all foot
+    * @param x: (input) state vector
+    */
+    void get_foot2BVelocities(VecM<double, 3> EE_vel[4],
+                            const StateType &x);
 
      /**
      * @brief Compute inverse kinematics for a specified leg
@@ -348,7 +378,7 @@ private:
 
 
     // DMat<double> J_activeEE;             // 3D contact Jacobian for all active contact feet
-    MatMN<double, 6, nv> J_6D;           // spatial contact Jacobian for one foot        
+    MatMN<double, 6, nq> J_6D;           // spatial contact Jacobian for one foot        
 
     // VecM<double, 6> vc_6D;               // spatial velocity of one contact
     // VecM<double, 6> ac_6D;               // spatial acceleration of one contact
@@ -377,6 +407,7 @@ private:
 
 
     std::vector<size_t> contactFootFrameIds; //Fr, Fl, Rr, Rl (obtained from loaded urdf model)
+    size_t bodyFrameId; // base frame id (obtained from loaded urdf model)
 
     // Bamguart stablization
     double BG_alpha;
