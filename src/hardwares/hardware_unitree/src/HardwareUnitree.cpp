@@ -1,4 +1,4 @@
-#include "hardware_unitree_mujoco/HardwareUnitree.h"
+#include "hardware_unitree/HardwareUnitree.h"
 #include <rclcpp/logging.hpp>
 #include "crc32.h"
 

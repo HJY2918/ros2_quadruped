@@ -12,6 +12,7 @@
                 "${workspaceFolder}/src/quad_utils/include/**",
                 "${workspaceFolder}/src/commands/keyboard_input/include/**",
                 "${workspaceFolder}/src/commands/keyboard_input/include/**",
+                "${workspaceFolder}/src/hardwares/hardware_unitree/include/**",
                 "${workspaceFolder}/src/commands/unitree_joystick_input/include/**"
 
             ],

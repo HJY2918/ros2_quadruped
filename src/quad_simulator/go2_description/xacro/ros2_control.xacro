@@ -5,7 +5,7 @@
 
 		<!-- 硬件接口 -->
 		<hardware>
-			<plugin>hardware_unitree_mujoco/HardwareUnitree</plugin>
+			<plugin>hardware_unitree/HardwareUnitree</plugin>
 		</hardware>
 
 		<joint name="FR_hip_joint">
