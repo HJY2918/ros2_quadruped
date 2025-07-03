@@ -4,6 +4,7 @@
 #include <math.h>
 #include <vector>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp_lifecycle/lifecycle_node.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <pinocchio/algorithm/kinematics.hpp>
 #include <pinocchio/algorithm/jacobian.hpp>
@@ -14,14 +15,18 @@
 #include <pinocchio/multibody/data.hpp>
 #include <pinocchio/parsers/urdf.hpp>
 #include <quad_utils/mathtools/math_types.hpp>
+#include <quad_utils/mathtools/math_utils.hpp>
+#include <quad_utils/ros2tools/ros2_utils.hpp>
 #include <chrono> // 计算时间
 
 #include <pinocchio/fwd.hpp>
 #include "pinocchio/algorithm/rnea-derivatives.hpp"
 #include "pinocchio/algorithm/aba.hpp"
 #include "pinocchio/algorithm/rnea.hpp"
+#include "pinocchio/algorithm/crba.hpp"
 #include "pinocchio/algorithm/centroidal.hpp"
 #include "pinocchio/algorithm/centroidal-derivatives.hpp"
+#include "pinocchio/algorithm/compute-all-terms.hpp"
 
 // 由于pinocchio没有直接用于逆运动学求解的库，因此使用kdl库
 #include <kdl/chain.hpp>
@@ -33,7 +38,6 @@
 
 namespace quad_utils
 {
-    // Whole-Body state: eul, pos, omega_body, vel, qJ, qdJ
     // const size_t xs = 36;
     // const size_t us = 12;
     // const size_t ys = 12;
@@ -41,8 +45,8 @@ namespace quad_utils
     // const size_t nq = 18; // number of generalized joints (+6浮动基自由度)
     // const size_t nv = 18; // number of generalized velocity
     
-    // Whole-Body state: quat, pos, omega_body, vel, qJ, qdJ
-    const size_t np = 7;
+    // Whole-Body state: pos, quat(x,y,z,w), qJ, vel, omega, qdJ
+    const size_t np = 6;
     const size_t xs = 37;
     const size_t us = 12;
     const size_t ys = 12;
@@ -75,7 +79,7 @@ public:
         double BG_alpha_in=10)
     {
         // 解析 xacro 文件
-        // std::string urdf = xacro::process_xacro_string(robot_description);
+        // std::string robot_description;
 
         // Initialize the model and data
         pinocchio::JointModelFreeFlyer root_joint; // 浮动基
@@ -174,9 +178,9 @@ public:
 
     /** 
     * @brief: Get foot Jacobian only for contact foot
-    * @param J_EE: (update) Jacobian for contact foot
-    * @param x: (input) state vector
-    * @param contact: (input) contact status vector
+    * @param[out] J_EE: (update) Jacobian for contact foot
+    * @param[in] x: (input) state vector
+    * @param[in] contact: (input) contact status vector
     */
     void get_contactFootJacobians(DMat<double>& J_EE, 
                                     const StateType& x, 
@@ -184,18 +188,18 @@ public:
     
     /** 
     * @brief: Get all end-effector Jacobians
-    * @param J_EE: (update) Jacobian for all foot(位置雅可比)
-    * @param x: (input) state vector
+    * @param[out] J_EE: (update) Jacobian for all foot(位置雅可比)
+    * @param[in] x: (input) state vector
     */
-    void get_footJacobians(MatMN<double, 3, nq> J_EE[4],
+    void get_footJacobians(MatMN<double, 3, nv> J_EE[4],
                             const StateType& x);                                         
     
 
     /** 
         @brief: Get foot heights only for contact foot
-        @param EE_heights  : (update) heights for all foot
-        @param x: (input) state vector
-        @param contact: (input) contact status vector
+        @param[out] EE_heights  : (update) heights for all foot
+        @param[in] x: (input) state vector
+        @param[in] contact: (input) contact status vector
     */
     void get_contactFootHeights(DVec<double>& EE_heights, 
                                 const StateType& x,
@@ -203,24 +207,24 @@ public:
     
     /**
      * @brief: Get XY positions for all foot
-     * @param EE_XY: (update) XY positions for all foot
-     * @param x: (input) state vector
+     * @param[out] EE_XY: (update) XY positions for all foot
+     * @param[in] x: (input) state vector
      */
     void get_footXYPositions(VecM<double, 8>& EE_XY,
                                 const StateType& x);                                   
     
     /** 
     * @brief: Get all foot positions in world frame
-    * @param EE_pos: (update) positions for all foot
-    * @param x: (input) state vector 
+    * @param[out] EE_pos: (update) positions for all foot
+    * @param[in] x: (input) state vector 
     */
     void get_footPositions(VecM<double, 3> EE_pos[4], 
                             const StateType& x);
     
     /** 
     * @brief: Get all foot velocities in world frame
-    * @param EE_vel: (update) velocities for all foot
-    * @param x: (input) state vector
+    * @param[out] EE_vel: (update) velocities for all foot
+    * @param[in] x: (input) state vector
     */
     void get_footVelocities(VecM<double, 3> EE_vel[4], 
                             const StateType& x);
@@ -228,16 +232,16 @@ public:
     
     /** 
     * @brief: Get all foot positions in body frame
-    * @param EE_pos: (update) positions for all foot 
-    * @param x: (input) state vector
+    * @param[out] EE_pos: (update) positions for all foot 
+    * @param[in] x: (input) state vector
     */
     void get_foot2BPositions(VecM<double, 3> EE_pos[4],
                             const StateType &x);
     
     /** 
     * @brief: Get all foot velocities in body frame
-    * @param EE_vel: (update) velocities for all foot
-    * @param x: (input) state vector
+    * @param[out] EE_vel: (update) velocities for all foot
+    * @param[in] x: (input) state vector
     */
     void get_foot2BVelocities(VecM<double, 3> EE_vel[4],
                             const StateType &x);
@@ -294,6 +298,21 @@ public:
     // void getJacobianWorldAngVel(const StateType &x,
     //                             DMat<double> &jacobian);
     
+
+    /**
+     * @brief Compute inverse dynamics for swing leg
+     * @param[in] x
+     * @param[in] foot_acc Foot absolute acceleration in world frame
+     * @param[in] grf Ground reaction force
+     * @param[in] contact_mode Contact mode of the legs
+     * @param[out] tau Joint torques
+     */
+    void computeInverseDynamics(const StateType &x,
+                                const Eigen::VectorXd &foot_acc,
+                                const Eigen::VectorXd &grf,
+                                const std::vector<int> &contact_mode,
+                                Eigen::VectorXd &tau);
+
     /**
      * @brief Convert centroidal model states (foot coordinates and grfs) to full body (joints and torques)
      * @param[in] x Robot states
@@ -378,7 +397,7 @@ private:
 
 
     // DMat<double> J_activeEE;             // 3D contact Jacobian for all active contact feet
-    MatMN<double, 6, nq> J_6D;           // spatial contact Jacobian for one foot        
+    MatMN<double, 6, nv> J_6D;           // spatial contact Jacobian for one foot        
 
     // VecM<double, 6> vc_6D;               // spatial velocity of one contact
     // VecM<double, 6> ac_6D;               // spatial acceleration of one contact

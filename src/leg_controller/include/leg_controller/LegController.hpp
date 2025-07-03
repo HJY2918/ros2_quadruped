@@ -31,10 +31,8 @@
 
 #include <quad_msgs/msg/inputs.hpp>    // 引入用户输入消息
 #include <quad_msgs/msg/grf_array.hpp> // 引入地面反作用力数组消息
-#include <quad_msgs/msg/leg_command.hpp> // 引入腿部命令消息
 #include <quad_msgs/msg/leg_command_array.hpp> // 引入腿部命令数组消息
-#include <quad_msgs/msg/motor_command.hpp> // 引入电机命令消息
-#include <quad_msgs/msg/multi_foot_plan_continuous.hpp> // 引入多足连续规划消息
+// #include <quad_msgs/msg/multi_foot_plan_continuous.hpp> // 引入多足连续规划消息
 #include <quad_msgs/msg/robot_plan.hpp> // 引入机器人规划消息
 #include <quad_msgs/msg/robot_state.hpp> // 引入机器人状态消息
 
@@ -44,6 +42,8 @@
 
 #include <quad_utils/quadrobot/quad_kd.hpp>
 #include "leg_controller/estimators/filter_estimator.hpp"
+#include "leg_controller/legcontrollers/legcontroller_base.hpp" // 引入腿部控制器基类
+#include "leg_controller/legcontrollers/inverse_dynamics_controller.hpp" // 引入逆动力学控制器
 // #include <xacro/xacro.hpp>
 #include <std_msgs/msg/string.hpp>
 
@@ -112,17 +112,21 @@ protected:
 
 
   //----------------------------------订阅消息-------------------------------------------------
-  rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_;          // 订阅用户控制输入
+  rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_ = nullptr;          // 订阅用户控制输入
   quad_msgs::msg::Inputs control_inputs_;                                                       // 用户控制输入消息
-  // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::Inputs>> control_inputs_;      // 用户控制输入消息, 实时和非实时线程之间共享数据
-  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_;       // 订阅机器人描述信息 .urdf / .xml
-  rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr robot_plan_subscription_;          // 订阅机器人的规划消息（包括：RobotState, GRF）
-  quad_msgs::msg::RobotPlan robot_plan_msg_;                                                    // 机器人规划消息               
-  // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::RobotPlan>> robot_plan_msg_;   // 机器人规划消息, 实时和非实时线程之间共享数据
+  // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::Inputs>> control_inputs_;   // 用户控制输入消息, 实时和非实时线程之间共享数据
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_ = nullptr;       // 订阅机器人描述信息 .urdf / .xml               
+  
                                              
   sensor_msgs::msg::JointState last_joint_state_msg_;                                           // 最新传感器关节数据
   sensor_msgs::msg::Imu last_imu_msg_;                                                          // 最新传感器IMU数据
   quad_msgs::msg::ContactMode last_contact_msg_;                                                // 最新足端传感器数据
+
+  rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr robot_plan_subscription_ = nullptr;          // 订阅机器人的规划消息（包括：RobotState, GRF）
+  // quad_msgs::msg::RobotPlan last_local_plan_msg_;                                               // 机器人规划消息
+  realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::RobotPlan>> last_local_plan_msg_;   // 机器人规划消息, 实时和非实时线程之间共享数据
+  // realtime_tools::RealtimeBuffer<const std::shared_ptr<quad_msgs::msg::GRFArray>> last_grf_array_msg_; // 地面反作用力数组消息, 实时和非实时线程之间共享数据
+  quad_msgs::msg::GRFArray grf_array_msg_;                                                    // 地面反作用力数组消息
 
   //------------------------------------------------------------------------------------------
 
@@ -134,12 +138,12 @@ protected:
   // rclcpp::Publisher<quad_msgs::msg::RobotState>::SharedPtr robot_state_publisher_;              // 机器人状态发布者，用于发布机器人状态
   quad_msgs::msg::RobotState last_robot_state_msg_;                                             // 机器人状态消息
 
+  quad_msgs::msg::LegCommandArray leg_command_array_msg_;                                      // 腿部命令数组消息
 
   //------------------------------------------------------------------------------------------
-
-
   std::shared_ptr<quad_utils::QUADKD> robot_model_;                                             // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
   std::shared_ptr<FilterEstimator> filter_estimator_;                                           // 机器人状态滤波器
+  std::shared_ptr<LegControllerBase> leg_controller_;
   // std::string last_robot_description = "";
 
   // // 地面反作用力数组订阅者，用于接收地面反作用力数据
@@ -151,10 +155,6 @@ protected:
   // rclcpp::Publisher<quad_msgs::msg::LegCommandArray>::SharedPtr leg_command_array_publisher_;
   // // 腿部命令数组消息
   // quad_msgs::msg::LegCommandArray leg_command_array_msg_;
-  // // 电机命令发布者，用于发布电机命令
-  // rclcpp::Publisher<quad_msgs::msg::MotorCommand>::SharedPtr motor_command_publisher_;
-  // // 电机命令消息
-  // quad_msgs::msg::MotorCommand motor_command_msg_;
 
 
   //-------------------------------------------------------命令接口------------------------------------------------------------------
@@ -211,6 +211,8 @@ protected:
   void recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_msg,
                     sensor_msgs::msg::Imu& imu_msg,
                     quad_msgs::msg::ContactMode& contact_msg_);
+  
+  void write_command_msg(quad_msgs::msg::LegCommandArray& leg_command_array_msg_);
 
 // private:
 //   // callback for topic interface

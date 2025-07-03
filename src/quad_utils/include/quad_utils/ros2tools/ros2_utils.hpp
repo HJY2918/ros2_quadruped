@@ -4,8 +4,24 @@
 #include "rclcpp/rclcpp.hpp"
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 #include <rclcpp/logger.hpp>
+#include <quad_utils/mathtools/math_utils.hpp>
+#include <geometry_msgs/msg/point.hpp>
+#include <geometry_msgs/msg/vector3.hpp>
+#include <quad_msgs/msg/robot_plan.hpp>
+#include <quad_msgs/msg/robot_state.hpp>
+#include <quad_msgs/msg/multi_foot_plan_continuous.hpp>
+#include <quad_msgs/msg/multi_foot_state.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
+#include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include "rclcpp/time.hpp"
+/*
+常用的ros消息类型处理函数
+*/
 
 namespace quad_utils {
+
+// -----------------------读取ROS节点参数--------------------------------------------
 /**
  * @brief Load ros2 parameter into class variable
  * @param[in] node ROS2 node
@@ -16,6 +32,12 @@ namespace quad_utils {
 template <class ParamType>
 inline bool loadROS2Param(const rclcpp::Node::SharedPtr &node,
                          const std::string &paramName, ParamType &varName) {
+    // 列出所有参数并输出到日志
+    auto all_params = node->get_parameters({});
+    RCLCPP_INFO(node->get_logger(), "Parameters in this node:");
+    for (const auto &param : all_params) {
+        RCLCPP_INFO(node->get_logger(), "- %s", param.get_name().c_str());
+    }
     if (!node->has_parameter(paramName)) {
         RCLCPP_ERROR(node->get_logger(), "Can't find param %s from parameter server", paramName.c_str());
         return false;
@@ -54,10 +76,8 @@ inline bool loadROS2ParamDefault(const rclcpp::Node::SharedPtr &node,
 }
 
 
-
-
 template <typename ParamType>
-bool loadLifecycleParam(const rclcpp_lifecycle::LifecycleNode::SharedPtr& node,
+inline bool loadLifecycleParam(const rclcpp_lifecycle::LifecycleNode::SharedPtr& node,
     const std::string& param_name,
     ParamType& output) 
 {
@@ -123,6 +143,269 @@ bool loadLifecycleParam(const rclcpp_lifecycle::LifecycleNode::SharedPtr& node,
 //   }
 // }
 
+// ------------------------------------Eigen消息和vector消息的转换---------------------------------------
+/**
+ * @brief Convert eigen vector to stl vector
+ * @param[in] eigen_vec Eigen vector with data
+ * @param[out] vec stl vector
+ */
+void eigenToVector(const Eigen::VectorXd &eigen_vec, std::vector<double> &vec);
+
+/**
+ * @brief Convert stl vector to eigen vector
+ * @param[in] vec stl vector
+ * @param[out] eigen_vec Eigen vector with data
+ */
+void vectorToEigen(const std::vector<double> &vec, Eigen::VectorXd &eigen_vec);
+
+/**
+ * @brief Convert eigen vector to geometry_msgs::Vector3
+ * @param[in] vec Eigen vector
+ * @param[out] eigen_vec msg vector
+ */
+
+/**
+ * @brief Convert eigen vector to geometry_msgs::Vector3
+ * @param[in] vec Eigen vector
+ * @param[out] eigen_vec msg vector
+ */
+void Eigen3ToVector3Msg(const Eigen::Vector3d &eigen_vec,
+                        geometry_msgs::msg::Vector3 &vec);
+
+/**
+ * @brief Convert geometry_msgs::Vector3 vector to eigen vector
+ * @param[in] vec msg vector
+ * @param[out] eigen_vec Eigen vector
+ */
+void vector3MsgToEigen(const geometry_msgs::msg::Vector3 &vec,
+                       Eigen::Vector3d &eigen_vec);
+
+/**
+ * @brief Convert eigen vector to geometry_msgs::Point
+ * @param[in] vec Eigen vector
+ * @param[out] eigen_vec msg point
+ */
+void Eigen3ToPointMsg(const Eigen::Vector3d &eigen_vec,
+                      geometry_msgs::msg::Point &vec);
+
+/**
+ * @brief Convert geometry_msgs::Point vector to eigen vector
+ * @param[in] vec msg point
+ * @param[out] eigen_vec Eigen vector
+ */
+void pointMsgToEigen(const geometry_msgs::msg::Point &vec,
+                     Eigen::Vector3d &eigen_vec);
+
+
+// ----------------------------------机器人消息和Eigen之间的转换------------------------------------------
+/**
+ * @brief Convert robot state message to Eigen
+ * @param[in] state robot state msg
+ * @return pinocchio robot state eigen data
+ */
+Eigen::VectorXd RobotStateMsgToPinocchioState(const quad_msgs::msg::RobotState &state);
+
+
+/**
+ * @brief Convert robot state message to Eigen
+ * @param[in] state Eigen vector with body state data
+ * @return Odometry msg with body state data
+ */
+quad_msgs::msg::BodyState eigenToBodyStateMsg(const Eigen::VectorXd &state);
+
+/**
+ * @brief Convert robot state message to Eigen
+ * @param[in] body Odometry msg with body state data
+ * @return Eigen vector with body state data
+ */
+Eigen::VectorXd bodyStateMsgToEigen(const quad_msgs::msg::BodyState &body);
+
+/**
+ * @brief Convert Eigen vector of GRFs to GRFArray msg
+ * @param[in] grf_array Eigen vector with grf data in leg order
+ * @param[in] multi_foot_state_msg MultiFootState msg containing foot position
+ * information
+ * @param[out] grf_msg GRFArray msg containing GRF data
+ */
+void eigenToGRFArrayMsg(const Eigen::VectorXd &grf_array,
+                        const quad_msgs::msg::MultiFootState &multi_foot_state_msg,
+                        quad_msgs::msg::GRFArray &grf_msg);
+
+/**
+ * @brief Convert GRFArray msg to Eigen vector of GRFs
+ * @param[in] grf_array_msg_ GRFArray msg with grf data
+ * @return grf_array Eigen vector with grf data in leg order
+ */
+Eigen::VectorXd grfArrayMsgToEigen(const quad_msgs::msg::GRFArray &grf_array_msg_);
+
+/**
+ * @brief Convert robot foot state message to Eigen
+ * @param[in] foot_state_msg MultiFootState msg containing foot position
+ * information
+ * @param[out] foot_position Eigen vector with foot position
+ */
+void footStateMsgToEigen(const quad_msgs::msg::FootState &foot_state_msg,
+                         Eigen::Vector3d &foot_position);
+
+/**
+ * @brief Convert robot multi foot state message to Eigen
+ * @param[in] multi_foot_state_msg MultiFootState msg containing foot position
+ * information
+ * @param[out] foot_positions Eigen vector with foot state data
+ */
+void multiFootStateMsgToEigen(
+    const quad_msgs::msg::MultiFootState &multi_foot_state_msg,
+    Eigen::VectorXd &foot_positions);
+
+/**
+ * @brief Convert robot multi foot state message to Eigen
+ * @param[in] multi_foot_state_msg MultiFootState msg containing foot position
+ * information
+ * @param[out] foot_positions Eigen vector with foot position data
+ * @param[out] foot_velocities Eigen vector with foot velocity data
+ */
+void multiFootStateMsgToEigen(
+    const quad_msgs::msg::MultiFootState &multi_foot_state_msg,
+    Eigen::VectorXd &foot_positions, Eigen::VectorXd &foot_velocities);
+
+/**
+ * @brief Convert robot multi foot state message to Eigen
+ * @param[in] multi_foot_state_msg MultiFootState msg containing foot position
+ * information
+ * @param[out] foot_positions Eigen vector with foot position data
+ * @param[out] foot_velocities Eigen vector with foot velocity data
+ * @param[out] foot_acceleration Eigen vector with foot acceleration data
+ */
+void multiFootStateMsgToEigen(
+    const quad_msgs::msg::MultiFootState &multi_foot_state_msg,
+    Eigen::VectorXd &foot_positions, Eigen::VectorXd &foot_velocities,
+    Eigen::VectorXd &foot_acceleration);
+
+/**
+ * @brief Convert eigen vectors to foot state messages
+ * @param[in] foot_position Eigen vector with foot position data
+ * @param[in] foot_velocity Eigen vector with foot velocity data
+ * @param[out] foot_state_msg FootState msg containing foot position and
+ * velocity data
+ */
+void eigenToFootStateMsg(const Eigen::VectorXd &foot_position,
+                         const Eigen::VectorXd &foot_velocity,
+                         quad_msgs::msg::FootState &foot_state_msg);
+
+/**
+ * @brief Convert eigen vectors to foot state messages
+ * @param[in] foot_position Eigen vector with foot position data
+ * @param[in] foot_velocity Eigen vector with foot velocity data
+ * @param[in] foot_acceleration Eigen vector with foot acceleration data
+ * @param[out] foot_state_msg FootState msg containing foot position and
+ * velocity data
+ */
+void eigenToFootStateMsg(const Eigen::VectorXd &foot_position,
+                         const Eigen::VectorXd &foot_velocity,
+                         const Eigen::VectorXd &foot_acceleration,
+                         quad_msgs::msg::FootState &foot_state_msg);
+
+
+// ----------------------------------插值函数---------------------------------------------
+/**
+ * @brief Interpolate two headers
+ * @param[out] msg State message to popluate
+ * @param[in] stamp Timestamp for the state message
+ * @param[in] frame Frame_id for the state message
+ * @param[in] traj_index Trajectory index of this state message
+ */
+void updateStateHeaders(quad_msgs::msg::RobotState &msg, const rclcpp::Time &stamp,
+                        const std::string &frame, int traj_index);
+
+/**
+ * @brief Interpolate two headers
+ * @param[in] header_1 First header message
+ * @param[in] header_2 Second header message
+ * @param[in] t_interp Fraction of time between the messages [0,1]
+ * @param[out] interp_state Interpolated header
+ */
+void interpHeader(const std_msgs::msg::Header &header_1,
+                  const std_msgs::msg::Header &header_2, double t_interp,
+                  std_msgs::msg::Header &interp_header);
+
+/**
+ * @brief Interpolate data between two Odometry messages.
+ * @param[in] state_1 First Odometry message
+ * @param[in] state_2 Second Odometry message
+ * @param[in] t_interp Fraction of time between the messages [0,1]
+ * @param[out] interp_state Interpolated Odometry message
+ */
+void interpOdometry(const quad_msgs::msg::BodyState &state_1,
+                    const quad_msgs::msg::BodyState &state_2, double t_interp,
+                    quad_msgs::msg::BodyState &interp_state);
+
+/**
+ * @brief Interpolate data between two JointState messages.
+ * @param[in] state_1 First JointState message
+ * @param[in] state_2 Second JointState message
+ * @param[in] t_interp Fraction of time between the messages [0,1]
+ * @param[out] interp_state Interpolated JointState message
+ */
+void interpJointState(const sensor_msgs::msg::JointState &state_1,
+                      const sensor_msgs::msg::JointState &state_2, double t_interp,
+                      sensor_msgs::msg::JointState &interp_state);
+
+/**
+ * @brief Interpolate data between two FootState messages.
+ * @param[in] state_1 First FootState message
+ * @param[in] state_2 Second FootState message
+ * @param[in] t_interp Fraction of time between the messages [0,1]
+ * @param[out] interp_state Interpolated FootState message
+ */
+void interpMultiFootState(const quad_msgs::msg::MultiFootState &state_1,
+                          const quad_msgs::msg::MultiFootState &state_2,
+                          double t_interp,
+                          quad_msgs::msg::MultiFootState &interp_state);
+
+/**
+ * @brief Interpolate data between two GRFArray messages.
+ * @param[in] state_1 First GRFArray message
+ * @param[in] state_2 Second GRFArray message
+ * @param[in] t_interp Fraction of time between the messages [0,1]
+ * @param[out] interp_state Interpolated GRFArray message
+ */
+void interpGRFArray(const quad_msgs::msg::GRFArray &state_1,
+                    const quad_msgs::msg::GRFArray &state_2, double t_interp,
+                    quad_msgs::msg::GRFArray &interp_state);
+
+/**
+ * @brief Interpolate data between two RobotState messages.
+ * @param[in] state_1 First RobotState message
+ * @param[in] state_2 Second RobotState message
+ * @param[in] t_interp Fraction of time between the messages [0,1]
+ * @param[out] interp_state Interpolated RobotState message
+ */
+void interpRobotState(const quad_msgs::msg::RobotState &state_1,
+                      const quad_msgs::msg::RobotState &state_2, double t_interp,
+                      quad_msgs::msg::RobotState &interp_state);
+
+/**
+ * @brief Interpolate data from a BodyPlan message.
+ * @param[in] msg BodyPlan message
+ * @param[in] t Time since beginning of trajectory (will return last state if
+ * too large)
+ * @param[out] interp_state Interpolated Odometry message
+ * @param[out] interp_primitive_id Interpolated primitive id
+ * @param[out] interp_grf Interpolated GRF array
+ */
+void interpRobotPlan(const quad_msgs::msg::RobotPlan &msg, double t,
+                     quad_msgs::msg::RobotState &interp_state,
+                     int &interp_primitive_id, quad_msgs::msg::GRFArray &interp_grf);
+
+/**
+ * @brief Interpolate data from a MultiFootPlanContinuous message.
+ * @param[in] msg MultiFootPlanContinuous message
+ * @param[in] t Time since beginning of trajectory (will return last state if
+ * too large)
+ * @return MultiFootState message
+ */
+quad_msgs::msg::MultiFootState interpMultiFootPlanContinuous(
+    const quad_msgs::msg::MultiFootPlanContinuous &msg, double t);
 
 }
 #endif // ROS2_UTILS_HPP

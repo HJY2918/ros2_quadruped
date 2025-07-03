@@ -1,0 +1,186 @@
+#include "leg_controller/legcontrollers/inverse_dynamics_controller.hpp"
+
+InverseDynamicsController::InverseDynamicsController(rclcpp_lifecycle::LifecycleNode::SharedPtr node_, 
+    std::shared_ptr<quad_utils::QUADKD>& robotmodel) : LegControllerBase(node_, robotmodel) {}
+
+bool InverseDynamicsController::computeLegCommandArray(
+    const quad_msgs::msg::RobotState &robot_state_msg,
+    quad_msgs::msg::LegCommandArray &leg_command_array_msg,
+    quad_msgs::msg::GRFArray &grf_array_msg) {
+    // 关于时间源的即使可以看rclcpp::Clock(RCL_ROS_TIME).now()的源码，默认都是系统时间，获取节点时间必须使用Node::get_clock()
+    if ((last_local_plan_msg_ == NULL) ||
+        ((rclcpp::Clock(RCL_ROS_TIME).now() - last_local_plan_msg_->header.stamp).seconds() >= 0.1)) 
+    {
+        // RCLCPP_ERROR(rclcpp::get_logger("rclcpp"), "ID node didn't receive a valid local plan message, or the message is too old!");
+        return false; // 没收到规划消息或者规划消息太久远，都返回false
+    } 
+    else 
+    {
+        leg_command_array_msg.leg_commands.resize(num_feet_);
+
+        // Define vectors for joint positions and velocities
+        Eigen::VectorXd joint_positions(3 * num_feet_), joint_velocities(3 * num_feet_), 
+                        foot_positions(3 * num_feet_), foot_velocities(3 * num_feet_);
+                        // body_state(12); // 欧拉角表示的
+        
+        quad_utils::vectorToEigen(robot_state_msg.joints.position, joint_positions);
+        quad_utils::vectorToEigen(robot_state_msg.joints.velocity,
+                                joint_velocities);
+        quad_utils::multiFootStateMsgToEigen(robot_state_msg.feet, foot_positions,
+                                            foot_velocities);
+        // body_state = quad_utils::bodyStateMsgToEigen(robot_state_msg.body);
+
+        // 欧拉角表示： Define vectors for state positions and velocities 
+        // Eigen::VectorXd state_positions(3 * num_feet_ + 6),
+        //     state_velocities(3 * num_feet_ + 6);
+        // state_positions << joint_positions, body_state.head(6);
+        // state_velocities << joint_velocities, body_state.tail(6);
+        VecM<double, 37> x; // Pinocchio state vector
+        x = quad_utils::RobotStateMsgToPinocchioState(robot_state_msg);
+
+        // Initialize variables for ff and fb
+        Eigen::VectorXd tau_array(3 * num_feet_),
+            tau_swing_leg_array(3 * num_feet_);
+
+        // Get reference state and grf from local plan or traj + grf messages (front表示vector的第一个元素)
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Received a valid local plan message, processing1...");
+        rclcpp::Time t_first_state = last_local_plan_msg_->states.front().header.stamp;
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_first_state: %f", t_first_state.seconds());
+        rclcpp::Time state_timestamp(last_local_plan_msg_->state_timestamp);
+        double t_now = (rclcpp::Clock(RCL_ROS_TIME).now() - state_timestamp).seconds();  // Use time of state - RECOMMENDED
+        // double t_now = (ros::Time::now() - last_local_plan_time_).toSec(); // Use
+        // time of plan receipt double t_now = (ros::Time::now() -
+        // t_first_state).toSec(); // Use time of first state in plan
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_now: %f", t_now);
+
+        rclcpp::Time t_state1 = last_local_plan_msg_->states.front().header.stamp;
+        rclcpp::Time t_state2 = last_local_plan_msg_->states.back().header.stamp;
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_state1: %f, t_state2: %f", 
+            // (t_state1 - t_first_state).seconds(), (t_state2 - t_first_state).seconds());
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "states.size(): %ld", last_local_plan_msg_->states.size());
+        if ((t_now < (t_state1 - t_first_state).seconds()) ||
+            (t_now > (t_state2 - t_first_state).seconds())) 
+        {
+            // RCLCPP_ERROR(rclcpp::get_logger("rclcpp"), "ID node couldn't find the correct ref state!");  
+            return false; // 没找到合适的状态
+        }
+
+        // Interpolate the local plan to get the reference state and ff GRF
+        for (int i = 0; i < last_local_plan_msg_->states.size() - 1; i++) 
+        {
+            
+            t_state1 = last_local_plan_msg_->states[i].header.stamp;
+            t_state2 = last_local_plan_msg_->states[i + 1].header.stamp;
+            if ((t_now >= (t_state1 - t_first_state).seconds()) &&
+                (t_now < (t_state2 - t_first_state).seconds())) 
+            {
+                double t_interp = (t_now - (t_state1 - t_first_state).seconds()) / 
+                                  (t_state2 - t_state1).seconds();
+                // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_interp: %f", t_interp);
+                // Linearly interpolate between states, ref_state_msg_为插值后的状态
+                quad_utils::interpRobotState(last_local_plan_msg_->states[i],
+                                            last_local_plan_msg_->states[i + 1],
+                                            t_interp, ref_state_msg_);
+                // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Interpolated reference state.");
+                // ZOH on GRFs
+                grf_array_msg = last_local_plan_msg_->grfs[i];
+                // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Interpolated reference GRF array.");
+                break;
+            }
+        }
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Interpolated reference state and GRF array.");
+
+        // Declare plan and state data as Eigen vectors
+        Eigen::VectorXd ref_body_state(12), grf_array(3 * num_feet_),
+            ref_foot_positions(3 * num_feet_), ref_foot_velocities(3 * num_feet_),
+            ref_foot_acceleration(3 * num_feet_);  // 加速度
+
+        // Load plan and state data from messages
+        quad_utils::multiFootStateMsgToEigen(
+            ref_state_msg_.feet, ref_foot_positions, ref_foot_velocities,
+            ref_foot_acceleration);
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Loaded reference foot positions, velocities, and accelerations.");
+        grf_array = quad_utils::grfArrayMsgToEigen(grf_array_msg);
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Loaded reference GRF array.");
+        if (last_grf_array_.norm() >= 1e-3) {
+        grf_array = grf_exp_filter_const_ * grf_array.array() +
+                    (1 - grf_exp_filter_const_) * last_grf_array_.array();
+        quad_utils::eigenToGRFArrayMsg(grf_array, ref_state_msg_.feet,
+                                        grf_array_msg);
+        }
+
+        // Load contact mode
+        std::vector<int> contact_mode(num_feet_);
+        for (int i = 0; i < num_feet_; i++) {
+            contact_mode[i] = ref_state_msg_.feet.feet[i].contact;
+        }
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Loaded contact mode.");
+
+        // ------------------------------------------------------------------------
+        // Compute joint torques
+        quadKD_->computeInverseDynamics(x, ref_foot_acceleration, grf_array,
+                                        contact_mode, tau_array);
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Computed joint torques.");
+        // Convert gains to eigen vectors for easier math
+        Eigen::VectorXd swing_kp_cart_eig, swing_kd_cart_eig,
+            swing_cart_fb(3 * num_feet_);
+        quad_utils::vectorToEigen(swing_kp_cart_, swing_kp_cart_eig);
+        quad_utils::vectorToEigen(swing_kd_cart_, swing_kd_cart_eig);
+
+        // Compute PD feedback in cartesian space
+        swing_cart_fb = swing_kp_cart_eig.replicate<4, 1>().cwiseProduct(
+                            ref_foot_positions - foot_positions) +
+                        swing_kd_cart_eig.replicate<4, 1>().cwiseProduct(
+                            ref_foot_velocities - foot_velocities);
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Computed swing foot PD feedback in cartesian space.");
+        // Transform PD into joint space
+        // Compute jacobians
+        DMat<double> jacobian(12, 18); // nu = 12 rows for 4 feet, nq = 18 columns for full state
+        jacobian.setZero();
+        MatMN<double, 3, 18> J_EE[4];
+        quadKD_->get_footJacobians(J_EE, x);
+        for (int i = 0; i < 4; i++) {
+            jacobian.block(3 * i, 0, 3, 18) = J_EE[i];
+        }
+        swing_cart_fb =
+            jacobian.block(0, 6, 3 * num_feet_, 3 * num_feet_).transpose() *
+            swing_cart_fb;
+
+        for (int i = 0; i < num_feet_; ++i) {
+            leg_command_array_msg.leg_commands.at(i).motor_commands.resize(3);
+            for (int j = 0; j < 3; ++j) {
+                int joint_idx = 3 * i + j;
+                
+                // 站立和摆动脚的前馈力矩
+                leg_command_array_msg.leg_commands.at(i)
+                    .motor_commands.at(j)
+                    .pos_setpoint = ref_state_msg_.joints.position.at(joint_idx);
+                leg_command_array_msg.leg_commands.at(i)
+                    .motor_commands.at(j)
+                    .vel_setpoint = ref_state_msg_.joints.velocity.at(joint_idx);
+                leg_command_array_msg.leg_commands.at(i)
+                    .motor_commands.at(j)
+                    .torque_ff = tau_array(joint_idx);
+                
+                // 站立脚的PD参数
+                if (contact_mode[i]) {
+                leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kp =
+                    stance_kp_.at(j);
+                leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kd =
+                    stance_kd_.at(j);
+                } else { // 摆动脚的PD参数
+                leg_command_array_msg.leg_commands.at(i)
+                    .motor_commands.at(j)
+                    .torque_ff += swing_cart_fb(joint_idx);
+                leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kp =
+                    swing_kp_.at(j);
+                leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kd =
+                    swing_kd_.at(j);
+                }
+            }
+        }
+
+        last_grf_array_ = grf_array;
+        return true;
+  }
+}

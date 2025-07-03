@@ -281,7 +281,7 @@ void QUADKD::get_foot2BPositions(VecM<double, 3> EE_pos[4],
     VecM<double, nq> q_temp = x.head<nq>();  // 取出头部前 nq 个元素，并赋给非 const 临时变量
     VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
     // 身体的位姿/速度和角速度设为0
-    q_temp.head<np>().setZero();  
+    q_temp.head<7>().setZero();  
     v_temp.head<6>().setZero();
     pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp);
     for (size_t i = 0; i < 4; i++)
@@ -323,7 +323,7 @@ void QUADKD::get_foot2BVelocities(
     VecM<double, nq> q_temp = x.head<nq>();  // 取出头部前 nq 个元素，并赋给非 const 临时变量
     VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
     // 身体的位姿/速度和角速度设为0
-    q_temp.head<np>().setZero();  
+    q_temp.head<7>().setZero();  
     v_temp.head<6>().setZero();
     
     pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp);
@@ -361,7 +361,7 @@ void QUADKD::get_contactFootJacobians(
 }
 
 void QUADKD::get_footJacobians(
-    MatMN<double, 3, nq> J_EE[4], 
+    MatMN<double, 3, nv> J_EE[4], 
     const StateType& x)
 {
     pinocchio::computeJointJacobians(pin_model, pin_data, x.head<nq>());
@@ -762,7 +762,7 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
                                        const Vec3<double> &foot_pos_legbase,
                                        Vec3<double> &joint_state)
 {
-    int base_index = int(np) + 3 * leg_index; // 腿leg_index的index
+    int base_index = 7 + 3 * leg_index; // 腿leg_index的index
 
     KDL::Frame frame_leg;
     frame_leg.p = KDL::Vector(foot_pos_legbase[0], foot_pos_legbase[1], foot_pos_legbase[2]);
@@ -838,6 +838,124 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
     
 // }
 
+void QUADKD::computeInverseDynamics(const StateType &x,
+                                const Eigen::VectorXd &foot_acc,
+                                const Eigen::VectorXd &grf,
+                                const std::vector<int> &contact_mode,
+                                Eigen::VectorXd &tau)
+{
+    // 直接从 x 中取出数据并赋值给临时变量
+    VecM<double, nq> q_temp = x.head<nq>();  // 取出头部前 nq 个元素，并赋给非 const 临时变量
+    VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
+
+    // Compute jacobians
+    DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nq = 19 columns for full state
+    jacobian.setZero();
+    MatMN<double, 3, nv> J_EE[4];
+    get_footJacobians(J_EE, x);
+    for (int i = 0; i < 4; i++) {
+        jacobian.block(3 * i, 0, 3, nv) = J_EE[i];
+    } 
+    
+    // Compute the equivalent force in generalized coordinates
+    Eigen::VectorXd tau_stance = -jacobian.transpose() * grf; // 19 x 1 vector
+
+    // Compute 运动方程
+    pinocchio::crba(pin_model, pin_data, q_temp);  // 计算惯性矩阵M(q),pin_data.M(上三角惯性矩阵)
+    pin_data.M.transpose().triangularView<Eigen::Upper>() = pin_data.M.triangularView<Eigen::Upper>(); // 将上三角矩阵转化为对角矩阵，完整的pin_date.M
+    pinocchio::nonLinearEffects(pin_model, pin_data, q_temp, v_temp);  // 计算非线性效应,pin_model.nle(科里奥利和重力项)
+
+    // 计算 J_dot * q_dot
+    // Run forward kinematics, and compute the drift term Jdot * qdot
+    pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp, VecM<double, nv>::Zero());
+    VecM<double, 12> foot_acc_J_dot; 
+    for (size_t i = 0; i < 4; i++) {
+        // Linear component of spatial acceleration
+        foot_acc_J_dot.segment(3 * i, 3) =
+            pinocchio::getFrameAcceleration(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED).linear(); // 获取每个脚的加速度
+    }
+
+    // Compute constraint Jacobian A and A_dot*q_dot
+    int constraints_num =
+        3 * std::count(contact_mode.begin(), contact_mode.end(), true);
+    Eigen::MatrixXd A(constraints_num, nv);
+    Eigen::VectorXd A_dotq_dot(constraints_num);
+    int constraints_count = 0;
+    for (size_t i = 0; i < 4; i++) {
+        if (contact_mode.at(i)) {
+            A.block(3 * constraints_count, 0, 3, nv) =
+                jacobian.block(3 * i, 0, 3, nv);
+            A_dotq_dot.segment(3 * constraints_count, 3) =
+                foot_acc_J_dot.segment(3 * i, 3);
+            constraints_count++;
+        }
+    }
+
+    // Compute J_dot*q_dot
+    Eigen::VectorXd foot_acc_q_ddot = foot_acc - foot_acc_J_dot;
+
+    // Compuate damped jacobian inverser
+    Eigen::MatrixXd jacobian_inv =
+        math_utils::sdlsInv(jacobian.block(0, np, 12, 12));
+
+    // In the EOM, we know M, N, tau_grf, and a = J_b*q_ddot_b + J_l*q_ddot_l,
+    // we need to solve q_ddot_b and tau_swing
+    Eigen::MatrixXd blk_mat =
+        Eigen::MatrixXd::Zero(nv + constraints_num, nv + constraints_num);
+    blk_mat.block(0, 0, np, np) =
+        -pin_data.M.block(0, 0, np, np) +
+        pin_data.M.block(0, np, np, 12) * jacobian_inv * jacobian.block(0, 0, 12, np);
+    blk_mat.block(np, 0, 12, np) =
+        -pin_data.M.block(np, 0, 12, np) +
+        pin_data.M.block(np, np, 12, 12) * jacobian_inv * jacobian.block(0, 0, 12, np);
+    // Fill the diagonal blocks for the stance legs
+    for (size_t i = 0; i < 4; i++) {
+        if (!contact_mode.at(i)) {
+            blk_mat.block(3 * i + np, 3 * i + np, 3, 3).diagonal().fill(1);
+        }
+    }
+
+    blk_mat.block(0, nv, nv, constraints_num) = -A.transpose();
+    blk_mat.block(nv, 0, constraints_num, np) =
+        -A.leftCols(np) +
+        A.rightCols(12) * jacobian_inv * jacobian.block(0, 0, 12, np);
+    
+    // Perform inverse dynamics
+    Eigen::VectorXd tau_swing(12), blk_sol(nv + constraints_num),
+        blk_vec(nv + constraints_num);
+    blk_vec.segment(0, np) << pin_data.nle.segment(0, np) + pin_data.M.block(0, np, np, 12) *
+                                                   jacobian_inv *
+                                                   foot_acc_q_ddot;
+    blk_vec.segment(np, 12) << pin_data.nle.segment(np, 12) +
+                                  pin_data.M.block(np, np, 12, 12) * jacobian_inv *
+                                      foot_acc_q_ddot -
+                                  tau_stance.segment(np, 12);
+    blk_vec.segment(nv, constraints_num)
+        << A_dotq_dot + A.rightCols(12) * jacobian_inv * foot_acc_q_ddot;
+    blk_sol = blk_mat.bdcSvd(Eigen::ComputeThinU | Eigen::ComputeThinV)
+                  .solve(blk_vec);
+    tau_swing = blk_sol.segment(np, 12);
+
+    // Convert the order back
+    for (size_t i = 0; i < 4; i++) {
+        if (contact_mode.at(i)) {
+            tau.segment(3 * i, 3) =
+                tau_stance.segment(np + 3 * i, 3);
+        } else {
+            tau.segment(3 * i, 3) =
+                tau_swing.segment(3 * i, 3);
+        }
+    }
+
+    // Check inf or nan
+    if (!(tau.array() == tau.array()).all() ||
+        !((tau - tau).array() == (tau - tau).array()).all()) {
+        tau.setZero();
+    }
+    
+}
+
+
 bool QUADKD::convertCentroidalToFullBody(const StateType &x,
                                          const DVec<double> &foot_positions,
                                          const DVec<double> &foot_velocities,
@@ -848,7 +966,7 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
 {
     // Assume the conversion is exact unless a check below fails
     bool is_exact = true;
-
+    VecM<double, nv> v_temp = x.tail<nv>();
     // // Extract kinematic quantities (position and orientation from body_state)
     // Vec3<double> body_pos = x.head<3>();
     // Vec3<double> body_rpy = x.segment<3>(3);
@@ -869,18 +987,18 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
     auto t_ik = std::chrono::steady_clock::now();
 
     // Compute joint velocities using Jacobian
-    DMat<double> jacobian(nu, nq); // nu = 12 rows for 4 feet, nq = 19 columns for full state
+    DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nq = 19 columns for full state
     jacobian.setZero();
-    MatMN<double, 3, nq> J_EE[4];
+    MatMN<double, 3, nv> J_EE[4];
     get_footJacobians(J_EE, x);
     for (int i = 0; i < 4; i++) {
-        jacobian.block(3 * i, 0, 3, nq) = J_EE[i];
+        jacobian.block(3 * i, 0, 3, nv) = J_EE[i];
     } 
     
     auto t_jacob = std::chrono::steady_clock::now();
 
     joint_velocities = jacobian.rightCols(nu).colPivHouseholderQr().solve(
-            foot_velocities - jacobian.leftCols(np) * x.head(np));
+            foot_velocities - jacobian.leftCols(np) * v_temp.head(np));
     
     auto t_ik_vel = std::chrono::steady_clock::now();
 

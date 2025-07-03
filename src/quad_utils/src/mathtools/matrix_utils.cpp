@@ -10,8 +10,8 @@ Eigen::MatrixXd kron(const Eigen::MatrixXd &m1, const Eigen::MatrixXd &m2) {
 
   Eigen::MatrixXd m3(m1r * m2r, m1c * m2c);
 
-  for (int i = 0; i < m1r; i++) {
-    for (int j = 0; j < m1c; j++) {
+  for (uint32_t i = 0; i < m1r; i++) {
+    for (uint32_t j = 0; j < m1c; j++) {
       m3.block(i * m2r, j * m2c, m2r, m2c) = m1(i, j) * m2;
     }
   }

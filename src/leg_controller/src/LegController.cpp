@@ -142,7 +142,11 @@ controller_interface::CallbackReturn LegController::on_configure(
       [this](const std_msgs::msg::String::SharedPtr msg) {
         robot_model_ = std::make_shared<quad_utils::QUADKD>(msg->data, params_.feet_names, params_.base_name);
         filter_estimator_ = std::make_shared<FilterEstimator>(get_node(), robot_model_);
+        // 初始化腿控制器
+        leg_controller_ = std::make_shared<InverseDynamicsController>(get_node(), robot_model_);
       });
+  
+  
   
   
     
@@ -154,11 +158,33 @@ controller_interface::CallbackReturn LegController::on_configure(
   last_contact_msg_.leg_contacts.resize(4);
   last_robot_state_msg_.feet.feet.resize(4);
 
+  leg_command_array_msg_.leg_commands.resize(4);
+  leg_command_array_msg_.leg_commands[0].motor_commands.resize(3);
+  leg_command_array_msg_.leg_commands[1].motor_commands.resize(3);
+  leg_command_array_msg_.leg_commands[2].motor_commands.resize(3);
+  leg_command_array_msg_.leg_commands[3].motor_commands.resize(3);
+
 
   // topics QoS
   auto subscribers_qos = rclcpp::SystemDefaultsQoS();
   subscribers_qos.keep_last(1);
   subscribers_qos.best_effort();
+
+  robot_plan_subscription_ = get_node()->create_subscription<quad_msgs::msg::RobotPlan>(
+    "/local_planner/robot_plan", subscribers_qos,
+    [this](const quad_msgs::msg::RobotPlan::SharedPtr msg) {
+      // 将数据非实时写入RealtimeBuffer中，方便后续readFromRT获取
+      if (msg->states.size() != 0)
+      {
+        last_local_plan_msg_.writeFromNonRT(msg);
+        rclcpp::Time now = msg->header.stamp;
+        // RCLCPP_INFO(get_node()->get_logger(), "Current time: %f", now.seconds());
+
+      }
+      else{
+        RCLCPP_ERROR(get_node()->get_logger(), "Received an empty RobotPlan message. Ignoring.");
+      }
+    });
 
   // // Reference Subscriber
   // ref_subscriber_ = get_node()->create_subscription<ControllerReferenceMsg>(
@@ -168,7 +194,6 @@ controller_interface::CallbackReturn LegController::on_configure(
   // std::shared_ptr<ControllerReferenceMsg> msg = std::make_shared<ControllerReferenceMsg>();
   // reset_controller_reference_msg(msg, params_.joints);
   // input_ref_.writeFromNonRT(msg);
-
 
   // // ---------------------------------------------------------服务-----------------------------------
   // auto set_slow_mode_service_callback =
@@ -208,30 +233,6 @@ controller_interface::CallbackReturn LegController::on_configure(
       e.what());
     return controller_interface::CallbackReturn::ERROR;
   }
-
-  // TODO(anyone): Reserve memory in state publisher depending on the message type
-  // robot_state_publisher_->lock();
-  // robot_state_publisher_->unlock();
-  
-  // try
-  // {
-  //   // State publisher
-  //   s_publisher_ =
-  //     get_node()->create_publisher<ControllerStateMsg>("~/state", rclcpp::SystemDefaultsQoS());
-  //   state_publisher_ = std::make_unique<ControllerStatePublisher>(s_publisher_);
-  // }
-  // catch (const std::exception & e)
-  // {
-  //   fprintf(
-  //     stderr, "Exception thrown during publisher creation at configure stage with message : %s \n",
-  //     e.what());
-  //   return controller_interface::CallbackReturn::ERROR;
-  // }
-
-  // // TODO(anyone): Reserve memory in state publisher depending on the message type
-  // state_publisher_->lock();
-  // state_publisher_->msg_.header.frame_id = params_.joints[0];
-  // state_publisher_->unlock();
 
   RCLCPP_INFO(get_node()->get_logger(), "configure successful");
   return controller_interface::CallbackReturn::SUCCESS;
@@ -308,7 +309,6 @@ controller_interface::CallbackReturn LegController::on_activate(
 
 controller_interface::return_type LegController::update_reference_from_subscribers()
 {
-  rclcpp::Time now = get_node()->now();
   if (robot_model_ == nullptr ||filter_estimator_ == nullptr)
   {
     // RCLCPP_ERROR(get_node()->get_logger(), "Robot model or filter is not initialized.");
@@ -316,11 +316,21 @@ controller_interface::return_type LegController::update_reference_from_subscribe
   }
   // RCLCPP_INFO(get_node()->get_logger(), "Robot mass: %f kg", robot_model_->mass_);
   
-  // 接收传感器数据
+  // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
   recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
-  // 更新RobotState消息
-  filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
-  
+
+  // 传入last_local_plan_msg_指针，并在腿控制器中更新局部规划消息: last_local_plan_msg_
+  auto last_local_plan_msg = last_local_plan_msg_.readFromRT();
+  // 检查消息是否为空
+  if (last_local_plan_msg != nullptr) {
+      // 如果消息不为空，更新局部规划消息
+      leg_controller_->updateLocalPlanMsg(*last_local_plan_msg, rclcpp::Clock(RCL_ROS_TIME).now());
+      // RCLCPP_WARN(get_node()->get_logger(), "Received RobotPlan message.");
+  } else {
+      // 如果消息为空，记录日志或者采取其他错误处理措施
+      RCLCPP_WARN(get_node()->get_logger(), "Received empty RobotPlan message, skipping update.");
+      // 可以选择在此处抛出异常、跳过更新等
+  }
 
   // auto current_ref = input_ref_.readFromRT();
 
@@ -335,7 +345,7 @@ controller_interface::return_type LegController::update_reference_from_subscribe
   //     (*current_ref)->displacements[i] = std::numeric_limits<double>::quiet_NaN();
   //   }
   // }
-  // RCLCPP_INFO(get_node()->get_logger(), "update_reference_from_subscribers successful");
+  // RCLCPP_INFO(get_node()->000get_logger(), "update_reference_from_subscribers successful");
 
   return controller_interface::return_type::OK;
 }
@@ -343,27 +353,38 @@ controller_interface::return_type LegController::update_reference_from_subscribe
 controller_interface::return_type LegController::update_and_write_commands(
   const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/)
 {
-  // TODO(anyone): depending on number of interfaces, use definitions, e.g., `CMD_MY_ITFS`,
-  // instead of a loop
-  // for (size_t i = 0; i < command_interfaces_.size(); ++i)
-  // {
-  //   if (!std::isnan(reference_interfaces_[i]))
-  //   {
-  //     if (*(control_mode_.readFromRT()) == control_mode_type::SLOW)
-  //     {
-  //       reference_interfaces_[i] /= 2;
-  //     }
-  //     command_interfaces_[i].set_value(reference_interfaces_[i]);
-
-  //     reference_interfaces_[i] = std::numeric_limits<double>::quiet_NaN();
-  //   }
-  // }
-
+  if (robot_model_ == nullptr ||filter_estimator_ == nullptr)
+  {
+    // RCLCPP_ERROR(get_node()->get_logger(), "Robot model or filter is not initialized.");
+    return controller_interface::return_type::OK;
+  }
+  // 更新RobotState消息：last_robot_state_msg_
+  filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+  // 发送RobotState消息
   if (robot_state_publisher_ && robot_state_publisher_->trylock())
   {
     robot_state_publisher_->msg_ = last_robot_state_msg_;
     robot_state_publisher_->unlockAndPublish(); // 解锁并发布消息
   }
+
+
+  // Todo: legcontroller 更新：leg_command_array_msg_，grf_array_msg_
+  if (last_robot_state_msg_.header.stamp.sec != 0 || last_robot_state_msg_.header.stamp.nanosec != 0 ) {
+    // 如果时间戳有效（非零），认为消息有效，调用 computeLegCommandArray
+    leg_controller_->computeLegCommandArray(
+        last_robot_state_msg_, leg_command_array_msg_, grf_array_msg_);
+    // 写入电机指令
+    write_command_msg(leg_command_array_msg_);
+  } else {
+      // 如果时间戳无效，认为消息无效，记录警告并跳过
+      RCLCPP_WARN(get_node()->get_logger(), "Received empty RobotState message, skipping computeLegCommandArray.");
+      // 可以选择在此处进行其他错误处理，如填充默认值等
+  }
+  // leg_controller_->computeLegCommandArray(
+  //     last_robot_state_msg_, leg_command_array_msg_, grf_array_msg_);
+  // // 写入电机指令
+  //   write_command_msg(leg_command_array_msg_);
+  
   // RCLCPP_INFO(get_node()->get_logger(), "update_and_write_commands successful");
   return controller_interface::return_type::OK;
 }
@@ -402,12 +423,13 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
                     quad_msgs::msg::ContactMode& contact_msg_)
 {
   if (!joint_state_msg.position.empty()) {
-        rclcpp::Time now = get_node()->now();
+        rclcpp::Time now = rclcpp::Clock(RCL_ROS_TIME).now();
         joint_state_msg.header.stamp = now;
         imu_msg.header.stamp = now;
         contact_msg_.header.stamp = now;
         // 读取机器人的状态
         for (int i = 0; i < 12; i++) {
+            joint_state_msg.name[i] = params_.joints[i];
             joint_state_msg.position[i] = joint_position_state_interface_[i].get().get_value();
             joint_state_msg.velocity[i] = joint_velocity_state_interface_[i].get().get_value();
             joint_state_msg.effort[i] = joint_effort_state_interface_[i].get().get_value();
@@ -429,7 +451,6 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
         for (int i = 0; i < 4; i++) // FR FL RR RL
         {
           footforce = foot_state_interface_[i].get().get_value();
-          RCLCPP_INFO(get_node()->get_logger(), "foot force %d: %f", i, footforce);
           // RCLCPP_INFO(get_node()->get_logger(), "foot force %d: %f", i, footforce);
           contact_msg_.leg_contacts[i].header.stamp = now;
           contact_msg_.leg_contacts[i].contact_forces = footforce;
@@ -450,7 +471,25 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
       return;
   }
   
+}
 
+void LegController::write_command_msg(quad_msgs::msg::LegCommandArray& leg_command_array_msg_)
+{
+  if (!leg_command_array_msg_.leg_commands.empty()) {
+    // 写入电机指令：tau = tau_ff + kp * (pos_setpoint - pos) + kd * (vel_setpoint - vel)
+    for (int i = 0; i < 4; i++) {
+      for (int j = 0; j < 3; j++) {
+        joint_torque_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands[i].motor_commands[j].torque_ff);
+        joint_position_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands[i].motor_commands[j].pos_setpoint);
+        joint_velocity_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands[i].motor_commands[j].vel_setpoint);
+        joint_kp_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands[i].motor_commands[j].kp);
+        joint_kd_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands[i].motor_commands[j].kd);
+      }
+    }
+  } else {
+      RCLCPP_WARN(get_node()->get_logger(), "Command messages are empty.");
+      return;
+  }
 }
 
 

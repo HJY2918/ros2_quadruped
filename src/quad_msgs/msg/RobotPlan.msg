@@ -9,7 +9,7 @@ builtin_interfaces/Time global_plan_timestamp
 builtin_interfaces/Time state_timestamp
 quad_msgs/RobotState[] states
 quad_msgs/GRFArray[] grfs
-uint32[] plan_indices
-uint32[] primitive_ids
-float64 compute_time
-quad_msgs/RobotPlanDiagnostics diagnostics
+uint32[] plan_indices                      # 全局计划中的当前索引
+uint32[] primitive_ids                     # 包括的ID为：CONNECT_STANCE, LEAP_STANCE(跳跃支撑), FLIGHT, AND_STANCE
+float64 compute_time                       # 局部规划器的计算时间
+quad_msgs/RobotPlanDiagnostics diagnostics # NLP诊断信息

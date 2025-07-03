@@ -12,22 +12,27 @@ add_compile_options(-Wno-deprecated-declarations)
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rclcpp_lifecycle REQUIRED)
 find_package(quad_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 
+
 find_package(ament_index_cpp REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(eigen3_cmake_module REQUIRED)
 find_package(pinocchio REQUIRED)
 find_package(kdl_parser REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
 include_directories(${EIGEN3_INCLUDE_DIR})
 
 set(THIS_PACKAGE_INCLUDE_DEPENDS
   ament_cmake
   rclcpp
+  rclcpp_lifecycle
   quad_msgs
   std_msgs
   nav_msgs
@@ -38,12 +43,15 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   eigen3_cmake_module
   pinocchio
   kdl_parser
+  tf2
+  tf2_geometry_msgs
 )
 # 创建库
 add_library(${PROJECT_NAME} SHARED
   src/quadrobot/quad_kd.cpp
   src/mathtools/math_utils.cpp
   src/mathtools/matrix_utils.cpp
+  src/ros2tools/ros2_utils.cpp
 )
 
 # 包含头文件目录

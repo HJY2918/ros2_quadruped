@@ -3,7 +3,7 @@
 # Accurate timing information is stored in the header.
 
 std_msgs/Header header
-geometry_msgs/Vector3[] vectors
-geometry_msgs/Point[] points
+geometry_msgs/Vector3[] vectors # ground reaction forces
+geometry_msgs/Point[] points    # points of application of the forces
 bool[] contact_states
 uint32 traj_index

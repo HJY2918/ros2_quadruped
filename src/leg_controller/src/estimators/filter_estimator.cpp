@@ -172,7 +172,7 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
 {
 
     // 获取当前时间
-    rclcpp::Time state_timestamp = rclcpp::Clock().now();
+    rclcpp::Time state_timestamp = rclcpp::Clock(RCL_ROS_TIME).now();
     // -------------------------------更新RobotState------------------------------------------
     last_robot_state_msg_.body.pose.orientation = last_imu_msg_.orientation;   // 更新姿态
     last_robot_state_msg_.body.twist.angular = last_imu_msg_.angular_velocity; // 更新角速度
@@ -214,18 +214,7 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     u_ = rotation_ * acceleration_ + g_;
     
     VecM<double, 37> x;
-    x << 0, 0, 0, 1, 0, 0, 0, 
-     last_joint_state_msg_.position[0], last_joint_state_msg_.position[1], last_joint_state_msg_.position[2], last_joint_state_msg_.position[3], 
-     last_joint_state_msg_.position[4], last_joint_state_msg_.position[5], 
-     last_joint_state_msg_.position[6], last_joint_state_msg_.position[7], 
-     last_joint_state_msg_.position[8], last_joint_state_msg_.position[9], 
-     last_joint_state_msg_.position[10], last_joint_state_msg_.position[11], 
-     0, 0, 0, 0, 0, 0, 
-     last_joint_state_msg_.velocity[0], last_joint_state_msg_.velocity[1], last_joint_state_msg_.velocity[2], last_joint_state_msg_.velocity[3], 
-     last_joint_state_msg_.velocity[4], last_joint_state_msg_.velocity[5], 
-     last_joint_state_msg_.velocity[6], last_joint_state_msg_.velocity[7], 
-     last_joint_state_msg_.velocity[8], last_joint_state_msg_.velocity[9], 
-     last_joint_state_msg_.velocity[10], last_joint_state_msg_.velocity[11];
+    x = quad_utils::RobotStateMsgToPinocchioState(last_robot_state_msg_);
 
     VecM<double, 3> EE_pos[4];
     VecM<double, 3> EE_vel[4];
@@ -332,20 +321,7 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
 
     // ---------------------------------前向运动学，更新足端状态，并更新RobotState--------------------------------------------
     last_robot_state_msg_.feet.header.stamp = state_timestamp;
-    x << last_robot_state_msg_.body.pose.position.x,  last_robot_state_msg_.body.pose.position.y, last_robot_state_msg_.body.pose.position.z,
-    last_robot_state_msg_.body.pose.orientation.w, last_robot_state_msg_.body.pose.orientation.x, last_robot_state_msg_.body.pose.orientation.y, last_robot_state_msg_.body.pose.orientation.z,
-     last_joint_state_msg_.position[0], last_joint_state_msg_.position[1], last_joint_state_msg_.position[2], last_joint_state_msg_.position[3], 
-     last_joint_state_msg_.position[4], last_joint_state_msg_.position[5], 
-     last_joint_state_msg_.position[6], last_joint_state_msg_.position[7], 
-     last_joint_state_msg_.position[8], last_joint_state_msg_.position[9], 
-     last_joint_state_msg_.position[10], last_joint_state_msg_.position[11], 
-     last_robot_state_msg_.body.twist.linear.x, last_robot_state_msg_.body.twist.linear.y, last_robot_state_msg_.body.twist.linear.z,
-     last_robot_state_msg_.body.twist.angular.x, last_robot_state_msg_.body.twist.angular.y, last_robot_state_msg_.body.twist.angular.z,
-     last_joint_state_msg_.velocity[0], last_joint_state_msg_.velocity[1], last_joint_state_msg_.velocity[2], last_joint_state_msg_.velocity[3], 
-     last_joint_state_msg_.velocity[4], last_joint_state_msg_.velocity[5], 
-     last_joint_state_msg_.velocity[6], last_joint_state_msg_.velocity[7], 
-     last_joint_state_msg_.velocity[8], last_joint_state_msg_.velocity[9], 
-     last_joint_state_msg_.velocity[10], last_joint_state_msg_.velocity[11];
+    x = quad_utils::RobotStateMsgToPinocchioState(last_robot_state_msg_);
     
     quadKD_->get_footPositions(EE_pos, x);
     quadKD_->get_footVelocities(EE_vel, x);

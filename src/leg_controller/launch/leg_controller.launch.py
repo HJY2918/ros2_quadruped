@@ -22,6 +22,7 @@ def launch_setup(context, *args, **kwargs):
     # 获取rviz配置文件的路径
     rviz_config_file = os.path.join(get_package_share_directory(package_description), "rviz", "visualize_urdf.rviz")
 
+    
     # 创建rviz节点
     rviz = Node(
         package='rviz2',
