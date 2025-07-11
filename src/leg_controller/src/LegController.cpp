@@ -122,32 +122,33 @@ controller_interface::InterfaceConfiguration LegController::state_interface_conf
 controller_interface::CallbackReturn LegController::on_configure(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
-  // Reference Subscriber
-  control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
-      "/control_input", 10, [this](const quad_msgs::msg::Inputs::SharedPtr msg) {
-        // Handle message
-        control_inputs_.command = msg->command;
-        control_inputs_.lx = msg->lx;
-        control_inputs_.ly = msg->ly;
-        control_inputs_.rx = msg->rx;
-        control_inputs_.ry = msg->ry;
-        control_inputs_.roll = msg->roll;
-        control_inputs_.pitch = msg->pitch;
-      });
+  // // Reference Subscriber
+  // control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
+  //     "/control_input", 10, [this](const quad_msgs::msg::Inputs::SharedPtr msg) {
+  //       // Handle message
+  //       control_inputs_.command = msg->command;
+  //       control_inputs_.lx = msg->lx;
+  //       control_inputs_.ly = msg->ly;
+  //       control_inputs_.rx = msg->rx;
+  //       control_inputs_.ry = msg->ry;
+  //       control_inputs_.roll = msg->roll;
+  //       control_inputs_.pitch = msg->pitch;
+  //     });
   
   
   // rclcpp::QoS(rclcpp::KeepLast(1)).transient_local()回调函数会在每次接收到新消息时被调用，这里其实只执行了一次
-  robot_description_subscription_ = get_node()->create_subscription<std_msgs::msg::String>(
-      "/robot_description", rclcpp::QoS(rclcpp::KeepLast(1)).transient_local(),
-      [this](const std_msgs::msg::String::SharedPtr msg) {
-        robot_model_ = std::make_shared<quad_utils::QUADKD>(msg->data, params_.feet_names, params_.base_name);
-        filter_estimator_ = std::make_shared<FilterEstimator>(get_node(), robot_model_);
-        // 初始化腿控制器
-        leg_controller_ = std::make_shared<InverseDynamicsController>(get_node(), robot_model_);
-      });
+  // robot_description_subscription_ = get_node()->create_subscription<std_msgs::msg::String>(
+  //     "/robot_description", rclcpp::QoS(rclcpp::KeepLast(1)).transient_local(),
+  //     [this](const std_msgs::msg::String::SharedPtr msg) {
+  //       robot_model_ = std::make_shared<quad_utils::QUADKD>(msg->data, params_.feet_names, params_.base_name);
+  //       filter_estimator_ = std::make_shared<FilterEstimator>(get_node(), robot_model_);
+  //       // 初始化腿控制器
+  //       leg_controller_ = std::make_shared<InverseDynamicsController>(get_node(), robot_model_);
+  //     });
   
-  
-  
+  robot_model_ = std::make_shared<quad_utils::QUADKD>();
+  filter_estimator_ = std::make_shared<FilterEstimator>(get_node());
+  leg_controller_ = std::make_shared<InverseDynamicsController>(get_node());
   
     
   // 初始化
@@ -324,8 +325,14 @@ controller_interface::return_type LegController::update_reference_from_subscribe
   // 检查消息是否为空
   if (last_local_plan_msg != nullptr) {
       // 如果消息不为空，更新局部规划消息
-      leg_controller_->updateLocalPlanMsg(*last_local_plan_msg, rclcpp::Clock(RCL_ROS_TIME).now());
-      // RCLCPP_WARN(get_node()->get_logger(), "Received RobotPlan message.");
+      // leg_controller_->updateLocalPlanMsg(*last_local_plan_msg, rclcpp::Clock(RCL_ROS_TIME).now());
+      try {
+        // 更新局部规划消息
+        leg_controller_->updateLocalPlanMsg(*last_local_plan_msg, rclcpp::Clock(RCL_ROS_TIME).now());
+        // RCLCPP_INFO(get_node()->get_logger(), "Successfully updated RobotPlan message.");
+      } catch (const std::exception& e) {
+        RCLCPP_ERROR(get_node()->get_logger(), "Error updating RobotPlan message: %s", e.what());
+      }
   } else {
       // 如果消息为空，记录日志或者采取其他错误处理措施
       RCLCPP_WARN(get_node()->get_logger(), "Received empty RobotPlan message, skipping update.");
@@ -448,7 +455,7 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
         imu_msg.linear_acceleration.z = imu_state_interface_[9].get().get_value();
         
         double footforce;
-        for (int i = 0; i < 4; i++) // FR FL RR RL
+        for (int i = 0; i < 4; i++) // Fl Fr Rl Rr
         {
           footforce = foot_state_interface_[i].get().get_value();
           // RCLCPP_INFO(get_node()->get_logger(), "foot force %d: %f", i, footforce);

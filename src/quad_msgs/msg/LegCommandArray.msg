@@ -4,4 +4,4 @@
 
 std_msgs/Header header
 
-LegCommand[] leg_commands # FR FL RR RL
+LegCommand[] leg_commands # (0 = FL, 1 = FR, 2 = RL, 3 = RR)

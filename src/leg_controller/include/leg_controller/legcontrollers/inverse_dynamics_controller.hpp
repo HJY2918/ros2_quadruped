@@ -11,7 +11,7 @@ public:
      * @brief Constructor for InverseDynamicsController
      * @return Constructed object of type InverseDynamicsController
      */
-    InverseDynamicsController(rclcpp_lifecycle::LifecycleNode::SharedPtr node_, std::shared_ptr<quad_utils::QUADKD>& robotmodel);
+    InverseDynamicsController(rclcpp_lifecycle::LifecycleNode::SharedPtr node_);
 
     /**
      * @brief Compute the leg command array message for a given current state and

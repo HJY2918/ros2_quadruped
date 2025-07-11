@@ -67,6 +67,18 @@ inline Vec3<double> rotMatToRPY(const RotMat<double> &R) {
     return rpy;
 }
 
+inline Mat3<double> rpyToRotMat(const Vec3<double> &rpy) {
+    // 绕 X 轴旋转（Roll）
+    Mat3<double> R_x = Eigen::AngleAxisd(rpy[0], Eigen::Vector3d::UnitX()).toRotationMatrix();
+    // 绕 Y 轴旋转（Pitch）
+    Mat3<double> R_y = Eigen::AngleAxisd(rpy[1], Eigen::Vector3d::UnitY()).toRotationMatrix();
+    // 绕 Z 轴旋转（Yaw）
+    Mat3<double> R_z = Eigen::AngleAxisd(rpy[2], Eigen::Vector3d::UnitZ()).toRotationMatrix();
+    // 总的旋转矩阵
+    Mat3<double> R = R_z * R_y * R_x;  // 按照 Z-Y-X 顺序组合旋转
+    return R;
+}
+
 } // namespace math
 
 #endif // MATRIX_UTILS_HPP

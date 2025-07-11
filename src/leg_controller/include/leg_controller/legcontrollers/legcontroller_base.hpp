@@ -20,7 +20,7 @@
 
 class LegControllerBase {
 public:
-    LegControllerBase(rclcpp_lifecycle::LifecycleNode::SharedPtr node_, std::shared_ptr<quad_utils::QUADKD>& robotmodel);
+    LegControllerBase(rclcpp_lifecycle::LifecycleNode::SharedPtr node_);
 
     virtual ~LegControllerBase() = default;
 
@@ -78,8 +78,8 @@ protected:
     const int num_feet_ = 4;
 
     /// QUADKD class
-    // std::shared_ptr<quad_utils::QUADKD> quadKD_;
-    std::shared_ptr<quad_utils::QUADKD> &quadKD_;
+    std::shared_ptr<quad_utils::QUADKD> quadKD_;
+    // std::shared_ptr<quad_utils::QUADKD> &quadKD_;
     /// PD gain when foot is in stance
     std::vector<double> stance_kp_;
     std::vector<double> stance_kd_;

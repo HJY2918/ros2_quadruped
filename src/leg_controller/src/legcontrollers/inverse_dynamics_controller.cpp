@@ -1,7 +1,6 @@
 #include "leg_controller/legcontrollers/inverse_dynamics_controller.hpp"
 
-InverseDynamicsController::InverseDynamicsController(rclcpp_lifecycle::LifecycleNode::SharedPtr node_, 
-    std::shared_ptr<quad_utils::QUADKD>& robotmodel) : LegControllerBase(node_, robotmodel) {}
+InverseDynamicsController::InverseDynamicsController(rclcpp_lifecycle::LifecycleNode::SharedPtr node_) : LegControllerBase(node_) {}
 
 bool InverseDynamicsController::computeLegCommandArray(
     const quad_msgs::msg::RobotState &robot_state_msg,
@@ -138,7 +137,7 @@ bool InverseDynamicsController::computeLegCommandArray(
         DMat<double> jacobian(12, 18); // nu = 12 rows for 4 feet, nq = 18 columns for full state
         jacobian.setZero();
         MatMN<double, 3, 18> J_EE[4];
-        quadKD_->get_footJacobians(J_EE, x);
+        quadKD_->get_footJacobians(J_EE, x.head<19>());
         for (int i = 0; i < 4; i++) {
             jacobian.block(3 * i, 0, 3, 18) = J_EE[i];
         }

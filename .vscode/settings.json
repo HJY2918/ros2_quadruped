@@ -78,6 +78,13 @@
         "core": "cpp",
         "specialfunctions": "cpp",
         "cholesky": "cpp",
-        "*.txx": "cpp"
+        "*.txx": "cpp",
+        "loa": "cpp",
+        "dense": "cpp",
+        "hash_map": "cpp",
+        "hash_set": "cpp",
+        "ranges": "cpp",
+        "span": "cpp",
+        "valarray": "cpp"
     }
 }

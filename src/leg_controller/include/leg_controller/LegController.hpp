@@ -112,8 +112,8 @@ protected:
 
 
   //----------------------------------订阅消息-------------------------------------------------
-  rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_ = nullptr;          // 订阅用户控制输入
-  quad_msgs::msg::Inputs control_inputs_;                                                       // 用户控制输入消息
+  // rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_ = nullptr;          // 订阅用户控制输入
+  // quad_msgs::msg::Inputs control_inputs_;                                                       // 用户控制输入消息
   // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::Inputs>> control_inputs_;   // 用户控制输入消息, 实时和非实时线程之间共享数据
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_ = nullptr;       // 订阅机器人描述信息 .urdf / .xml               
   

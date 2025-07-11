@@ -47,6 +47,122 @@ void Eigen3ToPointMsg(const Eigen::Vector3d &eigen_vec,
 
 // --------------------------------------------------------------
 // --------------------------------------------------------------
+void ikRobotState(quad_utils::QUADKD &kinematics,
+                  const quad_msgs::msg::BodyState &body_state,
+                  const quad_msgs::msg::MultiFootState &multi_foot_state,
+                  sensor_msgs::msg::JointState &joint_state) {
+  joint_state.header = multi_foot_state.header;
+  // If this message is empty set the joint names
+  if (joint_state.name.empty()) {
+      joint_state.name = {
+          "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+          "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+          "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint",
+          "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint"};
+  }
+  joint_state.position.clear();
+  joint_state.velocity.clear();
+  joint_state.effort.clear();
+  for (int i = 0; i < multi_foot_state.feet.size(); i++) {
+    // Get foot position data
+    Eigen::Vector3d foot_pos;
+    foot_pos[0] = multi_foot_state.feet[i].position.x;
+    foot_pos[1] = multi_foot_state.feet[i].position.y;
+    foot_pos[2] = multi_foot_state.feet[i].position.z;
+
+    // Get corresponding body plan data
+    Eigen::Vector3d body_pos = {body_state.pose.position.x,
+                                body_state.pose.position.y,
+                                body_state.pose.position.z};
+    tf2::Quaternion quat;
+    tf2::convert(body_state.pose.orientation, quat);
+    tf2::Matrix3x3 m(quat);
+    double roll, pitch, yaw;
+    m.getRPY(roll, pitch, yaw);
+    Eigen::Vector3d body_rpy = {roll, pitch, yaw};
+
+    // Compute IK to get joint data
+    Eigen::Vector3d leg_joint_state;
+    kinematics.worldToFootIK_WorldFrame(i, body_pos, body_rpy, foot_pos, 
+                                             leg_joint_state);
+
+    // Add to the joint state vector
+    joint_state.position.push_back(leg_joint_state[0]);
+    joint_state.position.push_back(leg_joint_state[1]);
+    joint_state.position.push_back(leg_joint_state[2]);
+
+    joint_state.effort.push_back(0.0);
+    joint_state.effort.push_back(0.0);
+    joint_state.effort.push_back(0.0);
+  }
+
+  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed1");
+  // Declare state data as Eigen vectors
+  Eigen::VectorXd ref_body_state(12), ref_foot_positions(12),
+      ref_foot_velocities(12);
+
+  // Load state data
+  ref_body_state = quad_utils::bodyStateMsgToEigen(body_state);
+  quad_utils::multiFootStateMsgToEigen(multi_foot_state, ref_foot_positions,
+                                       ref_foot_velocities);
+
+  // Define vectors for joint positions and velocities
+  Eigen::VectorXd joint_positions(12), joint_velocities(12);
+
+  // Load joint positions
+  quad_utils::vectorToEigen(joint_state.position, joint_positions);
+
+  // Define vectors for state positions
+  VecM<double, 19> q_data; // Pinocchio state vector
+
+  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed2");
+  q_data << body_state.pose.position.x,  body_state.pose.position.y, body_state.pose.position.z,
+     body_state.pose.orientation.x, body_state.pose.orientation.y, body_state.pose.orientation.z, body_state.pose.orientation.w,
+     joint_state.position[0], joint_state.position[1], joint_state.position[2], joint_state.position[3], 
+     joint_state.position[4], joint_state.position[5], 
+     joint_state.position[6], joint_state.position[7], 
+     joint_state.position[8], joint_state.position[9], 
+     joint_state.position[10], joint_state.position[11];
+
+  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed3");
+  // Compute jacobian
+  Eigen::MatrixXd jacobian = Eigen::MatrixXd::Zero(12, 18);
+  MatMN<double, 3, 18> J_EE[4];
+  kinematics.get_footJacobians(J_EE, q_data);
+  for (int i = 0; i < 4; i++) {
+      jacobian.block(3 * i, 0, 3, 18) = J_EE[i];
+  } 
+
+  // Compute joint velocities
+  joint_velocities = jacobian.rightCols(12).colPivHouseholderQr().solve(
+      ref_foot_velocities - jacobian.leftCols(6) * ref_body_state.tail(6));
+        
+  // Populate joint velocities message
+  for (int i = 0; i < 12; ++i) {
+      joint_state.velocity.push_back(joint_velocities(i));
+  }
+  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed4");
+}
+
+void ikRobotState(quad_utils::QUADKD &kinematics,
+                  quad_msgs::msg::RobotState &state) {
+  ikRobotState(kinematics, state.body, state.feet, state.joints);
+}
+
+
+// --------------------------------------------------------------
+// Eigen::VectorXd RobotStateMsgToPinocchioState_q(const quad_msgs::msg::RobotState &state_msg){
+//   Eigen::VectorXd state = Eigen::VectorXd::Zero(19);
+//   state << state_msg.body.pose.position.x,  state_msg.body.pose.position.y, state_msg.body.pose.position.z,
+//      state_msg.body.pose.orientation.x, state_msg.body.pose.orientation.y, state_msg.body.pose.orientation.z, state_msg.body.pose.orientation.w,
+//      state_msg.joints.position[0], state_msg.joints.position[1], state_msg.joints.position[2], state_msg.joints.position[3], 
+//      state_msg.joints.position[4], state_msg.joints.position[5], 
+//      state_msg.joints.position[6], state_msg.joints.position[7], 
+//      state_msg.joints.position[8], state_msg.joints.position[9], 
+//      state_msg.joints.position[10], state_msg.joints.position[11];
+//   return state;
+// }
+
 Eigen::VectorXd RobotStateMsgToPinocchioState(const quad_msgs::msg::RobotState &state_msg){
   Eigen::VectorXd state = Eigen::VectorXd::Zero(37);
   state << state_msg.body.pose.position.x,  state_msg.body.pose.position.y, state_msg.body.pose.position.z,

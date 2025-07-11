@@ -5,6 +5,7 @@
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 #include <rclcpp/logger.hpp>
 #include <quad_utils/mathtools/math_utils.hpp>
+#include <quad_utils/mathtools/math_types.hpp>
 #include <geometry_msgs/msg/point.hpp>
 #include <geometry_msgs/msg/vector3.hpp>
 #include <quad_msgs/msg/robot_plan.hpp>
@@ -15,6 +16,8 @@
 #include <tf2/LinearMath/Quaternion.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include "rclcpp/time.hpp"
+
+#include <quad_utils/quadrobot/quad_kd.hpp>
 /*
 常用的ros消息类型处理函数
 */
@@ -29,24 +32,64 @@ namespace quad_utils {
  * @param[in] varName address of variable to store loaded param
  * @return boolean success
  */
+
+ // 将 std::vector<double> 转换为字符串
+inline std::string vectorToString(const std::vector<double>& vec) {
+    std::stringstream ss;
+    ss << "[";
+    for (size_t i = 0; i < vec.size(); ++i) {
+        ss << vec[i];
+        if (i != vec.size() - 1) {
+            ss << ", ";  // 在元素之间加上逗号
+        }
+    }
+    ss << "]";
+    return ss.str();
+}
+
 template <class ParamType>
 inline bool loadROS2Param(const rclcpp::Node::SharedPtr &node,
                          const std::string &paramName, ParamType &varName) {
     // 列出所有参数并输出到日志
-    auto all_params = node->get_parameters({});
-    RCLCPP_INFO(node->get_logger(), "Parameters in this node:");
-    for (const auto &param : all_params) {
-        RCLCPP_INFO(node->get_logger(), "- %s", param.get_name().c_str());
-    }
+    // auto all_params = node->get_parameters({});
+    // RCLCPP_INFO(node->get_logger(), "Parameters in this node:");
+    // for (const auto &param : all_params) {
+    //     RCLCPP_INFO(node->get_logger(), "- %s", param.get_name().c_str());
+    // }
     if (!node->has_parameter(paramName)) {
-        RCLCPP_ERROR(node->get_logger(), "Can't find param %s from parameter server", paramName.c_str());
-        return false;
+        node->declare_parameter(paramName, ParamType()); // ROS2必须声明参数，默认值为空构造ParamType()
+        // RCLCPP_ERROR(node->get_logger(), "Can't find param %s from parameter server, declare it automatically.", paramName.c_str());
     }
 
-    // Get the parameter value
-    varName = node->get_parameter(paramName).get_value<ParamType>();
+    // // Get the parameter value
+    // varName = node->get_parameter(paramName).get_value<ParamType>();
+    //  // 使用自定义的 vector 转换函数
+    // if constexpr (std::is_same<ParamType, std::string>::value) {
+    //     RCLCPP_INFO(node->get_logger(), "Load param %s: %s", paramName.c_str(), varName.c_str());
+    // } else if constexpr (std::is_same<ParamType, std::vector<double>>::value) {
+    //     RCLCPP_INFO(node->get_logger(), "Load param %s: %s", paramName.c_str(), vectorToString(varName).c_str());
+    // } else {
+    //     RCLCPP_INFO(node->get_logger(), "Load param %s: %s", paramName.c_str(), std::to_string(varName).c_str());
+    // }
+     // Retrieve the parameter value
+    try {
+        varName = node->get_parameter(paramName).get_value<ParamType>();
+        
+        // Log based on parameter type
+        if constexpr (std::is_same<ParamType, std::string>::value) {
+            RCLCPP_INFO(node->get_logger(), "Loaded param %s: %s", paramName.c_str(), varName.c_str());
+        } else if constexpr (std::is_same<ParamType, std::vector<double>>::value) {
+            RCLCPP_INFO(node->get_logger(), "Loaded param %s: %s", paramName.c_str(), vectorToString(varName).c_str());
+        } else {
+            RCLCPP_INFO(node->get_logger(), "Loaded param %s: %s", paramName.c_str(), std::to_string(varName).c_str());
+        }
+    } catch (const std::exception &e) {
+        RCLCPP_ERROR(node->get_logger(), "Error loading param %s: %s", paramName.c_str(), e.what());
+        return false; // Return false if there was an error
+    }
     return true;
 }
+
 
 
 /**
@@ -63,6 +106,7 @@ inline bool loadROS2ParamDefault(const rclcpp::Node::SharedPtr &node,
                                 const std::string &paramName,
                                 ParamType &varName, const ParamType &defaultVal) {
     if (!node->has_parameter(paramName)) {
+        node->declare_parameter(paramName, defaultVal);
         varName = defaultVal;
         RCLCPP_INFO(node->get_logger(),
                     "Can't find param %s on parameter server, loading default value.",
@@ -143,6 +187,36 @@ inline bool loadLifecycleParam(const rclcpp_lifecycle::LifecycleNode::SharedPtr&
 //   }
 // }
 
+// ------------------------------时间戳处理------------------------------------------
+/**
+ * @brief 获取自plan_start到目前位置的相对时间，单位s
+ * @param[in] plan_start ROS2 Time to to compare to
+ * @return Time in plan (compared to ros::Time::now())
+ */
+inline double getDurationSinceTime(const rclcpp::Time &plan_start) {
+    return (rclcpp::Clock(RCL_ROS_TIME).now() - plan_start).seconds();
+}
+
+/**
+ * @brief 获取与给定时间相关的索引
+ * @param[out] index Index in plan (compared to rclcpp::Clock().now())
+ * @param[out] first_element_duration Time duration to next index in plan
+ * (compared to rclcpp::Clock().now())
+ * @param[in] plan_start ROS2 Time to to compare to
+ * @param[in] dt Timestep used to discretize the plan
+ */
+inline void getPlanIndex(const rclcpp::Time &plan_start, double dt, int &index,
+                         double &first_element_duration) {
+    double duration = getDurationSinceTime(plan_start);
+    index = std::floor(duration / dt);
+    first_element_duration = (index + 1) * dt - duration;
+}
+
+
+
+
+
+
 // ------------------------------------Eigen消息和vector消息的转换---------------------------------------
 /**
  * @brief Convert eigen vector to stl vector
@@ -199,11 +273,34 @@ void pointMsgToEigen(const geometry_msgs::msg::Point &vec,
 
 // ----------------------------------机器人消息和Eigen之间的转换------------------------------------------
 /**
- * @brief Convert robot state message to Eigen
- * @param[in] state robot state msg
- * @return pinocchio robot state eigen data
+ * @brief Perform IK to compute a joint state message corresponding to body and
+ * foot messages
+ * @param[in] kinematics Pointer to kinematics object
+ * @param[in] body_state message of body state
+ * @param[in] multi_foot_state message of state of each foot
+ * @param[out] joint_state message of the corresponding joint state
  */
-Eigen::VectorXd RobotStateMsgToPinocchioState(const quad_msgs::msg::RobotState &state);
+void ikRobotState(quad_utils::QUADKD &kinematics,
+                  const quad_msgs::msg::BodyState &body_state,
+                  const quad_msgs::msg::MultiFootState &multi_foot_state,
+                  sensor_msgs::msg::JointState &joint_state);
+
+/**
+ * @brief Perform IK and save to the state.joint field
+ * @param[in] kinematics Pointer to kinematics object
+ * @param[out] state RobotState message to which to add joint data
+ */
+void ikRobotState(quad_utils::QUADKD &kinematics,
+                  quad_msgs::msg::RobotState &state);
+
+// Eigen::VectorXd RobotStateMsgToPinocchioState_q(const quad_msgs::msg::RobotState &state_msg);
+// /**
+//  * @brief Convert robot state message to Eigen
+//  * @param[in] state_msg robot state msg
+//  * @return pinocchio robot state eigen data
+//  */
+
+Eigen::VectorXd RobotStateMsgToPinocchioState(const quad_msgs::msg::RobotState &state_msg);
 
 
 /**

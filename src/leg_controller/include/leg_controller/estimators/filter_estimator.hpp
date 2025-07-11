@@ -16,7 +16,7 @@
 class FilterEstimator
 {
 public:
-    FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node_, std::shared_ptr<quad_utils::QUADKD>& robotmodel);
+    FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node_);
 
 
     ~FilterEstimator();
@@ -34,7 +34,7 @@ protected:
     /// Last state estimate
     quad_msgs::msg::RobotState state_est_;
 
-    std::shared_ptr<quad_utils::QUADKD> &quadKD_;
+    std::shared_ptr<quad_utils::QUADKD> quadKD_;
     
     // /// Last mocap data
     // geometry_msgs::PoseStamped::ConstPtr last_mocap_msg_;

@@ -7,5 +7,5 @@ float32 ly
 float32 rx
 float32 ry
 
-float32 roll
-float32 pitch
+# float32 roll
+# float32 pitch

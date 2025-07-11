@@ -362,9 +362,9 @@ void QUADKD::get_contactFootJacobians(
 
 void QUADKD::get_footJacobians(
     MatMN<double, 3, nv> J_EE[4], 
-    const StateType& x)
+    const VecM<double, nq>& q_data)
 {
-    pinocchio::computeJointJacobians(pin_model, pin_data, x.head<nq>());
+    pinocchio::computeJointJacobians(pin_model, pin_data, q_data);
     
     for (size_t i(0); i < 4; ++i)
     {
@@ -378,6 +378,9 @@ void QUADKD::get_footJacobians(
         J_EE[i] = J_6D.topRows(3);
     }
 }
+
+
+
 
 // template <typename double>
 // void QUADKD<double>::KKTContactDynamics()
@@ -723,17 +726,32 @@ void QUADKD::printModelInfo()
 
 
 bool QUADKD::worldToFootIK_WorldFrame(int leg_index,
-                                  const StateType &x,
+                                  const Eigen::Vector3d &body_pos,
+                                  const Eigen::Vector3d &body_rpy,
                                   const Vec3<double> &foot_pos_world,
                                   Vec3<double> &joint_state)
 {
+    tf2::Quaternion quat_tf;
+    geometry_msgs::msg::Quaternion quat_msg;
+    quat_tf.setRPY(body_rpy[0], body_rpy[1], body_rpy[2]);
+    Eigen::VectorXd q(nq);  // 例如，包含机器人所有关节的位置
+    q.setZero();
+    q(0) = body_pos[0];  // 位置 x
+    q(1) = body_pos[1];  // 位置 y
+    q(2) = body_pos[2];  // 位置 z
+    q(3) = quat_tf.x();  // 四元数 x
+    q(4) = quat_tf.y();  // 四元数 y
+    q(5) = quat_tf.z();  // 四元数 z
+    q(6) = quat_tf.w();  // 四元数 w
+
+    // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
+    pinocchio::forwardKinematics(pin_model, pin_data, q);
+    
     // 计算脚的位置在腿基坐标系中的位置
     Vec3<double> foot_pos_legbase;
 
-    // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
-    pinocchio::forwardKinematics(pin_model, pin_data, x.head<nq>());
-    // 通过前向运动学计算，获取每个关节（腿）的姿态
-    pinocchio::SE3 legbase_to_world = pin_data.oMf[contactFootFrameIds[leg_index]];  // 获取该腿在世界坐标系中的位姿
+    // 通过前向运动学计算，获取每个关节（hip）的姿态， 即每条腿的基座legbase
+    pinocchio::SE3 legbase_to_world = pin_data.oMf[hipFrameIds[leg_index]];  // 获取该腿在世界坐标系中的位姿
 
     // 将脚的目标位置（在世界坐标系中）转换为腿基坐标系中的位置
     pinocchio::SE3 foot_target;
@@ -741,7 +759,7 @@ bool QUADKD::worldToFootIK_WorldFrame(int leg_index,
     foot_target.rotation() = I3;
     foot_pos_legbase = (legbase_to_world.inverse() * foot_target).translation();
     // 调用 legbaseToFootIK_LegbaseFrame 来计算关节状态
-    return legbaseToFootIK_LegbaseFrame(leg_index, x, foot_pos_legbase, joint_state);
+    return legbaseToFootIK_LegbaseFrame(leg_index, foot_pos_legbase, joint_state);
 
     // const auto& q_temp = x.head<nq>();
     // const auto& v_temp = x.tail<nv>();
@@ -758,30 +776,104 @@ bool QUADKD::worldToFootIK_WorldFrame(int leg_index,
 }
 
 bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
-                                       const StateType &x,
                                        const Vec3<double> &foot_pos_legbase,
                                        Vec3<double> &joint_state)
 {
-    int base_index = 7 + 3 * leg_index; // 腿leg_index的index
+    // int base_index = 7 + 3 * leg_index; // 腿leg_index的index
 
-    KDL::Frame frame_leg;
-    frame_leg.p = KDL::Vector(foot_pos_legbase[0], foot_pos_legbase[1], foot_pos_legbase[2]);
-    frame_leg.M = KDL::Rotation::Identity();
+    // KDL::Frame frame_leg;
+    // frame_leg.p = KDL::Vector(foot_pos_legbase[0], foot_pos_legbase[1], foot_pos_legbase[2]);
+    // frame_leg.M = KDL::Rotation::Identity();
 
-    // 当前腿的关节角度作为初始猜测
-    KDL::JntArray q_init(3);
-    q_init(0) = x[base_index];  
-    q_init(1) = x[base_index + 1];
-    q_init(2) = x[base_index + 2];
-    KDL::JntArray q(3);
-    int result = ik_pose_solvers_[leg_index]->CartToJnt(q_init, frame_leg, q);
-    if (result >= 0) {
-        joint_state[0] = q(0);
-        joint_state[1] = q(1);
-        joint_state[2] = q(2);
-        return true;  // IK求解成功
+    // // 当前腿的关节角度作为初始猜测
+    // KDL::JntArray q_init(3);
+    // q_init(0) = x[base_index];  
+    // q_init(1) = x[base_index + 1];
+    // q_init(2) = x[base_index + 2];
+    // KDL::JntArray q(3);
+    // int result = ik_pose_solvers_[leg_index]->CartToJnt(q_init, frame_leg, q);
+    // if (result >= 0) {
+    //     joint_state[0] = q(0);
+    //     joint_state[1] = q(1);
+    //     joint_state[2] = q(2);
+    //     return true;  // IK求解成功
+    // }
+    // return false;  // IK求解失败
+    float _sideSign;
+    // leg_index 的顺序是0 - FL,1- FR,2- RL,3-RR
+    if (leg_index == 1 || leg_index == 3)
+        _sideSign = -1; // 右侧腿
+    else if (leg_index == 0 || leg_index == 2)
+        _sideSign = 1; // 左侧腿
+    else{
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Invalid leg index: %d", leg_index);
+        return false; // 无效的腿索引
     }
-    return false;  // IK求解失败
+
+    float q1, q2, q3;
+    float b2y, b3z, b4z, a, b, c;
+    // Go2 腿连杆长度数据
+    const float _abadLinkLength = 0.0955;
+    const float _hipLinkLength = 0.213;
+    const float _kneeLinkLength = 0.213;
+
+
+    b2y = _abadLinkLength * _sideSign;
+    b3z = -_hipLinkLength;
+    b4z = -_kneeLinkLength;
+    a = _abadLinkLength;
+    c = sqrt(pow(foot_pos_legbase[0], 2) + pow(foot_pos_legbase[1], 2) + pow(foot_pos_legbase[2], 2)); // whole length
+    b = sqrt(pow(c, 2) - pow(a, 2)); // distance between shoulder and footpoint
+
+    float L = sqrt(pow(foot_pos_legbase[1],2)+pow(foot_pos_legbase[2],2)-pow(b2y,2));
+    q1 = atan2(foot_pos_legbase[2]*b2y+foot_pos_legbase[1]*L, foot_pos_legbase[1]*b2y-foot_pos_legbase[2]*L);
+
+    float temp;
+    temp = (pow(b3z, 2) + pow(b4z, 2) - pow(b, 2))/(2*fabs(b3z*b4z));
+    if(temp>1) temp = 1;
+    if(temp<-1) temp = -1;
+    q3 = acos(temp);
+    q3 = -(M_PI - q3); //0~180
+
+    float a1, a2, m1, m2;
+    a1 = foot_pos_legbase[1]*sin(q1) - foot_pos_legbase[2]*cos(q1);
+    a2 = foot_pos_legbase[0];
+    m1 = b4z*sin(q3);
+    m2 = b3z + b4z*cos(q3);
+    q2 = atan2(m1*a1+m2*a2, m1*a2-m2*a1);
+
+    joint_state[0] = q1;
+    joint_state[1] = q2;
+    joint_state[2] = q3;
+    return true;  // IK求解成功
+
+}
+
+
+void QUADKD::worldToNominalHipFKWorldFrame(
+    int leg_index, const Eigen::Vector3d &body_pos,
+    const Eigen::Vector3d &body_rpy,
+    Eigen::Vector3d &nominal_hip_pos_world){
+    // Compute transforms
+   // Transform from RPY to quat msg
+    tf2::Quaternion quat_tf;
+    geometry_msgs::msg::Quaternion quat_msg;
+    quat_tf.setRPY(body_rpy[0], body_rpy[1], body_rpy[2]);
+    Eigen::VectorXd q(nq);  // 例如，包含机器人所有关节的位置
+    q.setZero();
+    q(0) = body_pos[0];  // 位置 x
+    q(1) = body_pos[1];  // 位置 y
+    q(2) = body_pos[2];  // 位置 z
+    q(3) = quat_tf.x();  // 四元数 x
+    q(4) = quat_tf.y();  // 四元数 y
+    q(5) = quat_tf.z();  // 四元数 z
+    q(6) = quat_tf.w();  // 四元数 w
+
+    // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
+    pinocchio::forwardKinematics(pin_model, pin_data, q);
+
+    // Compute transform from body to legbase
+    nominal_hip_pos_world = pin_data.oMi[hipFrameIds[leg_index]].translation();  // 获取该关节的位置
 
 }
 
@@ -849,10 +941,10 @@ void QUADKD::computeInverseDynamics(const StateType &x,
     VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
 
     // Compute jacobians
-    DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nq = 19 columns for full state
+    DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nv = 18 columns for full state
     jacobian.setZero();
     MatMN<double, 3, nv> J_EE[4];
-    get_footJacobians(J_EE, x);
+    get_footJacobians(J_EE, q_temp);
     for (int i = 0; i < 4; i++) {
         jacobian.block(3 * i, 0, 3, nv) = J_EE[i];
     } 
@@ -966,9 +1058,14 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
 {
     // Assume the conversion is exact unless a check below fails
     bool is_exact = true;
+    VecM<double, nq> q_temp = x.head<nq>();
     VecM<double, nv> v_temp = x.tail<nv>();
     // // Extract kinematic quantities (position and orientation from body_state)
-    // Vec3<double> body_pos = x.head<3>();
+    Vec3<double> body_pos = x.head<3>();
+    Vec4<double> body_quat = x.segment<4>(3);
+    Mat3<double> Rot = math::quadToRotMat(body_quat);
+    Vec3<double> body_rpy = math::rotMatToRPY(Rot);
+
     // Vec3<double> body_rpy = x.segment<3>(3);
     auto t_start = std::chrono::steady_clock::now();
     // Perform IK for each leg
@@ -977,7 +1074,7 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
         Vec3<double> foot_pos_world = foot_positions.segment<3>(3 * i);
 
         // Perform inverse kinematics for each foot
-        is_exact = is_exact && worldToFootIK_WorldFrame(i, x, foot_pos_world, leg_joint_state);
+        is_exact = is_exact && worldToFootIK_WorldFrame(i, body_pos, body_rpy, foot_pos_world, leg_joint_state);
 
         // Store the joint positions
         joint_positions.segment<3>(3 * i) = leg_joint_state;
@@ -990,7 +1087,7 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
     DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nq = 19 columns for full state
     jacobian.setZero();
     MatMN<double, 3, nv> J_EE[4];
-    get_footJacobians(J_EE, x);
+    get_footJacobians(J_EE, q_temp);
     for (int i = 0; i < 4; i++) {
         jacobian.block(3 * i, 0, 3, nv) = J_EE[i];
     } 

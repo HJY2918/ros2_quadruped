@@ -16,7 +16,9 @@
 #include <pinocchio/parsers/urdf.hpp>
 #include <quad_utils/mathtools/math_types.hpp>
 #include <quad_utils/mathtools/math_utils.hpp>
-#include <quad_utils/ros2tools/ros2_utils.hpp>
+#include <quad_utils/mathtools/matrix_utils.hpp>
+#include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <chrono> // 计算时间
 
 #include <pinocchio/fwd.hpp>
@@ -28,10 +30,12 @@
 #include "pinocchio/algorithm/centroidal-derivatives.hpp"
 #include "pinocchio/algorithm/compute-all-terms.hpp"
 
+#include "ament_index_cpp/get_package_share_directory.hpp"
+#include <filesystem>
 // 由于pinocchio没有直接用于逆运动学求解的库，因此使用kdl库
-#include <kdl/chain.hpp>
-#include <kdl/chainiksolverpos_lma.hpp>
-#include <kdl_parser/kdl_parser.hpp>
+// #include <kdl/chain.hpp>
+// #include <kdl/chainiksolverpos_lma.hpp>
+// #include <kdl_parser/kdl_parser.hpp>
 // #include "xacro/xacro.hpp"
 
 // 参考https://github.com/ROAM-Lab-ND/CAFE-MPC/blob/main/MHPC/MHPC-Trajopt/WBM.cpp
@@ -55,7 +59,7 @@ namespace quad_utils
     const size_t nv = 18; // number of generalized velocity
 
     
-class QUADKD    
+class QUADKD  
 {
 public:
     typedef VecM<double, xs> StateType;
@@ -73,40 +77,59 @@ public:
     MatMN<double, nv, nu> SelectionMat;  // selection matrix
 
 public:
-    QUADKD(const std::string &robot_description,  
-        const std::vector<std::string> &feet_names, 
-        const std::string &base_name, 
-        double BG_alpha_in=10)
+    QUADKD()
     {
-        // 解析 xacro 文件
-        // std::string robot_description;
+
+        // Get the URDF and SRDF file paths.
+        const auto package_share_path = ament_index_cpp::get_package_share_directory("go2_description");
+        const auto urdf_path = std::filesystem::path(package_share_path) / "urdf" / "robot.urdf";
+        // if (std::filesystem::exists(urdf_path)) {
+        //     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "URDF file path: %s", urdf_path.c_str());
+        // } else {
+        //     RCLCPP_WARN(rclcpp::get_logger("rclcpp"), "URDF file not found: %s", package_share_path.c_str());
+        // }
+        
+        const std::string base_name = "base";
+        const std::vector<std::string> feet_names = {"FL_foot", "FR_foot", "RL_foot", "RR_foot"};
 
         // Initialize the model and data
         pinocchio::JointModelFreeFlyer root_joint; // 浮动基
-        pinocchio::urdf::buildModelFromXML(robot_description, root_joint, pin_model);
+        // pinocchio::urdf::buildModelFromXML(robot_description, root_joint, pin_model);
+        pinocchio::urdf::buildModel(urdf_path, root_joint, pin_model);
         pin_data = pinocchio::Data(pin_model);
-        BG_alpha = BG_alpha_in;
+        BG_alpha = 10;
+
+        // 注意：pinocchio的广义坐标顺序是：FL,FR,RL,RR
+        // 而读取的关节顺序是：FR, FL, RR, RL, 已调整了robot_control.yaml文件中的关节顺序，使其和pinocchio一直
+        // 所以需要将关节顺序转换为pinocchio的顺序
 
         bodyFrameId = pin_model.getFrameId(base_name);
-        fr_idx = pin_model.getFrameId(feet_names[0]);
-        fl_idx = pin_model.getFrameId(feet_names[1]);
-        rr_idx = pin_model.getFrameId(feet_names[2]);
-        rl_idx = pin_model.getFrameId(feet_names[3]);
+        fl_idx = pin_model.getFrameId(feet_names[0]);
+        fr_idx = pin_model.getFrameId(feet_names[1]);
+        rl_idx = pin_model.getFrameId(feet_names[2]);
+        rr_idx = pin_model.getFrameId(feet_names[3]);
 
-        // 创建四足机器人的KDL腿链，用于逆运动学计算
-        KDL::Tree robot_tree;
-        kdl_parser::treeFromString(robot_description, robot_tree);
-        robot_tree.getChain(base_name, feet_names[0], fr_chain_);
-        robot_tree.getChain(base_name, feet_names[1], fl_chain_);
-        robot_tree.getChain(base_name, feet_names[2], rr_chain_);
-        robot_tree.getChain(base_name, feet_names[3], rl_chain_);
-        ik_pose_solvers_.resize(4);
-        ik_pose_solvers_[0] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fr_chain_);
-        ik_pose_solvers_[1] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fl_chain_);
-        ik_pose_solvers_[2] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rr_chain_);
-        ik_pose_solvers_[3] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rl_chain_);
+        fl_hip_idx = pin_model.getFrameId("FL_hip_joint");
+        fr_hip_idx = pin_model.getFrameId("FR_hip_joint");
+        rl_hip_idx = pin_model.getFrameId("RL_hip_joint");
+        rr_hip_idx = pin_model.getFrameId("RR_hip_joint");
+        
 
-        contactFootFrameIds = {fr_idx, fl_idx, rr_idx, rl_idx};
+        // // 创建四足机器人的KDL腿链，用于逆运动学计算
+        // KDL::Tree robot_tree;
+        // kdl_parser::treeFromString(robot_description, robot_tree);
+        // robot_tree.getChain(base_name, feet_names[0], fr_chain_);
+        // robot_tree.getChain(base_name, feet_names[1], fl_chain_);
+        // robot_tree.getChain(base_name, feet_names[2], rr_chain_);
+        // robot_tree.getChain(base_name, feet_names[3], rl_chain_);
+        // ik_pose_solvers_.resize(4);
+        // ik_pose_solvers_[0] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fr_chain_);
+        // ik_pose_solvers_[1] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fl_chain_);
+        // ik_pose_solvers_[2] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rr_chain_);
+        // ik_pose_solvers_[3] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rl_chain_);
+
+        contactFootFrameIds = {fl_idx, fr_idx, rl_idx, rr_idx};
+        hipFrameIds = {fl_hip_idx, fr_hip_idx, rl_hip_idx, rr_hip_idx};
 
         // SelectionMat.setZero();            
         // SelectionMat.diagonal(-(nv - nu)).setOnes();
@@ -122,7 +145,7 @@ public:
             mass_ += inertia.mass();
         }
 
-        printModelInfo();
+        // printModelInfo();
         // dv_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dv_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
@@ -189,10 +212,10 @@ public:
     /** 
     * @brief: Get all end-effector Jacobians
     * @param[out] J_EE: (update) Jacobian for all foot(位置雅可比)
-    * @param[in] x: (input) state vector
+    * @param[in] q_data: (input) state vector
     */
     void get_footJacobians(MatMN<double, 3, nv> J_EE[4],
-                            const StateType& x);                                         
+                            const VecM<double, nq>& q_data);                                         
     
 
     /** 
@@ -249,13 +272,15 @@ public:
      /**
      * @brief Compute inverse kinematics for a specified leg
      * @param[in] leg_index Quad leg (0 = FR, 1 = FL, 2 = RR, 3 = RL)
-     * @param[in] x State vector containing the generalized coordinates and velocities
+     * @param[in] body_pose 
+     * @param[in] body_rpy
      * @param[in] foot_pos_world Position of the specified foot in world frame
      * @param[out] joint_state Joint states for the specified leg (abad, hip,
      * knee)
      */
     bool worldToFootIK_WorldFrame(int leg_index,
-                                  const StateType &x,
+                                  const Eigen::Vector3d &body_pos,
+                                  const Eigen::Vector3d &body_rpy,
                                   const Vec3<double> &foot_pos_world,
                                   Vec3<double> &joint_state);
 
@@ -263,15 +288,26 @@ public:
 
     /**
      *  @brief: Compute inverse kinematics for a specified leg in the leg base frame
-     *  @param[in] leg_index Quad leg (0 = FR, 1 = FL, 2 = RR, 3 = RL)
+     *  @param[in] leg_index Quad leg (0 = FL, 1 = FR, 2 = RL, 3 = RR)
      *  @param[in] foot_pos_legbase Position of the specified foot in leg base frame
      *  @param[out] joint_state Joint states for the specified leg (hip, thigh, calf)
     */
     bool legbaseToFootIK_LegbaseFrame(int leg_index,
-                                     const StateType &x,
                                      const Vec3<double> &foot_pos_legbase,
                                      Vec3<double> &joint_state);
     
+
+    /**
+     * @brief Get the position of the nominal hip location in the world frame
+     * @param[in] leg_index Quad leg (0 = FL, 1 = FR, 2 = RL, 3 = RR)
+     * @param[in] body_pos Position of center of body frame
+     * @param[in] body_rpy Orientation of body frame in roll, pitch, yaw
+     * @param[out] nominal_hip_pos_world Location of nominal hip in world frame
+     */
+    void worldToNominalHipFKWorldFrame(
+        int leg_index, const Eigen::Vector3d &body_pos,
+        const Eigen::Vector3d &body_rpy,
+        Eigen::Vector3d &nominal_hip_pos_world);
 
 
     // /**
@@ -415,17 +451,24 @@ private:
     pinocchio::FrameIndex fl_idx;
     pinocchio::FrameIndex rr_idx;
     pinocchio::FrameIndex rl_idx;
+
+    // Frame indices for all hip
+    pinocchio::FrameIndex fr_hip_idx;
+    pinocchio::FrameIndex fl_hip_idx;
+    pinocchio::FrameIndex rr_hip_idx;
+    pinocchio::FrameIndex rl_hip_idx;
     
     // KDL chains for all foot ，用于逆运动学计算
-    KDL::Chain fr_chain_;
-    KDL::Chain fl_chain_;
-    KDL::Chain rr_chain_;
-    KDL::Chain rl_chain_;
-    std::vector<std::shared_ptr<KDL::ChainIkSolverPos_LMA> > ik_pose_solvers_;
+    // KDL::Chain fr_chain_;
+    // KDL::Chain fl_chain_;
+    // KDL::Chain rr_chain_;
+    // KDL::Chain rl_chain_;
+    // std::vector<std::shared_ptr<KDL::ChainIkSolverPos_LMA> > ik_pose_solvers_;
 
 
 
     std::vector<size_t> contactFootFrameIds; //Fr, Fl, Rr, Rl (obtained from loaded urdf model)
+    std::vector<size_t> hipFrameIds; //Fr, Fl, Rr, Rl (obtained from loaded urdf model)
     size_t bodyFrameId; // base frame id (obtained from loaded urdf model)
 
     // Bamguart stablization

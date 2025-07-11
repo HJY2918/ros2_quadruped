@@ -1,6 +1,6 @@
 #include "leg_controller/estimators/filter_estimator.hpp"
 
-FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node_, std::shared_ptr<quad_utils::QUADKD>& robotmodel): quadKD_(robotmodel)
+FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node_)
 {
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "FilterEstimator object created.");
     g_ << 0, 0, -9.81;
@@ -163,6 +163,8 @@ FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node
         Eigen::Map<Eigen::Matrix<double, 1, 1> >(low_pass_d_.data()).transpose();
     low_pass_filter.x.resize(3);
     low_pass_filter.init = false;
+
+    quadKD_ = std::make_shared<quad_utils::QUADKD>();
 }
 
 void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_, 
@@ -183,7 +185,7 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     last_joint_state_msg_.header.stamp = state_timestamp;                      // 更新时间戳
     last_imu_msg_.header.stamp = state_timestamp;
     last_contact_msg_.header.stamp = state_timestamp;
-    for (int i = 0; i < 4; i++) // FR FL RR RL
+    for (int i = 0; i < 4; i++) // Fl Fr Rl Rr
     {
         last_contact_msg_.leg_contacts[i].header.stamp = state_timestamp;
     }

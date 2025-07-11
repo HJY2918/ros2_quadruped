@@ -1,8 +1,8 @@
 #include "leg_controller/legcontrollers/legcontroller_base.hpp"
 
-LegControllerBase::LegControllerBase(rclcpp_lifecycle::LifecycleNode::SharedPtr node_, std::shared_ptr<quad_utils::QUADKD>& robotmodel):
-  quadKD_(robotmodel)
+LegControllerBase::LegControllerBase(rclcpp_lifecycle::LifecycleNode::SharedPtr node_)
 {
+    quadKD_ = std::make_shared<quad_utils::QUADKD>();  
     override_state_machine_ = false; // true;
     
     // 加载参数
