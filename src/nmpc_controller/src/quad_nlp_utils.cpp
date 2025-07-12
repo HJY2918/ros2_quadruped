@@ -28,7 +28,7 @@ void quadNLP::loadCasadiFuncs() {
         eval_sparsity_vec_[i].resize(num_func_id_);
     }
 
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "num_sys_id_ = %d", num_sys_id_);
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "num_sys_id_ = %d", num_sys_id_);
 
     // Load basic leg controller functions for the Go2 platform
     eval_vec_[static_cast<int>(SystemID::Go2)][static_cast<int>(FunctionID::FUNC)] = eval_g_Go2;
@@ -248,9 +248,9 @@ void quadNLP::loadCasadiFuncs() {
         }
       }
 
-      RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "Load casadi functions done6");
+    //   RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "Load casadi functions done6");
       iRow_mat_relaxed_[sys_id][func_id].conservativeResize(idx_relaxed);
-      RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "Load casadi functions done5.2!");
+    //   RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "Load casadi functions done5.2!");
       jCol_mat_relaxed_[sys_id][func_id].conservativeResize(idx_relaxed);
       relaxed_idx_in_full_sparse_[sys_id][func_id].conservativeResize(
           idx_relaxed);

@@ -54,10 +54,11 @@
 
 namespace leg_controller
 {
-// TODO(anyone: example setup for control mode (usually you will use some enums defined in messages)
-enum class FSMStateName
+enum class ControlMode
 {
-    INVALID
+    INVALID,          // 控制模态0：无效，电机指令为0
+    FIXSTAND,         // 控制模态1：固定站立，这种情况下才能进入后续local_planner的步态控制模式
+    FIXDOWN          // 控制模态2：固定坐下
 };
 
 class LegController : public controller_interface::ChainableControllerInterface
@@ -94,29 +95,15 @@ public:
   controller_interface::return_type update_and_write_commands(
     const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
-  // TODO(anyone): replace the state and command message types
-  // using ControllerReferenceMsg = control_msgs::msg::JointJog;
-  // using ControllerModeSrvType = std_srvs::srv::SetBool;
-  // using ControllerStateMsg = control_msgs::msg::JointControllerState;
-
 protected:
   std::shared_ptr<::LegController::ParamListener> param_listener_;
   ::LegController::Params params_;
 
-  // // Command subscribers and Controller State publisher
-  // rclcpp::Subscription<ControllerReferenceMsg>::SharedPtr ref_subscriber_ = nullptr;
-  // realtime_tools::RealtimeBuffer<std::shared_ptr<ControllerReferenceMsg>> input_ref_;
-
-  // rclcpp::Service<ControllerModeSrvType>::SharedPtr set_slow_control_mode_service_;
-  // realtime_tools::RealtimeBuffer<control_mode_type> control_mode_;
-
-
   //----------------------------------订阅消息-------------------------------------------------
-  // rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_ = nullptr;          // 订阅用户控制输入
-  // quad_msgs::msg::Inputs control_inputs_;                                                       // 用户控制输入消息
-  // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::Inputs>> control_inputs_;   // 用户控制输入消息, 实时和非实时线程之间共享数据
-  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_ = nullptr;       // 订阅机器人描述信息 .urdf / .xml               
-  
+  rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_subscription_ = nullptr;          // 订阅用户控制输入，只用于模式切换
+  quad_msgs::msg::Inputs control_inputs_;                                                                 // 用户控制输入消息
+  // rclcpp::Subscription<std_msgs::msg::String>::SharedPtr robot_description_subscription_ = nullptr;       // 订阅机器人描述信息 .urdf / .xml               
+  ControlMode control_mode_;
                                              
   sensor_msgs::msg::JointState last_joint_state_msg_;                                           // 最新传感器关节数据
   sensor_msgs::msg::Imu last_imu_msg_;                                                          // 最新传感器IMU数据
@@ -141,7 +128,7 @@ protected:
   quad_msgs::msg::LegCommandArray leg_command_array_msg_;                                      // 腿部命令数组消息
 
   //------------------------------------------------------------------------------------------
-  std::shared_ptr<quad_utils::QUADKD> robot_model_;                                             // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
+  // std::shared_ptr<quad_utils::QUADKD> robot_model_;                                             // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
   std::shared_ptr<FilterEstimator> filter_estimator_;                                           // 机器人状态滤波器
   std::shared_ptr<LegControllerBase> leg_controller_;
   // std::string last_robot_description = "";
@@ -156,6 +143,24 @@ protected:
   // // 腿部命令数组消息
   // quad_msgs::msg::LegCommandArray leg_command_array_msg_;
 
+
+  double stand_pos[12] = {
+    -0.1, 0.8, -1.5, // FL_hip, FL_thigh, FL_calf
+    0.1, 0.8, -1.5, // FR_hip, FR_thigh, FR_calf
+    -0.1, 0.8, -1.5, // RL_hip, RL_thigh, RL_calf
+    0.1, 0.8, -1.5  // RR_hip, RR_thigh, RR_calf
+  }; // 起立位置
+
+  double down_pos[12] = {
+    -0.01, 1.27, -2.8, // FL_hip, FL_thigh, FL_calf
+    0.01, 1.27, -2.8, // FR_hip, FR_thigh, FR_calf
+    -0.3, 1.31, -2.8, // RL_hip, RL_thigh, RL_calf
+    0.3, 1.31, -2.8  // RR_hip, RR_thigh, RR_calf
+  };
+
+
+ double percent_ = 0.0;
+ double phase = 0.0;
 
   //-------------------------------------------------------命令接口------------------------------------------------------------------
   // 命令接口，写入命令
@@ -213,6 +218,12 @@ protected:
                     quad_msgs::msg::ContactMode& contact_msg_);
   
   void write_command_msg(quad_msgs::msg::LegCommandArray& leg_command_array_msg_);
+
+  void write_motor_command_msg(double* pos_setpoint, double* vel_setpoint, double* ff,
+                         double* kp, double* kd);
+
+  void controlModeCallback(const quad_msgs::msg::Inputs::SharedPtr msg);
+
 
 // private:
 //   // callback for topic interface

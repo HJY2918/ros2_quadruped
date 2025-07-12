@@ -171,7 +171,7 @@ NMPCController::NMPCController(std::shared_ptr<rclcpp::Node> node_)
                        constraint_panic_weights, Q_temporal_factor,
                        R_temporal_factor, fixed_complexity_schedule, config_);
 
-    RCLCPP_INFO(node_->get_logger(), "mynlp_ created");
+    // RCLCPP_INFO(node_->get_logger(), "mynlp_ created");
     app_ = IpoptApplicationFactory();
 
     app_->Options()->SetStringValue("print_timing_statistics", "no");
@@ -191,7 +191,7 @@ NMPCController::NMPCController(std::shared_ptr<rclcpp::Node> node_)
     app_->Options()->SetNumericValue("max_wall_time", 4.0 * dt_);
     app_->Options()->SetNumericValue("max_cpu_time", 4.0 * dt_);
 
-    RCLCPP_INFO(node_->get_logger(), "Ipopt options set");
+    // RCLCPP_INFO(node_->get_logger(), "Ipopt options set");
     ApplicationReturnStatus status;
     status = app_->Initialize();
     if (status != Solve_Succeeded) {

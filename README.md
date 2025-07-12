@@ -28,13 +28,15 @@ ros2 launch leg_controller leg_controller.launch.py
 ```
 4. 使得机器人进入站立模式
 ```bash
-TODO
+ros2 run keyboard_input keyboard_input
 ```
+启动遥控器之后，输入1：阻尼模式；输入2：站立模式，输入3：坐下；
+
 5. 启动局部规划器节点（launch文件包含了遥控器节点的启动，后续打算分开）
 ```bash
 ros2 launch local_planner local_planner.launch.py
 ```
-
+站立模式下启动local_planner可以进入MPC控制，目前这部分求解会失败，待完善...
 
 # 功能
 - commands为键盘和遥控器控制功能包

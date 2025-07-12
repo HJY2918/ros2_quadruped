@@ -287,9 +287,9 @@ void LocalPlanner::getReference()
         // Use twist planner
         // Check that we have recent twist data, otherwise set cmd_vel to zero
         // RCLCPP_INFO(node->get_logger(), "Waiting for full period to start4");
-        RCLCPP_INFO(node->get_logger(), "last_cmd_vel_msg_time_ = %f", last_cmd_vel_msg_time_.seconds());
+        // RCLCPP_INFO(node->get_logger(), "last_cmd_vel_msg_time_ = %f", last_cmd_vel_msg_time_.seconds());
         rclcpp::Time time_now = rclcpp::Clock(RCL_ROS_TIME).now();
-        RCLCPP_INFO(node->get_logger(), "time_now = %f", (time_now).seconds());
+        // RCLCPP_INFO(node->get_logger(), "time_now = %f", (time_now).seconds());
         rclcpp::Duration time_elapsed_since_msg = time_now  - last_cmd_vel_msg_time_;
         // RCLCPP_INFO(node->get_logger(), "Waiting for full period to start5");
         if (time_elapsed_since_msg.seconds() > last_cmd_vel_msg_time_max_) {

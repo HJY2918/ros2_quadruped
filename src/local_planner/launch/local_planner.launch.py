@@ -14,12 +14,12 @@ def generate_launch_description():
         ]
     )
 
-    control_input = Node(
-        package = 'keyboard_input',
-        executable='keyboard_input',
-        name = 'control_input',
-        output='screen'
-    )
+    # control_input = Node(
+    #     package = 'keyboard_input',
+    #     executable='keyboard_input',
+    #     name = 'control_input',
+    #     output='screen'
+    # )
 
     local_planner = Node(
             package='local_planner',  # 包名
@@ -32,6 +32,6 @@ def generate_launch_description():
         )
 
     return LaunchDescription([
-        control_input,
+        # control_input,
         local_planner
     ])

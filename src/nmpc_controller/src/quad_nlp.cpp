@@ -112,10 +112,10 @@ quadNLP::quadNLP(SystemID default_system, int N, double dt, double mu,
 
     // Initialize the time duration to the next plan index as dt
     first_element_duration_ = dt_;
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized5");
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized5");
     compute_nnz_jac_g();
     compute_nnz_h();
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized6");
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized6");
 
 }
 

@@ -96,7 +96,7 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
     joint_state.effort.push_back(0.0);
   }
 
-  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed1");
+  // RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed1");
   // Declare state data as Eigen vectors
   Eigen::VectorXd ref_body_state(12), ref_foot_positions(12),
       ref_foot_velocities(12);
@@ -115,7 +115,7 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
   // Define vectors for state positions
   VecM<double, 19> q_data; // Pinocchio state vector
 
-  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed2");
+  // RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed2");
   q_data << body_state.pose.position.x,  body_state.pose.position.y, body_state.pose.position.z,
      body_state.pose.orientation.x, body_state.pose.orientation.y, body_state.pose.orientation.z, body_state.pose.orientation.w,
      joint_state.position[0], joint_state.position[1], joint_state.position[2], joint_state.position[3], 
@@ -124,7 +124,7 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
      joint_state.position[8], joint_state.position[9], 
      joint_state.position[10], joint_state.position[11];
 
-  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed3");
+  // RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed3");
   // Compute jacobian
   Eigen::MatrixXd jacobian = Eigen::MatrixXd::Zero(12, 18);
   MatMN<double, 3, 18> J_EE[4];
@@ -141,7 +141,7 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
   for (int i = 0; i < 12; ++i) {
       joint_state.velocity.push_back(joint_velocities(i));
   }
-  RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed4");
+  // RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed4");
 }
 
 void ikRobotState(quad_utils::QUADKD &kinematics,
