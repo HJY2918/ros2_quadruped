@@ -746,6 +746,7 @@ bool QUADKD::worldToFootIK_WorldFrame(int leg_index,
 
     // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
     pinocchio::forwardKinematics(pin_model, pin_data, q);
+    pinocchio::updateFramePlacements(pin_model, pin_data);  // <--- 必须的！
     
     // 计算脚的位置在腿基坐标系中的位置
     Vec3<double> foot_pos_legbase;
@@ -759,6 +760,9 @@ bool QUADKD::worldToFootIK_WorldFrame(int leg_index,
     foot_target.rotation() = I3;
     foot_pos_legbase = (legbase_to_world.inverse() * foot_target).translation();
     // 调用 legbaseToFootIK_LegbaseFrame 来计算关节状态
+    //输出leg_index, legbase_to_world.translation(), foot_pos_legbase 
+    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "leg_index: %d, legbase_to_world: %f %f %f, foot_pos_legbase: %f %f %f", leg_index, legbase_to_world.translation()[0], legbase_to_world.translation()[1], legbase_to_world.translation()[2], foot_pos_legbase[0], foot_pos_legbase[1], foot_pos_legbase[2]);
+    
     return legbaseToFootIK_LegbaseFrame(leg_index, foot_pos_legbase, joint_state);
 
     // const auto& q_temp = x.head<nq>();
@@ -810,7 +814,7 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
         return false; // 无效的腿索引
     }
 
-    float q1, q2, q3;
+    float q1, q2, q3; // Hip, Thigh, Calf
     float b2y, b3z, b4z, a, b, c;
     // Go2 腿连杆长度数据
     const float _abadLinkLength = 0.0955;
@@ -845,6 +849,9 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
     joint_state[0] = q1;
     joint_state[1] = q2;
     joint_state[2] = q3;
+
+    // 输出leg_index，foot_pos_legbase，joint_state
+    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "leg_index: %d, joint_state: [%f, %f, %f]", leg_index, joint_state[0], joint_state[1], joint_state[2]);
     return true;  // IK求解成功
 
 }
@@ -950,7 +957,7 @@ void QUADKD::computeInverseDynamics(const StateType &x,
     } 
     
     // Compute the equivalent force in generalized coordinates
-    Eigen::VectorXd tau_stance = -jacobian.transpose() * grf; // 19 x 1 vector
+    Eigen::VectorXd tau_stance = -jacobian.transpose() * grf; // 18 x 1 vector
 
     // Compute 运动方程
     pinocchio::crba(pin_model, pin_data, q_temp);  // 计算惯性矩阵M(q),pin_data.M(上三角惯性矩阵)

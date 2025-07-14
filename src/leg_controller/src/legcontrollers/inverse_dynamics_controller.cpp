@@ -80,10 +80,8 @@ bool InverseDynamicsController::computeLegCommandArray(
                 quad_utils::interpRobotState(last_local_plan_msg_->states[i],
                                             last_local_plan_msg_->states[i + 1],
                                             t_interp, ref_state_msg_);
-                // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Interpolated reference state.");
                 // ZOH on GRFs
                 grf_array_msg = last_local_plan_msg_->grfs[i];
-                // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Interpolated reference GRF array.");
                 break;
             }
         }
@@ -116,9 +114,72 @@ bool InverseDynamicsController::computeLegCommandArray(
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Loaded contact mode.");
 
         // ------------------------------------------------------------------------
-        // Compute joint torques
+        // Compute joint torquesm， 输出tau_array
         quadKD_->computeInverseDynamics(x, ref_foot_acceleration, grf_array,
                                         contact_mode, tau_array);
+
+
+        // 输出grf_array
+        std::ostringstream oss;
+        oss << "grf_array: [";
+        for (int i = 0; i < grf_array.size(); ++i) {
+            oss << grf_array(i);
+            if (i < grf_array.size() - 1) oss << ", ";
+        }
+        oss << "]";
+        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+
+        // 输出contact_mode
+        oss.str("");
+        oss << "contact_mode: [";
+        for (int i = 0; i < contact_mode.size(); ++i) {
+            oss << contact_mode[i];
+            if (i < contact_mode.size() - 1) oss << ", ";
+        }
+        oss << "]";
+        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+
+        // 输出tau_array
+        oss.str("");
+        oss << "tau_array: [";
+        for (int i = 0; i < tau_array.size(); ++i) {
+            oss << tau_array(i);
+            if (i < tau_array.size() - 1) oss << ", ";
+        }
+        oss << "]";
+        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+
+        // 输出当前joint_positions
+        oss.str("");
+        oss << "current joint_positions: [";
+        for (int i = 0; i < joint_positions.size(); ++i) {
+            oss << joint_positions(i);
+            if (i < joint_positions.size() - 1) oss << ", ";
+        }
+        oss << "]";
+        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+
+        // 输出ref_state_msg_.joints.position
+        oss.str("");
+        oss << "ref_joints_position: [";
+        for (int i = 0; i < ref_state_msg_.joints.position.size(); ++i) {
+            oss << ref_state_msg_.joints.position[i];
+            if (i < ref_state_msg_.joints.position.size() - 1) oss << ", ";
+        }
+        oss << "]";
+        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+
+        // 输出ref_foot_positions
+        oss.str("");
+        oss << "ref_foot_positions: [";
+        for (int i = 0; i < ref_foot_positions.size(); ++i) {
+            oss << ref_foot_positions(i);
+            if (i < ref_foot_positions.size() - 1) oss << ", ";
+        }
+        oss << "]";
+        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+
+
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Computed joint torques.");
         // Convert gains to eigen vectors for easier math
         Eigen::VectorXd swing_kp_cart_eig, swing_kd_cart_eig,
@@ -148,7 +209,7 @@ bool InverseDynamicsController::computeLegCommandArray(
         for (int i = 0; i < num_feet_; ++i) {
             leg_command_array_msg.leg_commands.at(i).motor_commands.resize(3);
             for (int j = 0; j < 3; ++j) {
-                int joint_idx = 3 * i + j;
+                int joint_idx = 3 * i + j;  // Hip, Thigh, Calf
                 
                 // 站立和摆动脚的前馈力矩
                 leg_command_array_msg.leg_commands.at(i)

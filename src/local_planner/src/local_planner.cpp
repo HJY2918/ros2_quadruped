@@ -562,14 +562,15 @@ bool LocalPlanner::computeLocalPlan()
             body_plan_, grf_plan_))
         return false;
     
-    std::ostringstream oss;
-    oss << "grf_plan_ row 0 values: [";
-    for (int i = 0; i < 12; ++i) {
-        oss << grf_plan_(0, i);
-        if (i < 11) oss << ", ";
-    }
-    oss << "]";
-    RCLCPP_INFO(node->get_logger(), "%s", oss.str().c_str());
+    // // 输出grd_plan_
+    // std::ostringstream oss;
+    // oss << "grf_plan_ row 0 values: [";
+    // for (int i = 0; i < 12; ++i) {
+    //     oss << grf_plan_(0, i);
+    //     if (i < 11) oss << ", ";
+    // }
+    // oss << "]";
+    // RCLCPP_INFO(node->get_logger(), "%s", oss.str().c_str());
 
     N_current_ = body_plan_.rows();
     foot_positions_world_ = grf_positions_world;

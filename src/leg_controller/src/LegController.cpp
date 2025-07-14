@@ -411,10 +411,11 @@ controller_interface::return_type LegController::update_and_write_commands(
   } 
   else if (control_mode_ == ControlMode::FIXSTAND)
   {
+    // legcontroller 更新：leg_command_array_msg_，grf_array_msg_
     if (leg_controller_->computeLegCommandArray(last_robot_state_msg_, 
           leg_command_array_msg_, grf_array_msg_) == false)
     {
-      percent_ += 1.0 / 100.0;
+      percent_ += 1.0 / 200.0;
       phase = std::tanh(percent_);
       for (int i = 0; i < params_.joints.size(); ++i)
       {
@@ -424,7 +425,7 @@ controller_interface::return_type LegController::update_and_write_commands(
         joint_kp_command_interface_[i].get().set_value(phase * 60.0 + (1 - phase) * 20.0);
         joint_kd_command_interface_[i].get().set_value(3.5);
       }
-      RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray failed");
+      // RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray failed");
     } 
     else
     {
@@ -438,7 +439,7 @@ controller_interface::return_type LegController::update_and_write_commands(
           ref_state_msg_ = p->getReferenceState();
           trajectry_robot_state_pub_->publish(ref_state_msg_);
         }
-        RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray successful");
+        // RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray successful");
     }
   }
   else if (control_mode_ == ControlMode::FIXDOWN)

@@ -148,10 +148,10 @@ protected:
 
 
   double stand_pos[12] = {
-    -0.1, 0.8, -1.5, // FL_hip, FL_thigh, FL_calf
-    0.1, 0.8, -1.5, // FR_hip, FR_thigh, FR_calf
-    -0.1, 0.8, -1.5, // RL_hip, RL_thigh, RL_calf
-    0.1, 0.8, -1.5  // RR_hip, RR_thigh, RR_calf
+    -0.04, 0.8, -1.5, // FL_hip, FL_thigh, FL_calf
+    0.04, 0.8, -1.5, // FR_hip, FR_thigh, FR_calf
+    -0.04, 0.8, -1.5, // RL_hip, RL_thigh, RL_calf
+    0.04, 0.8, -1.5  // RR_hip, RR_thigh, RR_calf
   }; // 起立位置
 
   double down_pos[12] = {

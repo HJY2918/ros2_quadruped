@@ -303,7 +303,7 @@ bool NMPCController::computePlan(
     mynlp_->warm_start_ = false;
     require_init_ = true;
     RCLCPP_WARN_STREAM(rclcpp::get_logger("rclcpp"),
-                       "Solve failed with status: " );
+                       "NMPC solving fail" );
     return false;
   }
 }
