@@ -467,8 +467,8 @@ private:
 
 
 
-    std::vector<size_t> contactFootFrameIds; //Fr, Fl, Rr, Rl (obtained from loaded urdf model)
-    std::vector<size_t> hipFrameIds; //Fr, Fl, Rr, Rl (obtained from loaded urdf model)
+    std::vector<size_t> contactFootFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
+    std::vector<size_t> hipFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
     size_t bodyFrameId; // base frame id (obtained from loaded urdf model)
 
     // Bamguart stablization

@@ -27,7 +27,7 @@ quadNLP::quadNLP(SystemID default_system, int N, double dt, double mu,
     // Load dimension parameters
     config_ = config;
 
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized");
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized");
 
     // feet location initialized by nominal position
     foot_pos_body_ = Eigen::MatrixXd(N_, 12);
@@ -55,7 +55,7 @@ quadNLP::quadNLP(SystemID default_system, int N, double dt, double mu,
         x_null_nom_.segment<3>(3 * i) = joint_state;
     }
 
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized1");
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized1");
     // Define which constraints will be relaxed - hardcoded for now but could be
     // loaded from parameters
     g_relaxed_ = 2 * num_feet_;
@@ -74,11 +74,11 @@ quadNLP::quadNLP(SystemID default_system, int N, double dt, double mu,
     g_min_complex_soft_.tail(num_feet_).fill(-2e19);
     g_max_complex_soft_.tail(num_feet_).fill(-0.05);
 
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized2");
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized2");
     loadCasadiFuncs();
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized3");
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized3");
     loadConstraintNames();
-    RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized4");
+    // RCLCPP_INFO(rclcpp::get_logger("nmpc_controller"), "quadNLP initialized4");
     this->fixed_complexity_schedule_ = fixed_complexity_schedule;
     this->adaptive_complexity_schedule_.setZero(N_);
     this->update_structure();

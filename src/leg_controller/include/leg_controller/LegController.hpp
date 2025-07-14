@@ -124,6 +124,9 @@ protected:
   std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::RobotState>> robot_s_publisher_;                               
   // rclcpp::Publisher<quad_msgs::msg::RobotState>::SharedPtr robot_state_publisher_;              // 机器人状态发布者，用于发布机器人状态
   quad_msgs::msg::RobotState last_robot_state_msg_;                                             // 机器人状态消息
+  
+  std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::RobotState>> trajectry_robot_state_pub_; 
+  quad_msgs::msg::RobotState ref_state_msg_;                                                    // 机器人参考状态消息
 
   quad_msgs::msg::LegCommandArray leg_command_array_msg_;                                      // 腿部命令数组消息
 

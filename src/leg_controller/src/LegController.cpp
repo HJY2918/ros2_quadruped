@@ -237,6 +237,13 @@ controller_interface::CallbackReturn LegController::on_configure(
   //   rmw_qos_profile_services_hist_keep_all);
   // // ------------------------------------------------------------------------------------------------
 
+  // 发布者用于发布参考轨迹进行绘图
+  trajectry_robot_state_pub_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/trajectry_robot_state", 10);
+
+  // 发布机器人状态
+  // robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", 10
+
+
   try
   {
     // State publisher
@@ -360,7 +367,6 @@ controller_interface::return_type LegController::update_reference_from_subscribe
         RCLCPP_ERROR(get_node()->get_logger(), "Error updating RobotPlan message: %s", e.what());
       }
   } else {
-      // 如果消息为空，记录日志或者采取其他错误处理措施
       RCLCPP_WARN(get_node()->get_logger(), "Received empty RobotPlan message, skipping update.");
       // 可以选择在此处抛出异常、跳过更新等
   }
@@ -408,7 +414,7 @@ controller_interface::return_type LegController::update_and_write_commands(
     if (leg_controller_->computeLegCommandArray(last_robot_state_msg_, 
           leg_command_array_msg_, grf_array_msg_) == false)
     {
-      percent_ += 1.0 / 300.0;
+      percent_ += 1.0 / 100.0;
       phase = std::tanh(percent_);
       for (int i = 0; i < params_.joints.size(); ++i)
       {
@@ -418,12 +424,21 @@ controller_interface::return_type LegController::update_and_write_commands(
         joint_kp_command_interface_[i].get().set_value(phase * 60.0 + (1 - phase) * 20.0);
         joint_kd_command_interface_[i].get().set_value(3.5);
       }
+      RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray failed");
     } 
     else
     {
         percent_ = 0;
         // 写入local_planner的电机指令
         write_command_msg(leg_command_array_msg_);
+        if (InverseDynamicsController *p = dynamic_cast<InverseDynamicsController *>(leg_controller_.get())) 
+        {
+          // 发送参考轨迹状态：
+          // 如果消息为空，记录日志或者采取其他错误处理措施
+          ref_state_msg_ = p->getReferenceState();
+          trajectry_robot_state_pub_->publish(ref_state_msg_);
+        }
+        RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray successful");
     }
   }
   else if (control_mode_ == ControlMode::FIXDOWN)

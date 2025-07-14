@@ -58,8 +58,8 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     // Initialize body and foot position arrays (grf_plan horizon is one index
     // shorter since control after last state is not in the horizon)
     ref_body_plan_ = Eigen::MatrixXd::Zero(N_, Nx_);
-    RCLCPP_INFO(node->get_logger(), "N = %d", N_);
-    RCLCPP_INFO(node->get_logger(), "Nx = %d", Nx_);
+    // RCLCPP_INFO(node->get_logger(), "N = %d", N_);
+    // RCLCPP_INFO(node->get_logger(), "Nx = %d", Nx_);
     foot_positions_world_ = Eigen::MatrixXd::Zero(N_, num_feet_ * 3);
     foot_velocities_world_ = Eigen::MatrixXd::Zero(N_, num_feet_ * 3);
     foot_accelerations_world_ = Eigen::MatrixXd::Zero(N_, num_feet_ * 3);
@@ -328,6 +328,8 @@ void LocalPlanner::getReference()
              (support_center - current_state_.segment(0, 2)).norm() >
                  stand_pos_error_threshold_);
 
+        // RCLCPP_INFO(node->get_logger(), "is_stepping= %f,cmd_vel_ = %f, %f, %f, %f, %f, %f", is_stepping, cmd_vel_[0], cmd_vel_[1], cmd_vel_[2], cmd_vel_[3], cmd_vel_[4], cmd_vel_[5]);
+        
         if (is_stepping) {
             control_mode_ = static_cast<int>(LocalPlannerMode::STEP); // 进入步态模式
             stand_pose_ << current_state_[0], current_state_[1],
@@ -344,7 +346,7 @@ void LocalPlanner::getReference()
 
         // 初始 body参考轨迹
         ref_body_plan_(0, 0) = stand_pose_[0];  // support_center.x();
-        ref_body_plan_(0, 1) = stand_pose_[1];  // support_center.x();
+        ref_body_plan_(0, 1) = stand_pose_[1];  // support_center.y();
         ref_body_plan_(0, 2) = z_des_ + ref_ground_height_(0);
         ref_body_plan_(0, 3) = 0;
         ref_body_plan_(0, 4) = 0;
@@ -410,7 +412,7 @@ void LocalPlanner::getReference()
 
 
     } 
-    else { // 不适用遥控器的情况 Use global plan
+    else { // 不使用遥控器的情况 Use global plan
         for (int i = 0; i < N_; i++) {
             // 如果水平线超过了参考轨迹，只需保持最后一个状态即可
             if (i + current_plan_index_ > body_plan_msg_->plan_indices.back()) {
@@ -560,12 +562,23 @@ bool LocalPlanner::computeLocalPlan()
             body_plan_, grf_plan_))
         return false;
     
+    std::ostringstream oss;
+    oss << "grf_plan_ row 0 values: [";
+    for (int i = 0; i < 12; ++i) {
+        oss << grf_plan_(0, i);
+        if (i < 11) oss << ", ";
+    }
+    oss << "]";
+    RCLCPP_INFO(node->get_logger(), "%s", oss.str().c_str());
+
     N_current_ = body_plan_.rows();
     foot_positions_world_ = grf_positions_world;
     for (size_t i = 0; i < 4; i++) {
         foot_positions_world_.col(3 * i + 2) =
             foot_positions_world_.col(3 * i + 2).array() + toe_radius_;
     }
+
+
 
     // Record computation time and update exponential filter
     compute_time_ = 1000.0 * timer.reportSilent();
