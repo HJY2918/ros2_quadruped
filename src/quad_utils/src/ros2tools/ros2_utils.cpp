@@ -127,11 +127,7 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
   // RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed3");
   // Compute jacobian
   Eigen::MatrixXd jacobian = Eigen::MatrixXd::Zero(12, 18);
-  MatMN<double, 3, 18> J_EE[4];
-  kinematics.get_footJacobians(J_EE, q_data);
-  for (int i = 0; i < 4; i++) {
-      jacobian.block(3 * i, 0, 3, 18) = J_EE[i];
-  } 
+  kinematics.get_footJacobiansBodyAngVel(jacobian, q_data);
 
   // Compute joint velocities
   joint_velocities = jacobian.rightCols(12).colPivHouseholderQr().solve(
@@ -147,6 +143,57 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
 void ikRobotState(quad_utils::QUADKD &kinematics,
                   quad_msgs::msg::RobotState &state) {
   ikRobotState(kinematics, state.body, state.feet, state.joints);
+}
+
+void fkRobotState(quad_utils::QUADKD &kinematics,
+                  const quad_msgs::msg::BodyState &body_state,
+                  const sensor_msgs::msg::JointState &joint_state,
+                  quad_msgs::msg::MultiFootState &multi_foot_state) {
+  multi_foot_state.header = joint_state.header;
+  // If this message is empty set the joint names
+
+  int num_feet = 4;
+  multi_foot_state.feet.resize(num_feet);
+
+  VecM<double, 37> x;
+  x << body_state.pose.position.x,  body_state.pose.position.y, body_state.pose.position.z,
+     body_state.pose.orientation.x, body_state.pose.orientation.y, body_state.pose.orientation.z, body_state.pose.orientation.w,
+     joint_state.position[0], joint_state.position[1], joint_state.position[2], joint_state.position[3],
+     joint_state.position[4], joint_state.position[5], joint_state.position[6], joint_state.position[7],
+     joint_state.position[8], joint_state.position[9], joint_state.position[10], joint_state.position[11],
+     body_state.twist.linear.x, body_state.twist.linear.y, body_state.twist.linear.z,
+     body_state.twist.angular.x, body_state.twist.angular.y, body_state.twist.angular.z,
+     joint_state.velocity[0], joint_state.velocity[1], joint_state.velocity[2], joint_state.velocity[3], 
+     joint_state.velocity[4], joint_state.velocity[5], 
+     joint_state.velocity[6], joint_state.velocity[7], 
+     joint_state.velocity[8], joint_state.velocity[9], 
+     joint_state.velocity[10], joint_state.velocity[11];
+
+  Vec3<double> foot_pos[4];
+  kinematics.get_footPositions(foot_pos, x);
+
+  for (int i = 0; i < multi_foot_state.feet.size(); i++) {
+    // Add to the foot position vector
+    multi_foot_state.feet[i].position.x = foot_pos[i][0];
+    multi_foot_state.feet[i].position.y = foot_pos[i][1];
+    multi_foot_state.feet[i].position.z = foot_pos[i][2];
+    multi_foot_state.feet[i].header = multi_foot_state.header;
+  }
+
+  Vec3<double> foot_vel[4];
+  kinematics.get_foot2BVelocities(foot_vel, x);
+
+  // Populate foot velocities message
+  for (int i = 0; i < multi_foot_state.feet.size(); ++i) {
+    multi_foot_state.feet[i].velocity.x = foot_vel[i][0];
+    multi_foot_state.feet[i].velocity.y = foot_vel[i][1];
+    multi_foot_state.feet[i].velocity.z = foot_vel[i][2];
+  }
+}
+
+void fkRobotState(quad_utils::QUADKD &kinematics,
+                  quad_msgs::msg::RobotState &state) {
+  fkRobotState(kinematics, state.body, state.joints, state.feet);
 }
 
 

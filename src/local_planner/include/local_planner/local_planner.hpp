@@ -6,6 +6,7 @@
 
 #include <quad_msgs/msg/inputs.hpp>    // 引入用户输入消息
 #include <nmpc_controller/nmpc_controller.hpp>
+#include <balance_controller/balance_controller.hpp>
 
 //! Local Body Planner library
 /*!
@@ -45,11 +46,11 @@ private:
      */
     void initLocalFootstepPlanner();
 
-    /**
-     * @brief Callback function to handle new plans
-     * @param[in] msg Robot state trajectory message
-     */
-    void robotPlanCallback(std::shared_ptr<const quad_msgs::msg::RobotPlan> msg);
+    // /**
+    //  * @brief Callback function to handle new plans
+    //  * @param[in] msg Robot state trajectory message
+    //  */
+    // void robotPlanCallback(std::shared_ptr<const quad_msgs::msg::RobotPlan> msg);
 
     /**
      * @brief Callback function to handle new state estimates
@@ -88,6 +89,8 @@ private:
      */
     void publishLocalPlan();
     // --------------------------------订阅-------------------------------------
+    rclcpp::Subscription<grid_map_msgs::msg::GridMap>::SharedPtr terrain_map_sub_;
+
     /// ROS2 subscriber for incoming body plans
     rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr body_plan_sub_;
     std::shared_ptr<const quad_msgs::msg::RobotPlan> body_plan_msg_;
@@ -139,12 +142,20 @@ private:
     rclcpp::Publisher<quad_msgs::msg::MultiFootPlanDiscrete>::SharedPtr foot_plan_discrete_pub_;
     // -----------------------------------------------------------------------------   
 
+    
+    // /// Struct for terrain map data
+    // FastTerrainMap terrain_;
+
+    /// GridMap for terrain map data
+    grid_map::GridMap terrain_grid_;
+    
     /// Update rate for sending and receiving data;
     double update_rate_;
 
     // TODO: 添加NMPC控制器
     // /// Local Body Planner object
-    std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
+    // std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
+    std::shared_ptr<BalanceController> local_body_planner_nonlinear_;
 
 
     /// Local Footstep Planner object

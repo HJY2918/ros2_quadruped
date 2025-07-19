@@ -23,8 +23,7 @@ bool InverseDynamicsController::computeLegCommandArray(
                         // body_state(12); // 欧拉角表示的
         
         quad_utils::vectorToEigen(robot_state_msg.joints.position, joint_positions);
-        quad_utils::vectorToEigen(robot_state_msg.joints.velocity,
-                                joint_velocities);
+        quad_utils::vectorToEigen(robot_state_msg.joints.velocity, joint_velocities);
         quad_utils::multiFootStateMsgToEigen(robot_state_msg.feet, foot_positions,
                                             foot_velocities);
         // body_state = quad_utils::bodyStateMsgToEigen(robot_state_msg.body);
@@ -43,7 +42,7 @@ bool InverseDynamicsController::computeLegCommandArray(
 
         // Get reference state and grf from local plan or traj + grf messages (front表示vector的第一个元素)
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Received a valid local plan message, processing1...");
-        rclcpp::Time t_first_state = last_local_plan_msg_->states.front().header.stamp;
+        // rclcpp::Time t_first_state = last_local_plan_msg_->states.front().header.stamp;
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_first_state: %f", t_first_state.seconds());
         rclcpp::Time state_timestamp(last_local_plan_msg_->state_timestamp);
         double t_now = (rclcpp::Clock(RCL_ROS_TIME).now() - state_timestamp).seconds();  // Use time of state - RECOMMENDED
@@ -52,29 +51,30 @@ bool InverseDynamicsController::computeLegCommandArray(
         // t_first_state).toSec(); // Use time of first state in plan
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_now: %f", t_now);
 
-        rclcpp::Time t_state1 = last_local_plan_msg_->states.front().header.stamp;
-        rclcpp::Time t_state2 = last_local_plan_msg_->states.back().header.stamp;
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_state1: %f, t_state2: %f", 
-            // (t_state1 - t_first_state).seconds(), (t_state2 - t_first_state).seconds());
+        rclcpp::Time t_begin = last_local_plan_msg_->states.front().header.stamp;
+        rclcpp::Time t_end = last_local_plan_msg_->states.back().header.stamp;
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_begin: %f, t_end: %f", 
+            // (t_begin - t_first_state).seconds(), (t_end - t_first_state).seconds());
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "states.size(): %ld", last_local_plan_msg_->states.size());
-        if ((t_now < (t_state1 - t_first_state).seconds()) ||
-            (t_now > (t_state2 - t_first_state).seconds())) 
+        if ((t_now < 0.0) ||
+            (t_now > (t_end - t_begin).seconds())) 
         {
-            // RCLCPP_ERROR(rclcpp::get_logger("rclcpp"), "ID node couldn't find the correct ref state!");  
+            RCLCPP_ERROR(rclcpp::get_logger("leg_command_compute"), "ID node couldn't find the correct ref state!");  
             return false; // 没找到合适的状态
         }
 
         // Interpolate the local plan to get the reference state and ff GRF
+        rclcpp::Time t_state1, t_state2;
         for (int i = 0; i < last_local_plan_msg_->states.size() - 1; i++) 
         {
             
             t_state1 = last_local_plan_msg_->states[i].header.stamp;
             t_state2 = last_local_plan_msg_->states[i + 1].header.stamp;
-            if ((t_now >= (t_state1 - t_first_state).seconds()) &&
-                (t_now < (t_state2 - t_first_state).seconds())) 
+            if ((t_now >= (t_state1 - t_begin).seconds()) &&
+                (t_now < (t_state2 - t_begin).seconds())) 
             {
-                double t_interp = (t_now - (t_state1 - t_first_state).seconds()) / 
-                                  (t_state2 - t_state1).seconds();
+                double t_interp = (t_now - (t_state1 - t_begin).seconds()) / 
+                                  (t_state2 .seconds() - t_state1.seconds());
                 // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "t_interp: %f", t_interp);
                 // Linearly interpolate between states, ref_state_msg_为插值后的状态
                 quad_utils::interpRobotState(last_local_plan_msg_->states[i],
@@ -115,11 +115,12 @@ bool InverseDynamicsController::computeLegCommandArray(
 
         // ------------------------------------------------------------------------
         // Compute joint torquesm， 输出tau_array
-        quadKD_->computeInverseDynamics(x, ref_foot_acceleration, grf_array,
-                                        contact_mode, tau_array);
+        // quadKD_->computeInverseDynamics(x, ref_foot_acceleration, grf_array,
+        //                                 contact_mode, tau_array);
+        quadKD_->computeTorque(x, grf_array, tau_array);
 
 
-        // 输出grf_array
+        // // 输出grf_array
         std::ostringstream oss;
         oss << "grf_array: [";
         for (int i = 0; i < grf_array.size(); ++i) {
@@ -129,15 +130,15 @@ bool InverseDynamicsController::computeLegCommandArray(
         oss << "]";
         RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
 
-        // 输出contact_mode
-        oss.str("");
-        oss << "contact_mode: [";
-        for (int i = 0; i < contact_mode.size(); ++i) {
-            oss << contact_mode[i];
-            if (i < contact_mode.size() - 1) oss << ", ";
-        }
-        oss << "]";
-        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+        // // 输出contact_mode
+        // oss.str("");
+        // oss << "contact_mode: [";
+        // for (int i = 0; i < contact_mode.size(); ++i) {
+        //     oss << contact_mode[i];
+        //     if (i < contact_mode.size() - 1) oss << ", ";
+        // }
+        // oss << "]";
+        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
 
         // 输出tau_array
         oss.str("");
@@ -149,15 +150,15 @@ bool InverseDynamicsController::computeLegCommandArray(
         oss << "]";
         RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
 
-        // 输出当前joint_positions
-        oss.str("");
-        oss << "current joint_positions: [";
-        for (int i = 0; i < joint_positions.size(); ++i) {
-            oss << joint_positions(i);
-            if (i < joint_positions.size() - 1) oss << ", ";
-        }
-        oss << "]";
-        RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
+        // // 输出当前joint_positions
+        // oss.str("");
+        // oss << "current joint_positions: [";
+        // for (int i = 0; i < joint_positions.size(); ++i) {
+        //     oss << joint_positions(i);
+        //     if (i < joint_positions.size() - 1) oss << ", ";
+        // }
+        // oss << "]";
+        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
 
         // 输出ref_state_msg_.joints.position
         oss.str("");
@@ -188,20 +189,19 @@ bool InverseDynamicsController::computeLegCommandArray(
         quad_utils::vectorToEigen(swing_kd_cart_, swing_kd_cart_eig);
 
         // Compute PD feedback in cartesian space
-        swing_cart_fb = swing_kp_cart_eig.replicate<4, 1>().cwiseProduct(
+        // swing_cart_fb = swing_kp_cart_eig.replicate<4, 1>().cwiseProduct(
+        //                     ref_foot_positions - foot_positions) +
+        //                 swing_kd_cart_eig.replicate<4, 1>().cwiseProduct(
+        //                     ref_foot_velocities - foot_velocities);
+        swing_cart_fb = swing_kp_cart_eig.cwiseProduct(
                             ref_foot_positions - foot_positions) +
-                        swing_kd_cart_eig.replicate<4, 1>().cwiseProduct(
+                        swing_kd_cart_eig.cwiseProduct(
                             ref_foot_velocities - foot_velocities);
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Computed swing foot PD feedback in cartesian space.");
         // Transform PD into joint space
         // Compute jacobians
         DMat<double> jacobian(12, 18); // nu = 12 rows for 4 feet, nq = 18 columns for full state
-        jacobian.setZero();
-        MatMN<double, 3, 18> J_EE[4];
-        quadKD_->get_footJacobians(J_EE, x.head<19>());
-        for (int i = 0; i < 4; i++) {
-            jacobian.block(3 * i, 0, 3, 18) = J_EE[i];
-        }
+        quadKD_->get_footJacobiansBodyAngVel(jacobian, x.head<19>());
         swing_cart_fb =
             jacobian.block(0, 6, 3 * num_feet_, 3 * num_feet_).transpose() *
             swing_cart_fb;
@@ -220,22 +220,22 @@ bool InverseDynamicsController::computeLegCommandArray(
                     .vel_setpoint = ref_state_msg_.joints.velocity.at(joint_idx);
                 leg_command_array_msg.leg_commands.at(i)
                     .motor_commands.at(j)
-                    .torque_ff = tau_array(joint_idx);
+                    .torque_ff = tau_array(joint_idx); 
                 
                 // 站立脚的PD参数
                 if (contact_mode[i]) {
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kp =
-                    stance_kp_.at(j);
+                    stance_kp_.at(joint_idx);
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kd =
-                    stance_kd_.at(j);
+                    stance_kd_.at(joint_idx);
                 } else { // 摆动脚的PD参数
                 leg_command_array_msg.leg_commands.at(i)
-                    .motor_commands.at(j)
+                    .motor_commands.at(joint_idx)
                     .torque_ff += swing_cart_fb(joint_idx);
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kp =
-                    swing_kp_.at(j);
+                    swing_kp_.at(joint_idx);
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kd =
-                    swing_kd_.at(j);
+                    swing_kd_.at(joint_idx);
                 }
             }
         }

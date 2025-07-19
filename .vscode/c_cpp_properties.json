@@ -16,8 +16,9 @@
                 "${workspaceFolder}/src/hardwares/hardware_unitree/include/**",
                 "${workspaceFolder}/src/commands/unitree_joystick_input/include/**",
                 "${workspaceFolder}/src/local_planner/include/**",
-                "${workspaceFolder}/src/nmpc_controller/include/**"
-
+                "${workspaceFolder}/src/rviz_interface/include/**",
+                "${workspaceFolder}/src/nmpc_controller/include/**",
+                "${workspaceFolder}/src/balance_controller/include/**"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/gcc",

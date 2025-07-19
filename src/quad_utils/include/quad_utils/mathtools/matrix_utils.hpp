@@ -67,6 +67,35 @@ inline Vec3<double> rotMatToRPY(const RotMat<double> &R) {
     return rpy;
 }
 
+inline Mat3<double> skew(const Vec3<double> &v) {
+    Mat3<double> m;
+    m << 0, -v(2), v(1), v(2), 0, -v(0), -v(1), v(0), 0;
+    return m;
+}
+
+inline Vec3<double> rotMatToExp(const RotMat<double> &rm) {
+    double cosValue = rm.trace() / 2.0 - 1 / 2.0;
+    if (cosValue > 1.0f) {
+        cosValue = 1.0f;
+    } else if (cosValue < -1.0f) {
+        cosValue = -1.0f;
+    }
+
+    const double angle = acos(cosValue);
+    Vec3<double> exp;
+    if (fabs(angle) < 1e-5) {
+        exp = Vec3<double>(0, 0, 0);
+    } else if (fabs(angle - M_PI) < 1e-5) {
+        exp = angle * Vec3<double>(rm(0, 0) + 1, rm(0, 1), rm(0, 2)) /
+              sqrt(2 * (1 + rm(0, 0)));
+    } else {
+        exp = angle / (2.0f * sin(angle)) *
+              Vec3<double>(rm(2, 1) - rm(1, 2), rm(0, 2) - rm(2, 0), rm(1, 0) - rm(0, 1));
+    }
+    return exp;
+}
+
+
 inline Mat3<double> rpyToRotMat(const Vec3<double> &rpy) {
     // 绕 X 轴旋转（Roll）
     Mat3<double> R_x = Eigen::AngleAxisd(rpy[0], Eigen::Vector3d::UnitX()).toRotationMatrix();

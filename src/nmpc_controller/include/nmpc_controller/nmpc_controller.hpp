@@ -59,7 +59,6 @@ public:
    * @param first_element_duration Time duration to the next plan index
    * @param plan_index_diff Plan index difference of the last solve and the
    * current solve
-   * @param terrain Gridmap holding terrain height
    * @param state_traj Matrix holding output state trajectory
    * @param control_traj Matrix holding output control trajectory
    * @return whether solve successfully
@@ -72,6 +71,7 @@ public:
                       const std::vector<std::vector<bool>> &contact_schedule,
                       const Eigen::VectorXd &ref_ground_height,
                       const double &first_element_duration, int plan_index_diff,
+                      const grid_map::GridMap &terrain,
                       Eigen::MatrixXd &state_traj,
                       Eigen::MatrixXd &control_traj);
     

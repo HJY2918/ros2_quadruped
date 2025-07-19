@@ -33,10 +33,13 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include <filesystem>
 // 由于pinocchio没有直接用于逆运动学求解的库，因此使用kdl库
-// #include <kdl/chain.hpp>
-// #include <kdl/chainiksolverpos_lma.hpp>
-// #include <kdl_parser/kdl_parser.hpp>
-// #include "xacro/xacro.hpp"
+#include <kdl/chain.hpp>
+#include <kdl/chainiksolverpos_lma.hpp>
+#include <kdl_parser/kdl_parser.hpp>
+#include <kdl/chainfksolverpos_recursive.hpp>
+#include <kdl/chainiksolverpos_lma.hpp>
+#include <kdl/chainjnttojacsolver.hpp>
+
 
 // 参考https://github.com/ROAM-Lab-ND/CAFE-MPC/blob/main/MHPC/MHPC-Trajopt/WBM.cpp
 
@@ -115,13 +118,13 @@ public:
         rr_hip_idx = pin_model.getFrameId("RR_hip_joint");
         
 
-        // // 创建四足机器人的KDL腿链，用于逆运动学计算
-        // KDL::Tree robot_tree;
-        // kdl_parser::treeFromString(robot_description, robot_tree);
-        // robot_tree.getChain(base_name, feet_names[0], fr_chain_);
-        // robot_tree.getChain(base_name, feet_names[1], fl_chain_);
-        // robot_tree.getChain(base_name, feet_names[2], rr_chain_);
-        // robot_tree.getChain(base_name, feet_names[3], rl_chain_);
+        // 创建四足机器人的KDL腿链，用于逆运动学计算
+        KDL::Tree robot_tree;
+        kdl_parser::treeFromFile(urdf_path, robot_tree);
+        robot_tree.getChain(base_name, feet_names[0], fl_chain_);
+        robot_tree.getChain(base_name, feet_names[1], fr_chain_);
+        robot_tree.getChain(base_name, feet_names[2], rl_chain_);
+        robot_tree.getChain(base_name, feet_names[3], rr_chain_);
         // ik_pose_solvers_.resize(4);
         // ik_pose_solvers_[0] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fr_chain_);
         // ik_pose_solvers_[1] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fl_chain_);
@@ -145,7 +148,7 @@ public:
             mass_ += inertia.mass();
         }
 
-        // printModelInfo();
+        printModelInfo();
         // dv_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dv_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
@@ -211,11 +214,19 @@ public:
     
     /** 
     * @brief: Get all end-effector Jacobians
-    * @param[out] J_EE: (update) Jacobian for all foot(位置雅可比)
+    * @param[out] jacobian: (update) Jacobian for all foot(位置雅可比)
     * @param[in] q_data: (input) state vector
     */
-    void get_footJacobians(MatMN<double, 3, nv> J_EE[4],
-                            const VecM<double, nq>& q_data);                                         
+    void get_footJacobiansBodyAngVel(MatMN<double, 12, nv> jacobian,
+                            const VecM<double, nq>& q_data);     
+                            
+     /** 
+    * @brief: Get all end-effector Jacobians
+    * @param[out] jacobian: (update) Jacobian for all foot(位置雅可比)
+    * @param[in] q_data: (input) state vector
+    */
+    void get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
+                            const VecM<double, nq>& q_data); 
     
 
     /** 
@@ -310,6 +321,7 @@ public:
         Eigen::Vector3d &nominal_hip_pos_world);
 
 
+    
     // /**
     //  * @brief Compute Jacobian for generalized coordinates 计算了关节空间到身体角速度空间的雅可比矩阵
     //  * @param[in] x robot states
@@ -348,6 +360,8 @@ public:
                                 const Eigen::VectorXd &grf,
                                 const std::vector<int> &contact_mode,
                                 Eigen::VectorXd &tau);
+
+    void computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau);
 
     /**
      * @brief Convert centroidal model states (foot coordinates and grfs) to full body (joints and torques)
@@ -459,10 +473,10 @@ private:
     pinocchio::FrameIndex rl_hip_idx;
     
     // KDL chains for all foot ，用于逆运动学计算
-    // KDL::Chain fr_chain_;
-    // KDL::Chain fl_chain_;
-    // KDL::Chain rr_chain_;
-    // KDL::Chain rl_chain_;
+    KDL::Chain fr_chain_;
+    KDL::Chain fl_chain_;
+    KDL::Chain rr_chain_;
+    KDL::Chain rl_chain_;
     // std::vector<std::shared_ptr<KDL::ChainIkSolverPos_LMA> > ik_pose_solvers_;
 
 

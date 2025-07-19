@@ -20,7 +20,8 @@
 #include <string>
 #include <vector>
 
-#include "controller_interface/chainable_controller_interface.hpp"
+// #include "controller_interface/chainable_controller_interface.hpp"
+#include "controller_interface/controller_interface.hpp"
 #include "leg_controller/LegController_parameters.hpp" // 自动生成
 #include "leg_controller/visibility_control.h"
 #include "rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp"
@@ -61,7 +62,7 @@ enum class ControlMode
     FIXDOWN          // 控制模态2：固定坐下
 };
 
-class LegController : public controller_interface::ChainableControllerInterface
+class LegController : public controller_interface::ControllerInterface
 {
 public:
   LEG_CONTROLLER__VISIBILITY_PUBLIC
@@ -89,11 +90,13 @@ public:
     const rclcpp_lifecycle::State & previous_state) override;
 
   LEG_CONTROLLER__VISIBILITY_PUBLIC
-  controller_interface::return_type update_reference_from_subscribers() override;
+  controller_interface::return_type update(const rclcpp::Time& time, const rclcpp::Duration& period) override;
 
-  LEG_CONTROLLER__VISIBILITY_PUBLIC
-  controller_interface::return_type update_and_write_commands(
-    const rclcpp::Time & time, const rclcpp::Duration & period) override;
+  // controller_interface::return_type update_reference_from_subscribers() override;
+
+  // LEG_CONTROLLER__VISIBILITY_PUBLIC
+  // controller_interface::return_type update_and_write_commands(
+  //   const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
 protected:
   std::shared_ptr<::LegController::ParamListener> param_listener_;
@@ -110,25 +113,26 @@ protected:
   quad_msgs::msg::ContactMode last_contact_msg_;                                                // 最新足端传感器数据
 
   rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr robot_plan_subscription_ = nullptr;          // 订阅机器人的规划消息（包括：RobotState, GRF）
-  // quad_msgs::msg::RobotPlan last_local_plan_msg_;                                               // 机器人规划消息
-  realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::RobotPlan>> last_local_plan_msg_;   // 机器人规划消息, 实时和非实时线程之间共享数据
+  std::shared_ptr<quad_msgs::msg::RobotPlan> last_local_plan_msg_;                                               // 机器人规划消息
+  // realtime_tools::RealtimeBuffer<std::shared_ptr<quad_msgs::msg::RobotPlan>> last_local_plan_msg_;   // 机器人规划消息, 实时和非实时线程之间共享数据
   // realtime_tools::RealtimeBuffer<const std::shared_ptr<quad_msgs::msg::GRFArray>> last_grf_array_msg_; // 地面反作用力数组消息, 实时和非实时线程之间共享数据
-  quad_msgs::msg::GRFArray grf_array_msg_;                                                    // 地面反作用力数组消息
-
+  
   //------------------------------------------------------------------------------------------
 
 
   //---------------------------------发布消息--------------------------------------------------
-  using RobotStatePublisher = realtime_tools::RealtimePublisher<quad_msgs::msg::RobotState>;
-  std::shared_ptr<RobotStatePublisher> robot_state_publisher_;                                  // 机器人状态发布者，用于实时发布机器人状态
-  std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::RobotState>> robot_s_publisher_;                               
-  // rclcpp::Publisher<quad_msgs::msg::RobotState>::SharedPtr robot_state_publisher_;              // 机器人状态发布者，用于发布机器人状态
+  // using RobotStatePublisher = realtime_tools::RealtimePublisher<quad_msgs::msg::RobotState>;
+  // std::shared_ptr<RobotStatePublisher> robot_state_publisher_;                                  // 机器人状态发布者，用于实时发布机器人状态
+  // std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::RobotState>> robot_s_publisher_;                               
+  rclcpp::Publisher<quad_msgs::msg::RobotState>::SharedPtr robot_state_publisher_;              // 机器人状态发布者，用于发布机器人状态
   quad_msgs::msg::RobotState last_robot_state_msg_;                                             // 机器人状态消息
   
   std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::RobotState>> trajectry_robot_state_pub_; 
   quad_msgs::msg::RobotState ref_state_msg_;                                                    // 机器人参考状态消息
 
   quad_msgs::msg::LegCommandArray leg_command_array_msg_;                                      // 腿部命令数组消息
+  quad_msgs::msg::GRFArray grf_array_msg_;                                                    // 地面反作用力数组消息
+  std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::GRFArray>> grf_array_pub_;
 
   //------------------------------------------------------------------------------------------
   // std::shared_ptr<quad_utils::QUADKD> robot_model_;                                             // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
@@ -148,22 +152,23 @@ protected:
 
 
   double stand_pos[12] = {
-    -0.04, 0.8, -1.5, // FL_hip, FL_thigh, FL_calf
-    0.04, 0.8, -1.5, // FR_hip, FR_thigh, FR_calf
-    -0.04, 0.8, -1.5, // RL_hip, RL_thigh, RL_calf
-    0.04, 0.8, -1.5  // RR_hip, RR_thigh, RR_calf
+    -0.00571868, 0.608813, -1.21763, // FL_hip, FL_thigh, FL_calf
+    0.00571868, 0.608813, -1.21763, // FR_hip, FR_thigh, FR_calf
+    -0.00571868, 0.608813, -1.21763, // RL_hip, RL_thigh, RL_calf
+    0.00571868, 0.608813, -1.21763  // RR_hip, RR_thigh, RR_calf
   }; // 起立位置
 
   double down_pos[12] = {
-    -0.01, 1.27, -2.8, // FL_hip, FL_thigh, FL_calf
-    0.01, 1.27, -2.8, // FR_hip, FR_thigh, FR_calf
-    -0.3, 1.31, -2.8, // RL_hip, RL_thigh, RL_calf
-    0.3, 1.31, -2.8  // RR_hip, RR_thigh, RR_calf
+    -0.0473455, 1.22187, -2.44375, // FL_hip, FL_thigh, FL_calf
+    0.0473455, 1.22187, -2.44375, // FR_hip, FR_thigh, FR_calf
+    -0.0473455, 1.22187, -2.44375, // RL_hip, RL_thigh, RL_calf
+    0.0473455, 1.22187, -2.44375  // RR_hip, RR_thigh, RR_calf
   };
 
 
  double percent_ = 0.0;
  double phase = 0.0;
+//  bool is_nmpc = false;
 
   //-------------------------------------------------------命令接口------------------------------------------------------------------
   // 命令接口，写入命令
@@ -199,8 +204,8 @@ protected:
 
   //  状态接口映射，用于将状态接口与状态类型关联
   std::unordered_map<std::string, std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface>>*>
-      state_interface_map_ = { { "position", &joint_position_state_interface_ },
-                               { "effort", &joint_effort_state_interface_ },
+      state_interface_map_ = { { "effort", &joint_effort_state_interface_ },
+                               { "position", &joint_position_state_interface_ },
                                { "velocity", &joint_velocity_state_interface_ } };
   
   std::vector<std::reference_wrapper<hardware_interface::LoanedStateInterface> >
@@ -212,9 +217,9 @@ protected:
   // double update_frequency_;
 
   // override methods from ChainableControllerInterface
-  std::vector<hardware_interface::CommandInterface> on_export_reference_interfaces() override;
+  // std::vector<hardware_interface::CommandInterface> on_export_reference_interfaces() override;
 
-  bool on_set_chained_mode(bool chained_mode) override;
+  // bool on_set_chained_mode(bool chained_mode) override;
 
   void recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_msg,
                     sensor_msgs::msg::Imu& imu_msg,

@@ -13,6 +13,7 @@
   <depend>std_msgs</depend>
   <depend>quad_msgs</depend>
   <depend>quad_utils</depend>
+  <depend>grid_map_core</depend>
   <build_depend>coinor-libipopt-dev</build_depend> <!-- If you installed Ipopt via package manager -->
 
   <test_depend>ament_lint_auto</test_depend>

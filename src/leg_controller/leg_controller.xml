@@ -1,6 +1,6 @@
 <library path="leg_controller">
   <class name="leg_controller/LegController"
-         type="leg_controller::LegController" base_class_type="controller_interface::ChainableControllerInterface">
+         type="leg_controller::LegController" base_class_type="controller_interface::ControllerInterface">
   <description>
     LegController ros2_control controller.
   </description>

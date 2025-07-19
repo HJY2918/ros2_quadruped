@@ -5,7 +5,7 @@ FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "FilterEstimator object created.");
     g_ << 0, 0, -9.81;
     quad_utils::loadLifecycleParam(node_, "update_rate", update_rate);
-    dt_ = 1.0 / update_rate;
+    dt_ = 1.0 / static_cast<double>(update_rate);
 
     large_variance_ = 100;
     for (int i(0); i < Qdig.rows(); ++i) {
@@ -195,26 +195,6 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     Q = QInit_;
     R = RInit_;
 
-    // IMU is in body frame
-    acceleration_ << last_imu_msg_.linear_acceleration.x, 
-           last_imu_msg_.linear_acceleration.y, 
-           last_imu_msg_.linear_acceleration.z;
-
-    gyro_ << last_imu_msg_.angular_velocity.x,
-         last_imu_msg_.angular_velocity.y,
-         last_imu_msg_.angular_velocity.z;
-
-    Vec4<double> quat;
-    Vec3<double> rpy;
-    quat << last_imu_msg_.orientation.w,
-         last_imu_msg_.orientation.x,
-         last_imu_msg_.orientation.y,
-         last_imu_msg_.orientation.z;
-    rotation_ = math::quadToRotMat(quat);
-    rpy = math::rotMatToRPY(rotation_); // 回跳变
-
-    u_ = rotation_ * acceleration_ + g_;
-    
     VecM<double, 37> x;
     x = quad_utils::RobotStateMsgToPinocchioState(last_robot_state_msg_);
 
@@ -248,6 +228,26 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
         feet_vel_body_.segment(3 * i, 3) = EE_vel[i];
     }
 
+    // IMU is in body frame
+    acceleration_ << last_imu_msg_.linear_acceleration.x, 
+           last_imu_msg_.linear_acceleration.y, 
+           last_imu_msg_.linear_acceleration.z;
+
+    gyro_ << last_imu_msg_.angular_velocity.x,
+         last_imu_msg_.angular_velocity.y,
+         last_imu_msg_.angular_velocity.z;
+
+    Vec4<double> quat;
+    // Vec3<double> rpy;
+    quat << last_imu_msg_.orientation.w,
+         last_imu_msg_.orientation.x,
+         last_imu_msg_.orientation.y,
+         last_imu_msg_.orientation.z;
+    rotation_ = math::quadToRotMat(quat);
+    // rpy = math::rotMatToRPY(rotation_); // 回跳变
+
+    u_ = rotation_ * acceleration_ + g_;
+    
     // ------------------------------------------------------------------------------------
 
 
@@ -311,33 +311,10 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     last_robot_state_msg_.body.twist.linear.y = x_hat_(4);
     last_robot_state_msg_.body.twist.linear.z = x_hat_(5);
     //-------------------------------------------------------------------------------------------------------
-    last_robot_state_msg_.header.stamp = state_timestamp; // 更新时间戳
-    // 暂时没用，注释掉
-    // last_robot_state_msg_.header.frame_id = "map"; // 更新坐标系
-    // last_robot_state_msg_.header.seq = 0;
-    // last_robot_state_msg_.traj_index = 0;
-    // last_robot_state_msg_.feet.traj_index = 0;
-    // for (int i = 0; i < 4; i++) {
-    //     last_robot_state_msg_.feet.feet[i].traj_index = 0;
-    // }
-
+    
     // ---------------------------------前向运动学，更新足端状态，并更新RobotState--------------------------------------------
-    last_robot_state_msg_.feet.header.stamp = state_timestamp;
-    x = quad_utils::RobotStateMsgToPinocchioState(last_robot_state_msg_);
-    
-    quadKD_->get_footPositions(EE_pos, x);
-    quadKD_->get_footVelocities(EE_vel, x);
-
-    for (int i(0); i < 4; ++i)
-    {
-        last_robot_state_msg_.feet.feet[i].position.x = EE_pos[i][0];
-        last_robot_state_msg_.feet.feet[i].position.y = EE_pos[i][1];
-        last_robot_state_msg_.feet.feet[i].position.z = EE_pos[i][2];
-        last_robot_state_msg_.feet.feet[i].velocity.x = EE_vel[i][0];
-        last_robot_state_msg_.feet.feet[i].velocity.y = EE_vel[i][1];
-        last_robot_state_msg_.feet.feet[i].velocity.z = EE_vel[i][2];
-    }
-    
+    quad_utils::fkRobotState(*quadKD_, last_robot_state_msg_);
+    quad_utils::updateStateHeaders(last_robot_state_msg_, state_timestamp, "map", 0);
     // ---------------------------------------------------------------------------------------------------------------------------
 
 

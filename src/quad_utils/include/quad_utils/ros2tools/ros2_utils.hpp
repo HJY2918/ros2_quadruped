@@ -16,6 +16,7 @@
 #include <tf2/LinearMath/Quaternion.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include "rclcpp/time.hpp"
+#include <Eigen/Dense>
 
 #include <quad_utils/quadrobot/quad_kd.hpp>
 /*
@@ -291,6 +292,28 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
  * @param[out] state RobotState message to which to add joint data
  */
 void ikRobotState(quad_utils::QUADKD &kinematics,
+                  quad_msgs::msg::RobotState &state);
+
+
+/**
+ * @brief Perform FK to compute a foot state message corresponding to body and
+ * joint messages
+ * @param[in] kinematics Pointer to kinematics object
+ * @param[in] body_state message of body state
+ * @param[in] joint_state message of the corresponding joint state
+ * @param[out] multi_foot_state message of state of each foot
+ */
+void fkRobotState(quad_utils::QUADKD &kinematics,
+                  const quad_msgs::msg::BodyState &body_state,
+                  const sensor_msgs::msg::JointState &joint_state,
+                  quad_msgs::msg::MultiFootState &multi_foot_state);
+
+/**
+ * @brief Perform FK and save to the state.feet field
+ * @param[in] kinematics Pointer to kinematics object
+ * @param[out] state RobotState message to which to add joint data
+ */
+void fkRobotState(quad_utils::QUADKD &kinematics,
                   quad_msgs::msg::RobotState &state);
 
 // Eigen::VectorXd RobotStateMsgToPinocchioState_q(const quad_msgs::msg::RobotState &state_msg);

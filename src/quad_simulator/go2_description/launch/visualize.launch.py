@@ -45,5 +45,11 @@ def generate_launch_description():
             executable='joint_state_publisher_gui',
             name='joint_state_publisher',
             output='screen',
+        ),
+        Node(
+        package='rviz_interface',
+        executable='rviz_interface_node',
+        name='rviz_interface_node',
+        output='screen',
         )
     ])

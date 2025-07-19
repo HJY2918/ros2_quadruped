@@ -15,8 +15,11 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   std_msgs
   rclcpp
   nmpc_controller
+  balance_controller
   rclcpp_lifecycle
   realtime_tools
+  grid_map_core
+  grid_map_msgs
 )
 # find_package 循环寻找ROS2依赖包
 foreach(Dependency IN ITEMS ${THIS_PACKAGE_INCLUDE_DEPENDS})

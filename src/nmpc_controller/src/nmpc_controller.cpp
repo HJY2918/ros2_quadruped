@@ -215,14 +215,15 @@ bool NMPCController::computeLegPlan(
     const std::vector<std::vector<bool>> &contact_schedule,
     const Eigen::VectorXd &ref_ground_height,
     const double &first_element_duration, int plan_index_diff,
+    const grid_map::GridMap &terrain,
      Eigen::MatrixXd &state_traj,
     Eigen::MatrixXd &control_traj) {
-  mynlp_->foot_pos_body_ = -foot_positions_body;
-  mynlp_->foot_pos_world_ = foot_positions_world;
-  mynlp_->foot_vel_world_ = foot_velocities_world;
-//   mynlp_->terrain_ = terrain;
+    mynlp_->foot_pos_body_ = -foot_positions_body;
+    mynlp_->foot_pos_world_ = foot_positions_world;
+    mynlp_->foot_vel_world_ = foot_velocities_world;
+    mynlp_->terrain_ = terrain;
 
-  mynlp_->update_solver(initial_state, ref_traj, foot_positions_body,
+   mynlp_->update_solver(initial_state, ref_traj, foot_positions_body,
                         contact_schedule, adaptive_complexity_schedule_,
                         ref_ground_height, first_element_duration,
                         plan_index_diff, require_init_);
@@ -270,29 +271,29 @@ bool NMPCController::computePlan(
                                 .transpose();
   }
 
-//   // If mixed complexity is enabled, retrieve the lifted and heuristic
-//   // trajectories
-//   if (enable_mixed_complexity_) {
-//     Eigen::MatrixXd state_traj_heuristic(N_, config_.x_dim_complex);
-//     Eigen::MatrixXd control_traj_heuristic(N_ - 1, config_.u_dim_complex);
-//     mynlp_->get_heuristic_trajectory(state_traj_heuristic,
-//                                      control_traj_heuristic);
+  // // If mixed complexity is enabled, retrieve the lifted and heuristic
+  // // trajectories
+  // if (enable_mixed_complexity_) {
+  //   Eigen::MatrixXd state_traj_heuristic(N_, config_.x_dim_complex);
+  //   Eigen::MatrixXd control_traj_heuristic(N_ - 1, config_.u_dim_complex);
+  //   mynlp_->get_heuristic_trajectory(state_traj_heuristic,
+  //                                    control_traj_heuristic);
 
-//     Eigen::MatrixXd state_traj_lifted(N_, config_.x_dim_complex);
-//     Eigen::MatrixXd control_traj_lifted(N_ - 1, config_.u_dim_complex);
-//     mynlp_->get_lifted_trajectory(state_traj_lifted, control_traj_lifted);
+  //   Eigen::MatrixXd state_traj_lifted(N_, config_.x_dim_complex);
+  //   Eigen::MatrixXd control_traj_lifted(N_ - 1, config_.u_dim_complex);
+  //   mynlp_->get_lifted_trajectory(state_traj_lifted, control_traj_lifted);
 
-//     if (enable_adaptive_complexity_) {
-//       adaptive_complexity_schedule_ = updateAdaptiveComplexitySchedule(
-//           state_traj_heuristic, control_traj_heuristic, state_traj_lifted,
-//           control_traj_lifted);
-//     }
+  //   if (enable_adaptive_complexity_) {
+  //     adaptive_complexity_schedule_ = updateAdaptiveComplexitySchedule(
+  //         state_traj_heuristic, control_traj_heuristic, state_traj_lifted,
+  //         control_traj_lifted);
+  //   }
 
-//     foot_positions.topRows(state_traj_lifted.rows()) =
-//         state_traj_lifted.middleCols(n_body_, n_foot_ / 2);
-//     foot_velocities.topRows(state_traj_lifted.rows()) =
-//         state_traj_lifted.middleCols(n_body_ + n_foot_ / 2, n_foot_ / 2);
-//   }
+  //   foot_positions.topRows(state_traj_lifted.rows()) =
+  //       state_traj_lifted.middleCols(n_body_, n_foot_ / 2);
+  //   foot_velocities.topRows(state_traj_lifted.rows()) =
+  //       state_traj_lifted.middleCols(n_body_ + n_foot_ / 2, n_foot_ / 2);
+  // }
 
   // Update warm start info based on solve status
   if (status == Solve_Succeeded) {
@@ -302,7 +303,7 @@ bool NMPCController::computePlan(
     mynlp_->mu0_ = 1e-1;
     mynlp_->warm_start_ = false;
     require_init_ = true;
-    RCLCPP_WARN_STREAM(rclcpp::get_logger("rclcpp"),
+    RCLCPP_WARN_STREAM(rclcpp::get_logger("nmpc_controller"),
                        "NMPC solving fail" );
     return false;
   }

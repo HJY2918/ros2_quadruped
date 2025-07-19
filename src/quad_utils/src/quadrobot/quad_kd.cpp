@@ -269,7 +269,7 @@ void QUADKD::get_footPositions(
     for (size_t i = 0; i < 4; i++)
     {
         pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
-        EE_pos[i] = pin_data.oMf[contactFootFrameIds[i]].translation().head<3>();
+        EE_pos[i] = pin_data.oMf[contactFootFrameIds[i]].translation();
     }
 }
 
@@ -281,13 +281,14 @@ void QUADKD::get_foot2BPositions(VecM<double, 3> EE_pos[4],
     VecM<double, nq> q_temp = x.head<nq>();  // 取出头部前 nq 个元素，并赋给非 const 临时变量
     VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
     // 身体的位姿/速度和角速度设为0
-    q_temp.head<7>().setZero();  
+    q_temp.head<7>().setZero();
+    q_temp[6] = 1.0; // 四元数的w 
     v_temp.head<6>().setZero();
     pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp);
     for (size_t i = 0; i < 4; i++)
     {
         pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
-        EE_pos[i] = pin_data.oMf[contactFootFrameIds[i]].translation().head<3>();
+        EE_pos[i] = pin_data.oMf[contactFootFrameIds[i]].translation();
         // pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
         //  // 获取身体坐标系到世界坐标系的变换矩阵 0T1
         // Eigen::Affine3d body_in_world = pin_data.oMf[bodyFrameId];
@@ -324,13 +325,15 @@ void QUADKD::get_foot2BVelocities(
     VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
     // 身体的位姿/速度和角速度设为0
     q_temp.head<7>().setZero();  
+    q_temp[6] = 1.0; // 四元数的w 
     v_temp.head<6>().setZero();
     
     pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp);
     for (size_t i = 0; i < 4; i++)
     {
         pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);        
-        EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED).toVector().head(3);  
+        // EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED).toVector().head(3);  
+        EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL).toVector().head(3);
     }
 }
 
@@ -360,12 +363,31 @@ void QUADKD::get_contactFootJacobians(
     }
 }
 
-void QUADKD::get_footJacobians(
-    MatMN<double, 3, nv> J_EE[4], 
+void QUADKD::get_footJacobiansBodyAngVel(MatMN<double, 12, nv> jacobian,
     const VecM<double, nq>& q_data)
 {
     pinocchio::computeJointJacobians(pin_model, pin_data, q_data);
-    
+    jacobian.setZero();
+
+    for (size_t i(0); i < 4; ++i)
+    {
+        pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
+
+        // Get spatial Jacobian
+        J_6D.setZero();
+        pinocchio::getFrameJacobian(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL, J_6D);
+
+        // The top three rows of spatial Jacian corresponds to translation
+        jacobian.block(3 * i, 0, 3, 18) = J_6D.topRows(3); 
+    }
+}
+
+void QUADKD::get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
+    const VecM<double, nq>& q_data)
+{
+    pinocchio::computeJointJacobians(pin_model, pin_data, q_data);
+    jacobian.setZero();
+
     for (size_t i(0); i < 4; ++i)
     {
         pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
@@ -375,10 +397,9 @@ void QUADKD::get_footJacobians(
         pinocchio::getFrameJacobian(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED, J_6D);
 
         // The top three rows of spatial Jacian corresponds to translation
-        J_EE[i] = J_6D.topRows(3);
+        jacobian.block(3 * i, 0, 3, 18) = J_6D.topRows(3); 
     }
 }
-
 
 
 
@@ -878,6 +899,7 @@ void QUADKD::worldToNominalHipFKWorldFrame(
 
     // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
     pinocchio::forwardKinematics(pin_model, pin_data, q);
+    pinocchio::updateFramePlacements(pin_model, pin_data);  // <--- 必须的！
 
     // Compute transform from body to legbase
     nominal_hip_pos_world = pin_data.oMi[hipFrameIds[leg_index]].translation();  // 获取该关节的位置
@@ -949,15 +971,11 @@ void QUADKD::computeInverseDynamics(const StateType &x,
 
     // Compute jacobians
     DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nv = 18 columns for full state
-    jacobian.setZero();
-    MatMN<double, 3, nv> J_EE[4];
-    get_footJacobians(J_EE, q_temp);
-    for (int i = 0; i < 4; i++) {
-        jacobian.block(3 * i, 0, 3, nv) = J_EE[i];
-    } 
+    get_footJacobiansBodyAngVel(jacobian, q_temp);
     
     // Compute the equivalent force in generalized coordinates
     Eigen::VectorXd tau_stance = -jacobian.transpose() * grf; // 18 x 1 vector
+    // Eigen::VectorXd tau_stance = -jacobian.block(0, np, 12, 12).transpose() * grf;
 
     // Compute 运动方程
     pinocchio::crba(pin_model, pin_data, q_temp);  // 计算惯性矩阵M(q),pin_data.M(上三角惯性矩阵)
@@ -967,6 +985,7 @@ void QUADKD::computeInverseDynamics(const StateType &x,
     // 计算 J_dot * q_dot
     // Run forward kinematics, and compute the drift term Jdot * qdot
     pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp, VecM<double, nv>::Zero());
+    pinocchio::updateFramePlacements(pin_model, pin_data);  // <--- 必须的！
     VecM<double, 12> foot_acc_J_dot; 
     for (size_t i = 0; i < 4; i++) {
         // Linear component of spatial acceleration
@@ -1040,6 +1059,8 @@ void QUADKD::computeInverseDynamics(const StateType &x,
         if (contact_mode.at(i)) {
             tau.segment(3 * i, 3) =
                 tau_stance.segment(np + 3 * i, 3);
+            // tau.segment(3 * i, 3) =
+            //     tau_stance.segment(3 * i, 3);
         } else {
             tau.segment(3 * i, 3) =
                 tau_swing.segment(3 * i, 3);
@@ -1052,6 +1073,30 @@ void QUADKD::computeInverseDynamics(const StateType &x,
         tau.setZero();
     }
     
+}
+
+void QUADKD::computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau)
+{
+    std::vector<std::shared_ptr<KDL::ChainJntToJacSolver>> jac_solvers_;
+    std::vector<KDL::Chain> chains_ = {fl_chain_, fr_chain_, rl_chain_, rr_chain_};
+    for (int i = 0; i < 4; i++) {
+        jac_solvers_.push_back(std::make_shared<KDL::ChainJntToJacSolver>(chains_[i]));
+    }
+    
+
+    for (int i = 0; i < 4; i++) {
+        // Compute the Jacobian
+        KDL::Jacobian jacobian(chains_[i].getNrOfJoints());
+        KDL::JntArray joint_positions(chains_[i].getNrOfJoints());
+        for (int j = 0; j < chains_[i].getNrOfJoints(); j++) {
+            joint_positions(j) = x(7+ 3 * i + j);
+        }
+        jac_solvers_[i]->JntToJac(joint_positions, jacobian);
+        // Compute the torque
+        Vec3<double> grfi = grf.segment<3>(3 * i);
+        tau.segment<3>(3 * i) = - jacobian.data.topRows(3).transpose() * grfi;
+    }
+
 }
 
 
@@ -1092,12 +1137,7 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
 
     // Compute joint velocities using Jacobian
     DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nq = 19 columns for full state
-    jacobian.setZero();
-    MatMN<double, 3, nv> J_EE[4];
-    get_footJacobians(J_EE, q_temp);
-    for (int i = 0; i < 4; i++) {
-        jacobian.block(3 * i, 0, 3, nv) = J_EE[i];
-    } 
+    get_footJacobiansBodyAngVel(jacobian, q_temp);
     
     auto t_jacob = std::chrono::steady_clock::now();
 

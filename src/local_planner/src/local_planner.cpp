@@ -28,10 +28,17 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     
 
     // 设置订阅者和发布者
+    // 订阅：地形消息
+    // terrain_map_sub_ = node->create_subscription<grid_map_msgs::msg::GridMap>(
+    //     "/terrain_map", 10, std::bind(&LocalPlanner::terrainMapCallback, this, std::placeholders::_1));
+ 
+
+
+
     // 订阅topic: /global_plan
-    body_plan_sub_ = node->create_subscription<quad_msgs::msg::RobotPlan>(
-        "/global_plan", 10,
-        std::bind(&LocalPlanner::robotPlanCallback, this, std::placeholders::_1));
+    // body_plan_sub_ = node->create_subscription<quad_msgs::msg::RobotPlan>(
+    //     "/global_plan", 10,
+    //     std::bind(&LocalPlanner::robotPlanCallback, this, std::placeholders::_1));
 
     robot_state_sub_ = node->create_subscription<quad_msgs::msg::RobotState>(
         "/leg_controller/robot_state_topic", 10,
@@ -71,12 +78,13 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     ref_ground_height_ = Eigen::VectorXd::Zero(N_);
     grf_plan_ = Eigen::MatrixXd::Zero(N_ - 1, 12);
     for (int i = 0; i < num_feet_; i++) {
-        grf_plan_.col(3 * i + 2).fill(13.3 * 9.81 / num_feet_);
+        grf_plan_.col(3 * i + 2).fill(15.097 * 9.81 / num_feet_); // 默认值 15.097 * 9.81 / num_feet_，15.097为Go2理想总重量
     }
 
     // Initialize body and footstep planners
-    initLocalBodyPlanner();
-    initLocalFootstepPlanner();
+    initLocalBodyPlanner();     // 初始化NMPC
+    initLocalFootstepPlanner(); // 初始化步态规划器
+
 
     // Initialize twist input variables
     cmd_vel_.resize(6);
@@ -122,8 +130,8 @@ void LocalPlanner::spin() {
             continue;
         }
 
-        // Get the reference plan and robot state into the desired data
-        // structures
+        // Get the reference plan and robot state into the desired data structures
+        // 获取body的参考轨迹和机器人状态
         getReference();
         // RCLCPP_INFO(node->get_logger(), "getReference successfully.");
 
@@ -141,7 +149,8 @@ void LocalPlanner::spin() {
 // TODO: 撰写NMPC控制器部分
 void LocalPlanner::initLocalBodyPlanner() {
     // Create nmpc wrapper class
-    local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
+    // local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
+    local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
 }
 
 void LocalPlanner::initLocalFootstepPlanner() {
@@ -161,11 +170,11 @@ void LocalPlanner::initLocalFootstepPlanner() {
     quad_utils::loadROS2Param(node, "local_footstep_planner.foothold_search_radius", foothold_search_radius);
     quad_utils::loadROS2Param(node, "local_footstep_planner.foothold_obj_threshold", foothold_obj_threshold);
     quad_utils::loadROS2Param(node, "local_footstep_planner.obj_fun_layer", obj_fun_layer);
-    quad_utils::loadROS2Param(node, "local_footstep_planner.period", period_d);
+    quad_utils::loadROS2Param(node, "local_footstep_planner.period", period_d); // 0.54
     quad_utils::loadROS2Param(node, "local_footstep_planner.duty_cycles", duty_cycles);
     quad_utils::loadROS2Param(node, "local_footstep_planner.phase_offsets", phase_offsets);
     
-    period = period_d / dt_;
+    period = period_d / dt_; //0.54/0.03=18
 
     // Confirm grf weight is valid
     if (grf_weight > 1 || grf_weight < 0) {
@@ -175,29 +184,64 @@ void LocalPlanner::initLocalFootstepPlanner() {
 
     // Create footstep class, make sure we use the same dt as the local planner
     local_footstep_planner_ = std::make_shared<LocalFootstepPlanner>();
-    local_footstep_planner_->setTemporalParams(dt_, period, N_, duty_cycles,
-                                               phase_offsets);
-    local_footstep_planner_->setSpatialParams(
+    local_footstep_planner_->setTemporalParams(dt_, period, N_, duty_cycles, phase_offsets); // 设置机器人步态规划中的时间相关参数
+    local_footstep_planner_->setSpatialParams(                                               
         ground_clearance, hip_clearance, standing_error_threshold, grf_weight,
         quadKD_, foothold_search_radius, foothold_obj_threshold, obj_fun_layer,
-        toe_radius_);
+        toe_radius_); // 设置空间中搜索落脚点的相关参数
 
     past_footholds_msg_.feet.resize(num_feet_);
 
+    // 初始化terrain_grid_为35x30,高度为0的平面
+    double length_x = 70.0;  // 35 meters
+    double length_y = 60.0;  // 30 meters
+    double resolution = 0.2; // 0.2 meters per grid cell
+    // Set the grid map's geometry
+    terrain_grid_.setFrameId("map");
+    rclcpp::Time terrain_grid_timestamp = rclcpp::Clock(RCL_ROS_TIME).now();
+    terrain_grid_.add("z_inpainted");
+    terrain_grid_["z_inpainted"].setZero();  // 初始化为0，或者根据需求初始化为其他值
+    terrain_grid_.add(obj_fun_layer);
+    terrain_grid_[obj_fun_layer].setZero();  // 初始化为0，或者根据需求初始化为其他值
+    terrain_grid_.setBasicLayers({"z", "nx", "ny", "nz", obj_fun_layer});
+    // terrain_grid_.setTimestamp(terrain_grid_timestamp.toNSec());
+    terrain_grid_.setGeometry(grid_map::Length(length_x, length_y), resolution,
+                                grid_map::Position(-length_x / 2.0, -length_y / 2.0));
+    for (grid_map::GridMapIterator it(terrain_grid_); !it.isPastEnd(); ++it) {
+        grid_map::Position position;
+        terrain_grid_.getPosition(*it, position);
+        
+        // 计算traversability值，这里只是一个示例，具体计算方式可以根据需求定制
+        terrain_grid_.at(obj_fun_layer, *it) = 1.0;  // 将通行性值存入网格图
+    }
+    
+    local_footstep_planner_->updateMap(terrain_grid_); // 更新规划器中的地形信息
+
 }
 
 
-void LocalPlanner::robotPlanCallback( // 全局参考轨迹global plan
-    std::shared_ptr<const quad_msgs::msg::RobotPlan> msg) {
-    body_plan_msg_ = msg;
-}
 
-void LocalPlanner::robotStateCallback(
-    std::shared_ptr<const quad_msgs::msg::RobotState> msg) {
+// void LocalPlanner::terrainMapCallback(
+//     const grid_map_msgs::msg::GridMap::SharedPtr msg) {
+//     grid_map::GridMapRosConverter::fromMessage(*msg, terrain_grid_);
+
+//     // Convert to FastTerrainMap structure for faster querying
+//     terrain_.loadDataFromGridMap(terrain_grid_);
+//     local_footstep_planner_->updateMap(terrain_);
+//     local_footstep_planner_->updateMap(terrain_grid_);
+// }
+
+// // 全局参考轨迹global plan
+// void LocalPlanner::robotPlanCallback(std::shared_ptr<const quad_msgs::msg::RobotPlan> msg) {
+//     body_plan_msg_ = msg;
+// }
+
+void LocalPlanner::robotStateCallback(std::shared_ptr<const quad_msgs::msg::RobotState> msg) 
+{
     // Make sure the data is actually populated
     if (msg->feet.feet.empty() || msg->joints.position.empty()) return;
 
-    robot_state_msg_ = msg;
+    robot_state_msg_ = msg; // 获取估计器消息
 }
 
 void LocalPlanner::cmdVelCallback(
@@ -211,10 +255,10 @@ void LocalPlanner::cmdVelCallback(
 
     // x方向线性速度
     cmd_vel_[0] = (1 - cmd_vel_filter_const_) * cmd_vel_[0] + 
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ly;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.ly;
     // y方向线性速度
     cmd_vel_[1] = (1 - cmd_vel_filter_const_) * cmd_vel_[1] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->lx;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.lx;
     // z方向线性速度
     cmd_vel_[2] = 0.0; // 不处理z方向速度
 
@@ -222,10 +266,10 @@ void LocalPlanner::cmdVelCallback(
     cmd_vel_[3] = 0.0; // 不处理roll角速度
     // pitch角速度，俯仰
     cmd_vel_[4] = (1 - cmd_vel_filter_const_) * cmd_vel_[4] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ry;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.ry;
     // yaw角速度，偏航
     cmd_vel_[5] = (1 - cmd_vel_filter_const_) * cmd_vel_[5] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->rx;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.rx;
 
 
     // Update the last command velocity message time
@@ -237,7 +281,7 @@ void LocalPlanner::getReference()
 {
     if (first_plan_) {
         first_plan_ = false;
-        past_footholds_msg_ = robot_state_msg_->feet;
+        past_footholds_msg_ = robot_state_msg_->feet; // 获取当前足端位置
         past_footholds_msg_.traj_index = current_plan_index_;
         for (int i = 0; i < num_feet_; i++) {
             past_footholds_msg_.feet[i].header = past_footholds_msg_.header;
@@ -280,8 +324,8 @@ void LocalPlanner::getReference()
 
     // RCLCPP_INFO(node->get_logger(), "Waiting for full period to start3");
     // 从 body plan 中获取相应的状态 and convert to an Eigen matrix
-    ref_body_plan_.setZero();
-    ref_primitive_plan_.setZero();
+    ref_body_plan_.setZero();      // 局部参考body plan
+    ref_primitive_plan_.setZero(); // 用于全局规划，包含飞行等阶段的枚举
 
     if (use_twist_input_) {
         // Use twist planner
@@ -327,8 +371,9 @@ void LocalPlanner::getReference()
              current_state_.segment(6, 2).norm() > stand_vel_threshold_ ||
              (support_center - current_state_.segment(0, 2)).norm() >
                  stand_pos_error_threshold_);
+        // bool is_stepping = false;
 
-        // RCLCPP_INFO(node->get_logger(), "is_stepping= %f,cmd_vel_ = %f, %f, %f, %f, %f, %f", is_stepping, cmd_vel_[0], cmd_vel_[1], cmd_vel_[2], cmd_vel_[3], cmd_vel_[4], cmd_vel_[5]);
+        RCLCPP_INFO(node->get_logger(), "is_stepping= %ld", is_stepping);
         
         if (is_stepping) {
             control_mode_ = static_cast<int>(LocalPlannerMode::STEP); // 进入步态模式
@@ -515,19 +560,33 @@ bool LocalPlanner::computeLocalPlan()
     // Start the timer 开始计时
     quad_utils::FunctionTimer timer(__FUNCTION__);
 
-    // Compute the contact schedule
+    // Compute the contact schedule，没用到ref_primitive_plan_，计算contact_schedule_
     local_footstep_planner_->computeContactSchedule(
         current_plan_index_, body_plan_, ref_primitive_plan_, control_mode_,
         contact_schedule_);
     
-    // Compute the new footholds if we have a valid existing plan (i.e. if
-    // grf_plan is filled)
+    // Compute the new footholds if we have a valid existing plan (i.e. if grf_plan is filled)
+    // [out]: foot_positions_world_, foot_velocities_world_, foot_accelerations_world_
     local_footstep_planner_->computeFootPlan(
         current_plan_index_, contact_schedule_, body_plan_, grf_plan_,
         ref_body_plan_, current_foot_positions_world_,
         current_foot_velocities_world_, first_element_duration_,
         past_footholds_msg_, foot_positions_world_, foot_velocities_world_,
         foot_accelerations_world_);
+
+    // // 保持足端位置不变，速度和加速度为0进行调试：
+    // // 1) 定义一个行向量，存放 4 只足端的 (x,y,z)
+    // Eigen::RowVectorXd stance_pos( num_feet_ * 3 );
+    // stance_pos << 
+    //     0.1934,  0.14, 0.0,   // 前右脚
+    //     0.1934, -0.14, 0.0,   // 前左脚
+    // -0.1934,  0.14, 0.0,   // 后右脚
+    // -0.1934, -0.14, 0.0;   // 后左脚
+    // // 3) 位置矩阵每一行都设为 stance_pos
+    // foot_positions_world_.rowwise() = stance_pos;
+    // // 4) 速度、加速度全 0
+    // foot_velocities_world_.setZero();
+    // foot_accelerations_world_.setZero();
 
     // Transform the new foot positions into the body frame for body planning
     local_footstep_planner_->getFootPositionsBodyFrame(
@@ -559,7 +618,7 @@ bool LocalPlanner::computeLocalPlan()
             current_full_state, ref_body_plan_, grf_positions_body,
             grf_positions_world, foot_velocities_world_, contact_schedule_,
             ref_ground_height_, first_element_duration_, plan_index_diff_,
-            body_plan_, grf_plan_))
+            terrain_grid_, body_plan_, grf_plan_))
         return false;
     
     // // 输出grd_plan_

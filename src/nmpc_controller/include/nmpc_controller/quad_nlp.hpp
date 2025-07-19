@@ -5,6 +5,8 @@
 #include "quad_utils/ros2tools/ros2_utils.hpp"
 #include "quad_utils/functiontimer/function_timer.hpp"
 
+#include <grid_map_core/grid_map_core.hpp>
+
 #include "IpTNLP.hpp"
 #include <IpIpoptData.hpp>
 #include "nmpc_controller/gen/eval_g_Go2.h"
@@ -208,6 +210,11 @@ public:
     /// Number of feet
     const int num_feet_ = 4;
 
+    /// Terrain map
+    grid_map::GridMap terrain_;
+    const grid_map::InterpolationMethods interp_type_ =
+      grid_map::InterpolationMethods::INTER_LINEAR;
+
     Eigen::VectorXd g_min_complex_soft_, g_max_complex_soft_;
 
     // Ground height structure for the height bounds
@@ -325,6 +332,11 @@ public:
     virtual bool eval_grad_f(Index n, const Number *x, bool new_x,
                             Number *grad_f);
 
+
+    /** Method to return the constraint residual for requested data */
+    Eigen::VectorXd eval_g_single_complex_fe(int i, const Eigen::VectorXd &x0,
+                                            const Eigen::VectorXd &u,
+                                            const Eigen::VectorXd &x1);
 
     /** Method to return the constraint residuals */
     virtual bool eval_g(Index n, const Number *x, bool new_x, Index m, Number *g);

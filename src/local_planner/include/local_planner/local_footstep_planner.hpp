@@ -8,6 +8,8 @@
 #include <quad_utils/ros2tools/ros2_utils.hpp>
 #include <quad_utils/quadrobot/quad_kd.hpp>
 #include <quad_utils/functiontimer/function_timer.hpp>
+#include <grid_map_core/grid_map_core.hpp>
+#include <grid_map_msgs/msg/grid_map.hpp>
 
 #include <quad_msgs/msg/robot_plan.hpp>
 #include <quad_msgs/msg/robot_state.hpp>
@@ -29,11 +31,12 @@ public:
     ~LocalFootstepPlanner() = default;
 
     /**
-   * @brief 设置该对象的时间参数dt, period, horizon_length, duty_cycles, phase_offsets, 
+   * @brief 此函数用于设置机器人步态规划中的时间相关参数，
+   * 主要包括步态周期period、规划时间步长dt、规划窗口长度horizon_length、触地系数duty_cycles、步态偏移phase_offsets
    * 并计算接触表nominal_contact_schedule_
    * @param[in] dt The duration of one timestep in the plan
    * @param[in] period The period of a gait cycle in number of timesteps
-   * @param[in] horizon_length The length of the planning horizon in number of timesteps
+   * @param[in] horizon_length 规划窗口长度，The length of the planning horizon in number of timesteps
    * @param[in] duty_cycles Duty cycles for the stance duration of each foot 触地系数
    * @param[in] phase_offsets Phase offsets for the touchdown of each foot 步态偏移
    */
@@ -43,17 +46,14 @@ public:
 
     /**
      * @brief Set the spatial parameters of this object
-     * @param[in] ground_clearance The foot clearance over adjacent footholds in m
-     * @param[in] hip_clearance The foot clearance under hip in m
-     * @param[in] standing_error_threshold Threshold of body error from desired
-     * goal to start stepping
-     * @param[in] grf_weight Weight on GRF projection (0 to 1)
+     * @param[in] ground_clearance 落脚点距离地面的高度 The foot clearance over adjacent footholds in m
+     * @param[in] hip_clearance 髋关节距离地面的高度不能小于这个值 The foot clearance under hip in m
+     * @param[in] standing_error_threshold 从预期目标到开始迈步的身体误差阈值 Threshold of body error from desired goal to start stepping
+     * @param[in] grf_weight (没用到) Weight on GRF projection (0 to 1)
      * @param[in] kinematics Kinematics class for computations
-     * @param[in] foothold_search_radius Radius to locally search for valid
-     * footholds (m)
-     * @param[in] foothold_obj_threshold Minimum objective function value for
-     * valid foothold
-     * @param[in] obj_fun_layer Terrain layer for foothold search
+     * @param[in] foothold_search_radius (注释掉了)本地搜索有效支点的半径 Radius to locally search for valid footholds (m)
+     * @param[in] foothold_obj_threshold (注释掉了)Minimum objective function value for valid foothold
+     * @param[in] obj_fun_layer (注释掉了)Terrain layer for foothold search
      * @param[in] toe_radius Toe radius
      */
     void setSpatialParams(double ground_clearance, double hip_clearance,
@@ -166,9 +166,78 @@ public:
         }
     }
 
+
+    //------------------------------------------------------------------------------------
+    inline double getTerrainHeight(double x, double y) {
+        grid_map::Position pos = {x, y};
+        double height = this->terrain_grid_.atPosition(
+            "z_smooth", terrain_grid_.getClosestPositionInMap(pos),
+            grid_map::InterpolationMethods::INTER_LINEAR);
+        return (height);
+    }
+
+    // /**
+    //  * @brief Update the map of this object
+    //  * @param[in] terrain The map of the terrain
+    //  */
+    // void updateMap(const FastTerrainMap &terrain);
+
+    /**
+     * @brief Update the map of this object
+     * @param[in] terrain The map of the terrain
+     */
+    void updateMap(const grid_map::GridMap &terrain);
+
+    // inline double getTerrainSlope(double x, double y, double dx, double dy) {
+    //     std::array<double, 3> surf_norm =
+    //         this->terrain_.getSurfaceNormalFiltered(x, y);
+
+    //     double denom = dx * dx + dy * dy;
+    //     if (denom <= 0 || surf_norm[2] <= 0) {
+    //     double default_pitch = 0;
+    //     return default_pitch;
+    //     } else {
+    //     double v_proj = (dx * surf_norm[0] + dy * surf_norm[1]) / sqrt(denom);
+    //     double pitch = atan2(v_proj, surf_norm[2]);
+
+    //     return pitch;
+    //     }
+    // }
+
+    // inline void getTerrainSlope(double x, double y, double yaw, double &roll,
+    //                           double &pitch) {
+    //     std::array<double, 3> surf_norm =
+    //         this->terrain_.getSurfaceNormalFiltered(x, y);
+
+    //     Eigen::Vector3d norm_vec(surf_norm.data());
+    //     Eigen::Vector3d axis = Eigen::Vector3d::UnitZ().cross(norm_vec);
+    //     double ang = acos(
+    //         std::max(std::min(Eigen::Vector3d::UnitZ().dot(norm_vec), 1.), -1.));
+
+    //     if (ang < 1e-3) {
+    //     roll = 0;
+    //     pitch = 0;
+    //     return;
+    //     } else {
+    //     Eigen::Matrix3d rot(Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()));
+    //     axis = rot.transpose() * (axis / axis.norm());
+    //     tf2::Quaternion quat(tf2::Vector3(axis(0), axis(1), axis(2)), ang);
+    //     tf2::Matrix3x3 m(quat);
+    //     double tmp;
+    //     m.getRPY(roll, pitch, tmp);
+    //     }
+    // }
+
+    inline void setTerrainMap(const grid_map::GridMap &grid_map) {
+        terrain_grid_ = grid_map;
+    }
+
+
+
+
+
     // -----------------------------------------------------------------------------------
-    // Compute future states by integrating linear states (hold orientation
-    // states)
+    // Compute future states by integrating linear states (hold orientation states)
     inline Eigen::VectorXd computeFutureBodyPlan(
         double step, const Eigen::VectorXd &body_plan) {
         // Initialize vector
@@ -183,12 +252,18 @@ public:
     //------------------------------------------------------------------------------------
 
 private:
+    /// Struct for terrain map data
+    // FastTerrainMap terrain_;
+
+    /// GridMap for terrain map data
+    grid_map::GridMap terrain_grid_;
+
     /// Number of feet
     const int num_feet_ = 4;
-    /// Timestep for one finite element 
+    /// Timestep for one finite element MPC的频率
     double dt_;
 
-    /// Gait period in timesteps 步态周期
+    /// Gait period in timesteps 步态周期，这里是整数，定义为为MPC频率的整数倍，若一个周期为0.54s,dt_=0.03,则gait_period_=18
     int period_;
 
     /// Horizon length in timesteps
@@ -209,7 +284,7 @@ private:
     /// Hip clearance 髋关节间隙？
     double hip_clearance_;
 
-    /// Weighting on the projection of the grf 对grf投影的加权
+    /// 对grf投影的加权 Weighting on the projection of the grf 
     double grf_weight_;
 
     /// QuadKD class
@@ -231,16 +306,16 @@ private:
     double toe_radius_;
 
     /// -------------------------------------落脚点及曲线---------------------------------------
-    // /**
-    //  * @brief Search locally around foothold for optimal location
-    //  * 在立足点周围搜索最佳位置
-    //  * @param[in] foot_position Foothold to optimize around
-    //  * @param[in] foot_position_prev_solve Foothold in prior solve
-    //  * @return Optimized foothold
-    //  */
-    // Eigen::Vector3d getNearestValidFoothold(
-    //     const Eigen::Vector3d &foot_position,
-    //     const Eigen::Vector3d &foot_position_prev_solve) const;
+    /**
+     * @brief Search locally around foothold for optimal location
+     * 在立足点周围搜索最佳位置
+     * @param[in] foot_position Foothold to optimize around
+     * @param[in] foot_position_prev_solve Foothold in prior solve
+     * @return Optimized foothold
+     */
+    Eigen::Vector3d getNearestValidFoothold(
+        const Eigen::Vector3d &foot_position,
+        const Eigen::Vector3d &foot_position_prev_solve) const;
     
     /**
      * @brief Compute the cubic hermite spline
@@ -286,7 +361,7 @@ private:
     /// -------------------------------------足端数据处理---------------------------------------
     /**
      * @brief Extract foot data from the matrix
-     * 从矩阵中提取脚数据
+     * 从矩阵中提取脚数据，但会窗口索引为horizon_index，第foot_index个脚的足端数据
      */
     inline Eigen::Vector3d getFootData(const Eigen::MatrixXd &foot_state_vars,
                                         int horizon_index, int foot_index) {

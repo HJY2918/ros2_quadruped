@@ -14,8 +14,11 @@
   <depend>quad_msgs</depend>
   <depend>quad_utils</depend>
   <depend>nmpc_controller</depend>
+  <depend>balance_controller</depend>
   <depend>rclcpp_lifecycle</depend>
   <depend>realtime_tools</depend>
+  <depend>grid_map_core</depend>
+  <depend>grid_map_msgs</depend>
   
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>

@@ -20,7 +20,7 @@ def launch_setup(context, *args, **kwargs):
     # 将机器人的描述文件转换为.xml格式
     robot_description = xacro.process_file(xacro_file).toxml()
     # 获取rviz配置文件的路径
-    rviz_config_file = os.path.join(get_package_share_directory(package_description), "rviz", "visualize_urdf.rviz")
+    rviz_config_file = os.path.join(get_package_share_directory(package_description), "rviz", "quad.rviz")
 
     
     # 创建rviz节点
@@ -32,7 +32,30 @@ def launch_setup(context, *args, **kwargs):
         arguments=["-d", rviz_config_file] # RVIZ的命令行参数，表示加载配置文件，等价于在终端运行：rviz2 -d <rviz_config_file>
     )
 
+    rivz_interface = Node(
+        package='rviz_interface',
+        executable='rviz_interface_node',
+        name='rviz_interface_node',
+        output='screen',
+    )
+
     # 创建robot_state_publisher节点
+    # Robot state publisher node for trajectory and ground truth
+    robot_state_publisher_trajectory = Node(
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        name='robot_state_publisher_trajectory',
+        # namespace='go2_trajectory',
+        remappings=[('joint_states', 'visualization/trajectory_joint_states')],
+        parameters=[{
+            'publish_frequency': 20.0, 
+            'use_tf_static': True,   
+            'frame_prefix': 'go2_trajectory/', # ros1中为tf_prefix, ros2 humble中为frame_prefix, 并且一定要加上“/”
+            'robot_description': robot_description,
+            'ignore_timestamp': True
+        }]
+    )
+    
     robot_state_publisher = Node(
         package='robot_state_publisher',    # 节点所在 ROS 2 包名
         executable='robot_state_publisher', # 要执行的程序名
@@ -46,6 +69,21 @@ def launch_setup(context, *args, **kwargs):
             }
         ],
     )
+    
+    # robot_state_publisher_ground_truth = Node(
+    #     package='robot_state_publisher',
+    #     executable='robot_state_publisher',
+    #     name='robot_state_publisher_ground_truth',
+    #     namespace='ground_truth',
+    #     remappings=[('joint_states', 'visualization/joint_states')],
+    #     parameters=[{
+    #         'tf_prefix': 'Go2_ground_truth',
+    #         'publish_frequency': 20.0, 
+    #         'use_tf_static': True,
+    #         'robot_description': robot_description,
+    #         'ignore_timestamp': True   
+    #     }]
+    # )
 
     # 获取robot_control.yaml参数文件的路径
     robot_control = PathJoinSubstitution(
@@ -110,7 +148,9 @@ def launch_setup(context, *args, **kwargs):
     # 返回节点列表
     return [
         rviz,
-        robot_state_publisher,
+        rivz_interface,
+        robot_state_publisher_trajectory, # robot_state_publisher_trajectory,
+        robot_state_publisher, # robot_state_publisher_ground_truth,
         controller_manager,
         joint_state_publisher,
         RegisterEventHandler(
@@ -125,6 +165,7 @@ def launch_setup(context, *args, **kwargs):
                 on_exit=[leg_controller],
             )
         ),
+        
     ]
 
 def generate_launch_description():

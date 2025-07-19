@@ -12,6 +12,7 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   std_msgs
   quad_msgs
   quad_utils
+  grid_map_core
 )
 # find_package 循环寻找依赖包
 foreach(Dependency IN ITEMS ${THIS_PACKAGE_INCLUDE_DEPENDS})
