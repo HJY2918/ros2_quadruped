@@ -2,28 +2,28 @@ local_planner: #包名
   ros__parameters:
     update_rate: 333.0 # Hz
     timestep: 0.03 # s
-    horizon_length: 20 # timesteps
+    horizon_length: 27 # timesteps
     desired_height: 0.3 # m  期望身体站立的高度
     toe_radius: 0.02 # m 参考urdf文件
     cmd_vel_filter_const: 0.10
     cmd_vel_scale: 1.0
     last_cmd_vel_msg_time_max: 2.0
-    stand_vel_threshold: 0.1
+    stand_vel_threshold: 0.05
     stand_cmd_vel_threshold: 0.1
     stand_pos_error_threshold: 0.05
     use_twist_input: true
 
     local_footstep_planner:
         grf_weight: 0.5
-        period: 0.54 # s
+        period: 0.45 # s
         ground_clearance: 0.0
         standing_error_threshold: 0.03 # m
-        foothold_obj_threshold: 0.6 # Note: For now must match /grid_map_filters/traversability_mask_lower_threshold/lower_threshold
+        foothold_obj_threshold: 0.01 # 最小步长，超过该步长才判定为落脚点
         obj_fun_layer: traversability
         duty_cycles: [0.5, 0.5, 0.5, 0.5]
         phase_offsets: [0.0, 0.5, 0.5, 0.0]
-        hip_clearance: 0.1            # 与实际的四足机器人有关， 髋关节离地间隙
-        foothold_search_radius: 0.25  # 与实际的四足机器人有关， 足底搜索半径
+        hip_clearance: 0.1           # 与实际的四足机器人有关， 髋关节离地间隙
+        foothold_search_radius: 0.15  # 与实际的四足机器人有关， 足底搜索半径，最大步子
 
     nmpc_controller:
       panic_weights: 200.0
@@ -40,7 +40,7 @@ local_planner: #包名
         x_dim: 12.0  # 3位置+3姿态+3线速度+3角速度
         u_dim: 12.0
         g_dim: 28.0  # 12个运动方程约束+16个摩擦锥约束（4x4，每只脚只考虑了4个摩擦锥约束xy方向，<=0）
-        x_weights: [0.5, 0.5, 10.0, 30.0, 30.0, 5.0, 0.1, 0.1, 0.2, 0.5, 0.5, 0.1]
+        x_weights: [5.0, 5.0, 5.0, 0.5, 0.5, 0.5, 0.1, 0.1, 0.2, 0.5, 0.5, 0.1]
         u_weights: [!!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5]
         x_lb: [!!float -2e19, !!float -2e19, 0.0, -3.14159, -3.14159, -10.0, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19]
         x_ub: [!!float 2e19, !!float 2e19, !!float 2e19, 3.14159, 3.14159, 10.0, !!float 2e19, !!float 2e19, !!float 2e19, !!float 2e19, !!float 2e19, !!float 2e19]

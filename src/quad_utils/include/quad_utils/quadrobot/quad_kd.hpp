@@ -112,10 +112,21 @@ public:
         rl_idx = pin_model.getFrameId(feet_names[2]);
         rr_idx = pin_model.getFrameId(feet_names[3]);
 
+        // hip太偏里面了
         fl_hip_idx = pin_model.getFrameId("FL_hip_joint");
         fr_hip_idx = pin_model.getFrameId("FR_hip_joint");
         rl_hip_idx = pin_model.getFrameId("RL_hip_joint");
         rr_hip_idx = pin_model.getFrameId("RR_hip_joint");
+
+        fl_thigh_idx = pin_model.getFrameId("FL_thigh_joint");
+        fr_thigh_idx = pin_model.getFrameId("FR_thigh_joint");
+        rl_thigh_idx = pin_model.getFrameId("RL_thigh_joint");
+        rr_thigh_idx = pin_model.getFrameId("RR_thigh_joint");
+
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "FL_hip_idx: %d", fl_hip_idx);
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "FR_hip_idx: %d", fr_hip_idx);
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "RL_hip_idx: %d", rl_hip_idx);
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "RR_hip_idx: %d", rr_hip_idx);
         
 
         // 创建四足机器人的KDL腿链，用于逆运动学计算
@@ -133,6 +144,10 @@ public:
 
         contactFootFrameIds = {fl_idx, fr_idx, rl_idx, rr_idx};
         hipFrameIds = {fl_hip_idx, fr_hip_idx, rl_hip_idx, rr_hip_idx};
+        thighFrameIds = {fl_thigh_idx, fr_thigh_idx, rl_thigh_idx, rr_thigh_idx};
+
+        // SelectionMat.setZero();            
+        // SelectionMat.diagonal(-(nv - nu)).setOnes();
 
         // SelectionMat.setZero();            
         // SelectionMat.diagonal(-(nv - nu)).setOnes();
@@ -471,6 +486,12 @@ private:
     pinocchio::FrameIndex fl_hip_idx;
     pinocchio::FrameIndex rr_hip_idx;
     pinocchio::FrameIndex rl_hip_idx;
+
+     // Frame indices for all thigh
+    pinocchio::FrameIndex fr_thigh_idx;
+    pinocchio::FrameIndex fl_thigh_idx;
+    pinocchio::FrameIndex rr_thigh_idx;
+    pinocchio::FrameIndex rl_thigh_idx;
     
     // KDL chains for all foot ，用于逆运动学计算
     KDL::Chain fr_chain_;
@@ -483,6 +504,7 @@ private:
 
     std::vector<size_t> contactFootFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
     std::vector<size_t> hipFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
+    std::vector<size_t> thighFrameIds;
     size_t bodyFrameId; // base frame id (obtained from loaded urdf model)
 
     // Bamguart stablization

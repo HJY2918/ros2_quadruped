@@ -155,40 +155,42 @@ void LocalFootstepPlanner::computeFootPlan(
             ref_body_ang_vel_touchdown, grf_midstance;
 
         // Compute the number of timesteps corresponding to the end of stance phase
-        int end_of_stance = getNextLiftoffIndex(contact_schedule, i, j);
+        int end_of_stance = getNextLiftoffIndex(contact_schedule, i, j); // 计算下一次抬脚的索引，如果没找到，会返回最后一个索引
 
         // Compute the body plan including the stance phase
         Eigen::MatrixXd body_plan_stance;
-        if (isContact(contact_schedule, end_of_stance, j)) {
+        if (isContact(contact_schedule, end_of_stance, j)) { // 没找到下一次抬脚的索引，说明 stance phase 没有结束
           // Compute the index of the end of the stance phase using the nominal
           // stance duration (make sure not smaller than horizon)
           end_of_stance =
-              std::max(i + int(period_ * duty_cycles_[j]), end_of_stance);
+              std::max(i + int(period_ * duty_cycles_[j]), end_of_stance); // 计算stance phase的结束索引，保证不小于horizon
 
-          // Integrate the plan if out of the horizon
+          // Integrate the plan if out of the horizon 计算超出窗口大小的站立阶段的body plan
           body_plan_stance = Eigen::MatrixXd(end_of_stance + 1, 12);
           body_plan_stance.topRows(horizon_length_) = body_plan;
           for (size_t k = horizon_length_; k < end_of_stance; k++) {
             body_plan_stance.row(k) = computeFutureBodyPlan(
-                k - (horizon_length_ - 1), body_plan.row(horizon_length_ - 1));
+                k - (horizon_length_ - 1), body_plan.row(horizon_length_ - 1)); // 前向欧拉位置，保持姿态不变
           }
         } else {
           body_plan_stance = body_plan;
         }
 
-        // Compute the hip position during stance
+        // Compute the hip position during stance 计算站立阶段的hip位置
         std::vector<Eigen::Vector2d> P, R;
         for (size_t k = i; k < end_of_stance; k++) {
           quadKD_->worldToNominalHipFKWorldFrame(
               j, body_plan_stance.row(k).segment(0, 3),
               body_plan_stance.row(k).segment(3, 3), hip_position_midstance);
 
+          // RCLCPP_INFO(rclcpp::get_logger("LOCAL_PLANNER"), "hip_position_midstance: %f, %f, %f", hip_position_midstance.x(), hip_position_midstance.y(), hip_position_midstance.z());
+
           Eigen::Vector2d p;
           p << hip_position_midstance.x(), hip_position_midstance.y();
 
-          bool duplicate = false;
+          bool duplicate = false; // 检查是否重复
           for (size_t l = 0; l < P.size(); l++) {
-            if ((P.at(l) - p).norm() < 1e-3) {
+            if ((P.at(l) - p).norm() < foothold_obj_threshold_) { // 当位置变化很小时，不需要添加落脚点，原来为1e-3，导致很小的变化就会变动步态，在此增大了
               duplicate = true;
               break;
             }
@@ -199,7 +201,7 @@ void LocalFootstepPlanner::computeFootPlan(
         }
 
         // Compute the minimum circle center
-        hip_position_midstance = welzlMinimumCircle(P, R);
+        hip_position_midstance = welzlMinimumCircle(P, R); // 返回不同落脚点之间最小圆的圆心和半径（x,y,R）
 
         // Get touchdown information for body state
         body_vel_touchdown = body_plan.block<1, 3>(i, 6);
@@ -227,13 +229,13 @@ void LocalFootstepPlanner::computeFootPlan(
         double body_height_touchdown = std::max(body_plan(i, 2) - 0.0, 0.0);
 
 
-        // Ref: Highly Dynamic Quadruped Locomotion via Whole-Body Impulse
-        // Control and Model Predictive Control (Centrifugal force and capture
-        // point)
+        // Ref: Highly Dynamic Quadruped Locomotion via Whole-Body Impulse Control
+        // and Model Predictive Control (Centrifugal force and capture point)
+        // 公式（15）
         centrifugal = body_height_touchdown / 9.81 *
                       body_vel_touchdown.cross(ref_body_ang_vel_touchdown);
-        // Ref: MIT Cheetah 3: Design and Control of a Robust, Dynamic Quadruped
-        // Robot (Capture point)
+        // Ref: MIT Cheetah 3: Design and Control of a Robust, Dynamic Quadruped Robot (Capture point)
+        // 公式（6）捕获点
         vel_tracking = std::sqrt(body_height_touchdown / 9.81) *
                        (body_vel_touchdown - ref_body_vel_touchdown);
 
@@ -241,14 +243,14 @@ void LocalFootstepPlanner::computeFootPlan(
         //     terrain_.projectToMap(hip_position_midstance, -1.0 *
         //     grf_midstance);
 
-        // Combine these measures to get the nominal foot position and grab
-        // correct height
+        // Combine these measures to get the nominal foot position and grab correct height
+        // Raibert落脚点规划，参考QUAD-SDK的公式（2）（3）
         foot_position_raibert =
             hip_position_midstance + centrifugal + vel_tracking;
         foot_position_nominal = foot_position_raibert;
 
-        grid_map::Position foot_position_grid_map = {foot_position_nominal.x(),
-                                                     foot_position_nominal.y()};
+        // grid_map::Position foot_position_grid_map = {foot_position_nominal.x(),
+        //                                              foot_position_nominal.y()};
         // if (!terrain_grid_.isInside(foot_position_grid_map)) {
         //   // RCLCPP_WARN(rclcpp::get_logger("local_planner"),
         //   //     "Foot position is outside the map. Steer the robot in "
@@ -280,10 +282,10 @@ void LocalFootstepPlanner::computeFootPlan(
         // Optimize the foothold location to get the final position
         Eigen::Vector3d foot_position_previous =
             foot_positions.block<1, 3>(i, 3 * j);
-        // 删除优化落脚点搜索
-        foot_position = getNearestValidFoothold(foot_position_nominal,
-                                                foot_position_previous);
-        // foot_position = foot_position_nominal;
+        // // 删除优化落脚点搜索，只有网格地图需要
+        // foot_position = getNearestValidFoothold(foot_position_nominal,
+        //                                         foot_position_previous); // ????????
+        foot_position = foot_position_nominal;
 
         // Store foot position in the Eigen matrix
         foot_positions.block<1, 3>(i, 3 * j) = foot_position;
@@ -565,61 +567,71 @@ void LocalFootstepPlanner::loadFootPlanMsgs(
   }
 }
 
-Eigen::Vector3d LocalFootstepPlanner::getNearestValidFoothold(
-    const Eigen::Vector3d &foot_position,
-    const Eigen::Vector3d &foot_position_prev_solve) const {
-  Eigen::Vector3d foot_position_best = foot_position;
-  grid_map::Position pos_center, pos_center_aligned, offset, pos_valid;
+// Eigen::Vector3d LocalFootstepPlanner::getNearestValidFoothold(
+//     const Eigen::Vector3d &foot_position,
+//     const Eigen::Vector3d &foot_position_prev_solve) const {
+//   // 初始化 foot_position_best 为输入的目标落脚点 foot_position，它会在函数运行过程中更新为最优落脚点。
+//   Eigen::Vector3d foot_position_best = foot_position;
+//   // pos_center：目标落脚点的前两维（即平面上的 x 和 y）。
+//   // pos_center_aligned：与目标位置对齐的实际格网位置。
+//   // offset：目标位置与格网位置的偏差。
+//   // // pos_valid：搜索过程中的候选落脚点。目标落脚点的前两维（即平面上的 x 和 y）
+//   // grid_map::Position pos_center, pos_center_aligned, offset, pos_valid;
 
-  // Compute the closest index to the nominal and find the offset
-  pos_center = foot_position.head<2>();
-  grid_map::Index idx;
-  terrain_grid_.getIndex(pos_center, idx);
-  terrain_grid_.getPosition(idx, pos_center_aligned);
-  offset = pos_center - pos_center_aligned;
-  double best_kin_cost = std::numeric_limits<double>::max();
+//   // // Compute the closest index to the nominal and find the offset
+//   // pos_center = foot_position.head<2>();
+//   // grid_map::Index idx;
+//   // terrain_grid_.getIndex(pos_center, idx);
+//   // terrain_grid_.getPosition(idx, pos_center_aligned);
+//   // offset = pos_center - pos_center_aligned;
+  
+//   Eigen::Vector2d pos_center = foot_position.head<2>();
+//   Eigen::Vector2d offset = pos_center - foot_position.head<2>();
 
-  // Spiral outwards from the nominal until we find a valid foothold
-  for (grid_map::SpiralIterator iterator(terrain_grid_, pos_center_aligned,
-                                         foothold_search_radius_);
-       !iterator.isPastEnd(); ++iterator) {
-    // Apply the offset to realign with the nominal foot position
-    terrain_grid_.getPosition(*iterator, pos_valid);
-    pos_valid += offset;
 
-    if (!terrain_grid_.isInside(pos_valid)) {
-      continue;
-    }
+//   double best_kin_cost = std::numeric_limits<double>::max();
+//   // // Spiral outwards from the nominal until we find a valid foothold
+//   // // 这一部分实现了一个 螺旋迭代器，用于在一定半径内从目标落脚点搜索有效的落脚点
+//   // for (grid_map::SpiralIterator iterator(terrain_grid_, pos_center_aligned,
+//   //                                        foothold_search_radius_);
+//   //      !iterator.isPastEnd(); ++iterator) {
+//   //   // Apply the offset to realign with the nominal foot position
+//   //   terrain_grid_.getPosition(*iterator, pos_valid);
+//   //   pos_valid += offset;
 
-    // Get objective function and kinematic cost
-    // double traversability = terrain_grid_.atPosition(obj_fun_layer_, pos_valid);
-    double traversability = 1.0;
-    double kin_cost =
-        (pos_valid - foot_position.head<2>()).norm() +
-        0.5 * (pos_valid - foot_position_prev_solve.head<2>()).norm();
+//   //   if (!terrain_grid_.isInside(pos_valid)) {
+//   //     continue;
+//   //   }
 
-    // Compare to threshold and best so far, accept if valid and better
-    if (traversability > foothold_obj_threshold_ &&
-        (kin_cost < best_kin_cost)) {
-      foot_position_best.head<2>() = pos_valid;
-      best_kin_cost = kin_cost;
-    }
-  }
+//   //   // Get objective function and kinematic cost
+//   //   // double traversability = terrain_grid_.atPosition(obj_fun_layer_, pos_valid);
+//   //   double traversability = 1.0;
+//   //   double kin_cost =
+//   //       (pos_valid - foot_position.head<2>()).norm() +
+//   //       0.5 * (pos_valid - foot_position_prev_solve.head<2>()).norm();
 
-  // If no foothold is found in the radius, keep the nominal and issue a warning
-  if (best_kin_cost == std::numeric_limits<double>::max()) {
-    // ROS_WARN_THROTTLE(
-    //     0.1, "No valid foothold found in radius of nominal, returning nominal");
-    RCLCPP_INFO(rclcpp::get_logger("foot planner"), "No valid foothold found in radius of nominal, returning nominal");
-  }
-  // foot_position_best.z() =
-  //     terrain_grid_.atPosition("z_inpainted", foot_position_best.head<2>(),
-  //                              grid_map::InterpolationMethods::INTER_LINEAR) +
-  //     toe_radius_;
-  // 只考虑平面
-  foot_position_best.z() = 0.0 + toe_radius_;
-  return foot_position_best;
-}
+//   //   // Compare to threshold and best so far, accept if valid and better
+//   //   if (traversability > foothold_obj_threshold_ &&
+//   //       (kin_cost < best_kin_cost)) {
+//   //     foot_position_best.head<2>() = pos_valid;
+//   //     best_kin_cost = kin_cost;
+//   //   }
+//   // }
+
+//   // If no foothold is found in the radius, keep the nominal and issue a warning
+//   if (best_kin_cost == std::numeric_limits<double>::max()) {
+//     // ROS_WARN_THROTTLE(
+//     //     0.1, "No valid foothold found in radius of nominal, returning nominal");
+//     RCLCPP_INFO(rclcpp::get_logger("foot planner"), "No valid foothold found in radius of nominal, returning nominal");
+//   }
+//   // foot_position_best.z() =
+//   //     terrain_grid_.atPosition("z_inpainted", foot_position_best.head<2>(),
+//   //                              grid_map::InterpolationMethods::INTER_LINEAR) +
+//   //     toe_radius_;
+//   // // 只考虑平面
+//   foot_position_best.z() = 0.0 + toe_radius_;
+//   return foot_position_best;
+// }
 
 
 /// ---------------------------------------------------------------------------------
@@ -761,7 +773,7 @@ double LocalFootstepPlanner::computeSwingApex(
   quadKD_->worldToNominalHipFKWorldFrame(leg_idx, body_plan.segment(0, 3),
                                       body_plan.segment(3, 3), nominal_hip_pos_world);
   double hip_height = nominal_hip_pos_world(2); // 髋关节高度
-  double max_extension = 0.25; // 最大伸展距离,足底不能超过这个值
+  double max_extension = 0.1; // 最大伸展距离,足底不能超过这个值
 
   // Compute swing apex，摆动顶点，即足底离地面的最大高度
   double swing_apex =

@@ -115,9 +115,9 @@ bool InverseDynamicsController::computeLegCommandArray(
 
         // ------------------------------------------------------------------------
         // Compute joint torquesm， 输出tau_array
-        // quadKD_->computeInverseDynamics(x, ref_foot_acceleration, grf_array,
-        //                                 contact_mode, tau_array);
-        quadKD_->computeTorque(x, grf_array, tau_array);
+        quadKD_->computeInverseDynamics(x, ref_foot_acceleration, grf_array,
+                                        contact_mode, tau_array); // 待修改
+        // quadKD_->computeTorque(x, grf_array, tau_array);
 
 
         // // 输出grf_array
@@ -189,14 +189,14 @@ bool InverseDynamicsController::computeLegCommandArray(
         quad_utils::vectorToEigen(swing_kd_cart_, swing_kd_cart_eig);
 
         // Compute PD feedback in cartesian space
-        // swing_cart_fb = swing_kp_cart_eig.replicate<4, 1>().cwiseProduct(
-        //                     ref_foot_positions - foot_positions) +
-        //                 swing_kd_cart_eig.replicate<4, 1>().cwiseProduct(
-        //                     ref_foot_velocities - foot_velocities);
-        swing_cart_fb = swing_kp_cart_eig.cwiseProduct(
+        swing_cart_fb = swing_kp_cart_eig.replicate<4, 1>().cwiseProduct(
                             ref_foot_positions - foot_positions) +
-                        swing_kd_cart_eig.cwiseProduct(
+                        swing_kd_cart_eig.replicate<4, 1>().cwiseProduct(
                             ref_foot_velocities - foot_velocities);
+        // swing_cart_fb = swing_kp_cart_eig.cwiseProduct(
+        //                     ref_foot_positions - foot_positions) +
+        //                 swing_kd_cart_eig.cwiseProduct(
+        //                     ref_foot_velocities - foot_velocities);
         // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Computed swing foot PD feedback in cartesian space.");
         // Transform PD into joint space
         // Compute jacobians
@@ -225,17 +225,17 @@ bool InverseDynamicsController::computeLegCommandArray(
                 // 站立脚的PD参数
                 if (contact_mode[i]) {
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kp =
-                    stance_kp_.at(joint_idx);
+                    stance_kp_.at(j);
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kd =
-                    stance_kd_.at(joint_idx);
+                    stance_kd_.at(j);
                 } else { // 摆动脚的PD参数
                 leg_command_array_msg.leg_commands.at(i)
-                    .motor_commands.at(joint_idx)
+                    .motor_commands.at(j)
                     .torque_ff += swing_cart_fb(joint_idx);
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kp =
-                    swing_kp_.at(joint_idx);
+                    swing_kp_.at(j);
                 leg_command_array_msg.leg_commands.at(i).motor_commands.at(j).kd =
-                    swing_kd_.at(joint_idx);
+                    swing_kd_.at(j);
                 }
             }
         }

@@ -49,9 +49,9 @@
 
 casadi_real casadi_sq(casadi_real x) { return x*x;}
 
-static const casadi_int casadi_s0[3] = {36, 1, 1};
-static const casadi_int casadi_s1[3] = {28, 1, 1};
-static const casadi_int casadi_s2[3] = {14, 1, 1};
+static const casadi_int casadi_s0[40] = {36, 1, 0, 36, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35};
+static const casadi_int casadi_s1[32] = {28, 1, 0, 28, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
+static const casadi_int casadi_s2[18] = {14, 1, 0, 14, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
 static const casadi_int casadi_s3[86] = 
   {36, 36, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 2, 4, 6, 8,
@@ -101,7 +101,7 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   a006=(a006-a010);
   a010=(-a006);
   if (res[0]!=0) res[0][0]=a010;
-  a010=-4.4043515999999998e-02;
+  a010=-2.0184031599999999e-01;
   a011=cos(a002);
   a012=(a010*a011);
   a013=cos(a004);
@@ -142,7 +142,7 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   a019=(a000*a019);
   a019=(-a019);
   if (res[0]!=0) res[0][3]=a019;
-  a019=4.3872906255999988e-01;
+  a019=5.9652586255999995e-01;
   a020=(a003*a008);
   a020=(a019*a020);
   a021=(a003*a005);
@@ -382,7 +382,7 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   a066=arg[0]? arg[0][33] : 0;
   a067=(a066*a030);
   a068=(a067*a003);
-  a069=3.9468554655999988e-01;
+  a069=3.9468554655999999e-01;
   a070=(a069*a064);
   a068=(a068*a070);
   a063=(a063-a068);
@@ -428,7 +428,7 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   a087=(a087*a089);
   a063=(a063+a087);
   a087=(a066*a062);
-  a090=3.6739691955999992e-01;
+  a090=2.0960011955999991e-01;
   a091=(a090*a032);
   a087=(a087*a091);
   a063=(a063-a087);
@@ -709,7 +709,7 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   a063=(a063-a004);
   if (res[0]!=0) res[0][34]=a063;
   a063=(a062*a030);
-  a004=-2.7288627000000010e-02;
+  a004=-1.8508542700000000e-01;
   a004=(a004*a064);
   a063=(a063*a004);
   a096=(a066*a030);

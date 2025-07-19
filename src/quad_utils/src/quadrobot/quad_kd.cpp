@@ -902,7 +902,7 @@ void QUADKD::worldToNominalHipFKWorldFrame(
     pinocchio::updateFramePlacements(pin_model, pin_data);  // <--- 必须的！
 
     // Compute transform from body to legbase
-    nominal_hip_pos_world = pin_data.oMi[hipFrameIds[leg_index]].translation();  // 获取该关节的位置
+    nominal_hip_pos_world = pin_data.oMf[thighFrameIds[leg_index]].translation();  // 获取该关节的位置
 
 }
 

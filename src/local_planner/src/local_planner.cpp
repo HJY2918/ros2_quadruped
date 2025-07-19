@@ -149,8 +149,8 @@ void LocalPlanner::spin() {
 // TODO: 撰写NMPC控制器部分
 void LocalPlanner::initLocalBodyPlanner() {
     // Create nmpc wrapper class
-    // local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
-    local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
+    local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
+    // local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
 }
 
 void LocalPlanner::initLocalFootstepPlanner() {
@@ -218,8 +218,6 @@ void LocalPlanner::initLocalFootstepPlanner() {
     local_footstep_planner_->updateMap(terrain_grid_); // 更新规划器中的地形信息
 
 }
-
-
 
 // void LocalPlanner::terrainMapCallback(
 //     const grid_map_msgs::msg::GridMap::SharedPtr msg) {
@@ -373,7 +371,7 @@ void LocalPlanner::getReference()
                  stand_pos_error_threshold_);
         // bool is_stepping = false;
 
-        RCLCPP_INFO(node->get_logger(), "is_stepping= %ld", is_stepping);
+        // RCLCPP_INFO(node->get_logger(), "is_stepping= %ld", is_stepping);
         
         if (is_stepping) {
             control_mode_ = static_cast<int>(LocalPlannerMode::STEP); // 进入步态模式
@@ -566,7 +564,7 @@ bool LocalPlanner::computeLocalPlan()
         contact_schedule_);
     
     // Compute the new footholds if we have a valid existing plan (i.e. if grf_plan is filled)
-    // [out]: foot_positions_world_, foot_velocities_world_, foot_accelerations_world_
+    // [out]: foot_positions_world_, foot_velocities_world_, foot_accelerations_world_ 这部分有问题
     local_footstep_planner_->computeFootPlan(
         current_plan_index_, contact_schedule_, body_plan_, grf_plan_,
         ref_body_plan_, current_foot_positions_world_,

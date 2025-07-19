@@ -306,16 +306,16 @@ private:
     double toe_radius_;
 
     /// -------------------------------------落脚点及曲线---------------------------------------
-    /**
-     * @brief Search locally around foothold for optimal location
-     * 在立足点周围搜索最佳位置
-     * @param[in] foot_position Foothold to optimize around
-     * @param[in] foot_position_prev_solve Foothold in prior solve
-     * @return Optimized foothold
-     */
-    Eigen::Vector3d getNearestValidFoothold(
-        const Eigen::Vector3d &foot_position,
-        const Eigen::Vector3d &foot_position_prev_solve) const;
+    // /**
+    //  * @brief Search locally around foothold for optimal location
+    //  * 在立足点周围搜索最佳位置
+    //  * @param[in] foot_position Foothold to optimize around
+    //  * @param[in] foot_position_prev_solve Foothold in prior solve
+    //  * @return Optimized foothold
+    //  */
+    // Eigen::Vector3d getNearestValidFoothold(
+    //     const Eigen::Vector3d &foot_position,
+    //     const Eigen::Vector3d &foot_position_prev_solve) const;
     
     /**
      * @brief Compute the cubic hermite spline

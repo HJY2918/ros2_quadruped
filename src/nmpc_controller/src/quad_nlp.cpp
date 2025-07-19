@@ -485,23 +485,23 @@ Eigen::VectorXd quadNLP::eval_g_single_complex_fe(int i,
   pk.segment(2, 12) = foot_pos_body_.row(i + 1);
   pk.segment(14, 12) = foot_pos_world_.row(i + 1);
   pk.segment(26, 12) = foot_vel_world_.row(i + 1);
-  if (use_terrain_constraint_ && sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
-    for (int j = 0; j < num_feet_; j++) {
-      Eigen::Vector3d foot_pos = x1.segment(n_body_ + 3 * j, 3);
+  // if (use_terrain_constraint_ && sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
+  //   for (int j = 0; j < num_feet_; j++) {
+  //     Eigen::Vector3d foot_pos = x1.segment(n_body_ + 3 * j, 3);
 
-      pk(38 + j) =
-          terrain_.atPosition("z_inpainted", foot_pos.head<2>(), interp_type_);
-      pk(42 + 3 * j) = terrain_.atPosition("normal_vectors_x",
-                                           foot_pos.head<2>(), interp_type_);
-      pk(43 + 3 * j) = terrain_.atPosition("normal_vectors_y",
-                                           foot_pos.head<2>(), interp_type_);
-      pk(44 + 3 * j) = terrain_.atPosition("normal_vectors_z",
-                                           foot_pos.head<2>(), interp_type_);
-    }
-  } else {
+  //     pk(38 + j) =
+  //         terrain_.atPosition("z_inpainted", foot_pos.head<2>(), interp_type_);
+  //     pk(42 + 3 * j) = terrain_.atPosition("normal_vectors_x",
+  //                                          foot_pos.head<2>(), interp_type_);
+  //     pk(43 + 3 * j) = terrain_.atPosition("normal_vectors_y",
+  //                                          foot_pos.head<2>(), interp_type_);
+  //     pk(44 + 3 * j) = terrain_.atPosition("normal_vectors_z",
+  //                                          foot_pos.head<2>(), interp_type_);
+  //   }
+  // } else {
     pk.segment(38, 4).fill(-10);
     pk.segment(42, 12).fill(1);
-  }
+  // }
 
   // Set up the work function
   casadi_int sz_arg;
@@ -548,24 +548,24 @@ bool quadNLP::eval_g(Index n, const Number *x, bool new_x, Index m, Number *g) {
     pk.segment(2, 12) = foot_pos_body_.row(i + 1);
     pk.segment(14, 12) = foot_pos_world_.row(i + 1);
     pk.segment(26, 12) = foot_vel_world_.row(i + 1);
-    if (use_terrain_constraint_ && sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
-      for (int j = 0; j < num_feet_; j++) {
-        Eigen::Vector3d foot_pos =
-            get_primal_foot_state_var(w, i + 1).segment(3 * j, 3);
+    // if (use_terrain_constraint_ && sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
+    //   for (int j = 0; j < num_feet_; j++) {
+    //     Eigen::Vector3d foot_pos =
+    //         get_primal_foot_state_var(w, i + 1).segment(3 * j, 3);
 
-        pk(38 + j) = terrain_.atPosition("z_inpainted", foot_pos.head<2>(),
-                                         interp_type_);
-        pk(42 + 3 * j) = terrain_.atPosition("normal_vectors_x",
-                                             foot_pos.head<2>(), interp_type_);
-        pk(43 + 3 * j) = terrain_.atPosition("normal_vectors_y",
-                                             foot_pos.head<2>(), interp_type_);
-        pk(44 + 3 * j) = terrain_.atPosition("normal_vectors_z",
-                                             foot_pos.head<2>(), interp_type_);
-      }
-    } else {
+    //     pk(38 + j) = terrain_.atPosition("z_inpainted", foot_pos.head<2>(),
+    //                                      interp_type_);
+    //     pk(42 + 3 * j) = terrain_.atPosition("normal_vectors_x",
+    //                                          foot_pos.head<2>(), interp_type_);
+    //     pk(43 + 3 * j) = terrain_.atPosition("normal_vectors_y",
+    //                                          foot_pos.head<2>(), interp_type_);
+    //     pk(44 + 3 * j) = terrain_.atPosition("normal_vectors_z",
+    //                                          foot_pos.head<2>(), interp_type_);
+    //   }
+    // } else {
       pk.segment(38, 4).fill(-10);
       pk.segment(42, 12).fill(1);
-    }
+    // }
 
     // Set up the work function
     casadi_int sz_arg;
@@ -646,25 +646,25 @@ bool quadNLP::eval_jac_g(Index n, const Number *x, bool new_x, Index m,
       pk.segment(2, 12) = foot_pos_body_.row(i + 1);
       pk.segment(14, 12) = foot_pos_world_.row(i + 1);
       pk.segment(26, 12) = foot_vel_world_.row(i + 1);
-      if (use_terrain_constraint_ &&
-          sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
-        for (int j = 0; j < num_feet_; j++) {
-          Eigen::Vector3d foot_pos =
-              get_primal_foot_state_var(w, i + 1).segment(3 * j, 3);
+      // if (use_terrain_constraint_ &&
+      //     sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
+      //   for (int j = 0; j < num_feet_; j++) {
+      //     Eigen::Vector3d foot_pos =
+      //         get_primal_foot_state_var(w, i + 1).segment(3 * j, 3);
 
-          pk(38 + j) = terrain_.atPosition("z_inpainted", foot_pos.head<2>(),
-                                           interp_type_);
-          pk(42 + 3 * j) = terrain_.atPosition(
-              "normal_vectors_x", foot_pos.head<2>(), interp_type_);
-          pk(43 + 3 * j) = terrain_.atPosition(
-              "normal_vectors_y", foot_pos.head<2>(), interp_type_);
-          pk(44 + 3 * j) = terrain_.atPosition(
-              "normal_vectors_z", foot_pos.head<2>(), interp_type_);
-        }
-      } else {
+      //     pk(38 + j) = terrain_.atPosition("z_inpainted", foot_pos.head<2>(),
+      //                                      interp_type_);
+      //     pk(42 + 3 * j) = terrain_.atPosition(
+      //         "normal_vectors_x", foot_pos.head<2>(), interp_type_);
+      //     pk(43 + 3 * j) = terrain_.atPosition(
+      //         "normal_vectors_y", foot_pos.head<2>(), interp_type_);
+      //     pk(44 + 3 * j) = terrain_.atPosition(
+      //         "normal_vectors_z", foot_pos.head<2>(), interp_type_);
+      //   }
+      // } else {
         pk.segment(38, 4).fill(-10);
         pk.segment(42, 12).fill(1);
-      }
+      // }
 
       // Set up the work function
       casadi_int sz_arg;
@@ -928,25 +928,25 @@ bool quadNLP::eval_h(Index n, const Number *x, bool new_x, Number obj_factor,
       pk.segment(2, 12) = foot_pos_body_.row(i + 1);
       pk.segment(14, 12) = foot_pos_world_.row(i + 1);
       pk.segment(26, 12) = foot_vel_world_.row(i + 1);
-      if (use_terrain_constraint_ &&
-          sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
-        for (int j = 0; j < num_feet_; j++) {
-          Eigen::Vector3d foot_pos =
-              get_primal_foot_state_var(w, i + 1).segment(3 * j, 3);
+      // if (use_terrain_constraint_ &&
+      //     sys_id_schedule_[i] == static_cast<int>(SystemID::COMPLEX_TO_COMPLEX)) {
+      //   for (int j = 0; j < num_feet_; j++) {
+      //     Eigen::Vector3d foot_pos =
+      //         get_primal_foot_state_var(w, i + 1).segment(3 * j, 3);
 
-          pk(38 + j) = terrain_.atPosition("z_inpainted", foot_pos.head<2>(),
-                                           interp_type_);
-          pk(42 + 3 * j) = terrain_.atPosition(
-              "normal_vectors_x", foot_pos.head<2>(), interp_type_);
-          pk(43 + 3 * j) = terrain_.atPosition(
-              "normal_vectors_y", foot_pos.head<2>(), interp_type_);
-          pk(44 + 3 * j) = terrain_.atPosition(
-              "normal_vectors_z", foot_pos.head<2>(), interp_type_);
-        }
-      } else {
+      //     pk(38 + j) = terrain_.atPosition("z_inpainted", foot_pos.head<2>(),
+      //                                      interp_type_);
+      //     pk(42 + 3 * j) = terrain_.atPosition(
+      //         "normal_vectors_x", foot_pos.head<2>(), interp_type_);
+      //     pk(43 + 3 * j) = terrain_.atPosition(
+      //         "normal_vectors_y", foot_pos.head<2>(), interp_type_);
+      //     pk(44 + 3 * j) = terrain_.atPosition(
+      //         "normal_vectors_z", foot_pos.head<2>(), interp_type_);
+      //   }
+      // } else {
         pk.segment(38, 4).fill(-10);
         pk.segment(42, 12).fill(1);
-      }
+      // }
 
       // Set up the work function
       casadi_int sz_arg;

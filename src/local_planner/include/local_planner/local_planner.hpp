@@ -154,8 +154,8 @@ private:
 
     // TODO: 添加NMPC控制器
     // /// Local Body Planner object
-    // std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
-    std::shared_ptr<BalanceController> local_body_planner_nonlinear_;
+    std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
+    // std::shared_ptr<BalanceController> local_body_planner_nonlinear_;
 
 
     /// Local Footstep Planner object
