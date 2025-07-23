@@ -1,17 +1,15 @@
-#include "balance_controller/balance_controller.hpp"
+#include "mpc_controllers/balance_controller.hpp"
 
-#include "balance_controller/quadProgpp/QuadProg++.hh"
 
-BalanceController::BalanceController(rclcpp::Node::SharedPtr node)
+
+BalanceController::BalanceController(rclcpp::Node::SharedPtr node): MPCBase(node)
 {
-    node_ = node;
+    // node_ = node;
 
-    // 初始化参数
-    quad_utils::loadROS2Param(node_, "horizon_length", N_);  // 默认值 26
-    quad_utils::loadROS2Param(node_, "timestep", dt_);      // 默认值 0.03
-
-
-    quadKD_ = std::make_shared<quad_utils::QUADKD>();
+    // // 初始化参数
+    // quad_utils::loadROS2Param(node_, "horizon_length", N_);  // 默认值 26
+    // quad_utils::loadROS2Param(node_, "timestep", dt_);      // 默认值 0.03
+    // quadKD_ = std::make_shared<quad_utils::QUADKD>();
 
     mass_ = quadKD_->mass_;
     

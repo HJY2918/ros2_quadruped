@@ -14,8 +14,8 @@ set(THIS_PACKAGE_INCLUDE_DEPENDS
   quad_utils
   std_msgs
   rclcpp
-  nmpc_controller
-  balance_controller
+  # nmpc_controller
+  mpc_controllers
   rclcpp_lifecycle
   realtime_tools
   grid_map_core

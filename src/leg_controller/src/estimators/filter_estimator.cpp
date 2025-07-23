@@ -5,7 +5,7 @@ FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "FilterEstimator object created.");
     g_ << 0, 0, -9.81;
     quad_utils::loadLifecycleParam(node_, "update_rate", update_rate);
-    dt_ = 1.0 / static_cast<double>(update_rate);
+    dt_ = 1.0 / update_rate;
 
     large_variance_ = 100;
     for (int i(0); i < Qdig.rows(); ++i) {

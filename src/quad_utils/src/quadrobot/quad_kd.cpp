@@ -333,7 +333,7 @@ void QUADKD::get_foot2BVelocities(
     {
         pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);        
         // EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED).toVector().head(3);  
-        EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL).toVector().head(3);
+        EE_vel[i] = pinocchio::getFrameVelocity(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED).toVector().head(3);
     }
 }
 
@@ -375,31 +375,30 @@ void QUADKD::get_footJacobiansBodyAngVel(MatMN<double, 12, nv> jacobian,
 
         // Get spatial Jacobian
         J_6D.setZero();
-        pinocchio::getFrameJacobian(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL, J_6D);
-
-        // The top three rows of spatial Jacian corresponds to translation
-        jacobian.block(3 * i, 0, 3, 18) = J_6D.topRows(3); 
-    }
-}
-
-void QUADKD::get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
-    const VecM<double, nq>& q_data)
-{
-    pinocchio::computeJointJacobians(pin_model, pin_data, q_data);
-    jacobian.setZero();
-
-    for (size_t i(0); i < 4; ++i)
-    {
-        pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
-
-        // Get spatial Jacobian
-        J_6D.setZero();
         pinocchio::getFrameJacobian(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED, J_6D);
 
         // The top three rows of spatial Jacian corresponds to translation
         jacobian.block(3 * i, 0, 3, 18) = J_6D.topRows(3); 
     }
 }
+
+// void QUADKD::get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
+//     const VecM<double, nq>& q_data)
+// {
+//     pinocchio::computeJointJacobians(pin_model, pin_data, q_data);
+//     pinocchio::updateFramePlacements(pin_model, pin_data);
+//     jacobian.setZero();
+
+//     for (size_t i(0); i < 4; ++i)
+//     {
+//         // Get spatial Jacobian
+//         J_6D.setZero();
+//         pinocchio::getFrameJacobian(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED, J_6D);
+
+//         // The top three rows of spatial Jacian corresponds to translation
+//         jacobian.block(3 * i, 0, 3, 18) = J_6D.topRows(3); 
+//     }
+// }
 
 
 
@@ -773,7 +772,7 @@ bool QUADKD::worldToFootIK_WorldFrame(int leg_index,
     Vec3<double> foot_pos_legbase;
 
     // 通过前向运动学计算，获取每个关节（hip）的姿态， 即每条腿的基座legbase
-    pinocchio::SE3 legbase_to_world = pin_data.oMf[hipFrameIds[leg_index]];  // 获取该腿在世界坐标系中的位姿
+    pinocchio::SE3 legbase_to_world = pin_data.oMf[hipFrameIds[leg_index]];  // 获取腿hip在世界坐标系中的位姿
 
     // 将脚的目标位置（在世界坐标系中）转换为腿基坐标系中的位置
     pinocchio::SE3 foot_target;
@@ -857,8 +856,8 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
     temp = (pow(b3z, 2) + pow(b4z, 2) - pow(b, 2))/(2*fabs(b3z*b4z));
     if(temp>1) temp = 1;
     if(temp<-1) temp = -1;
-    q3 = acos(temp);
-    q3 = -(M_PI - q3); //0~180
+    q3 = acos(temp); //0~pi
+    q3 = -(M_PI - q3); 
 
     float a1, a2, m1, m2;
     a1 = foot_pos_legbase[1]*sin(q1) - foot_pos_legbase[2]*cos(q1);
@@ -943,21 +942,6 @@ void QUADKD::worldToNominalHipFKWorldFrame(
 // }
 
 
-// void QUADKD::getJacobianBodyAngVel(const StateType &x,
-//                                DMat<double> &jacobian)
-// {
-//     jacobian.setZero(); // 12 x 18 matrix
-//     MatMN<double, 3, nq> J_EE[4];
-//     get_footJacobians(J_EE, x);
-//     for (int i = 0; i < 4; i++) {
-//         jacobian.block(3 * i, 0, 3, 18) = J_EE[i];
-//     }  
-// }
-// void QUADKD::getJacobianWorldAngVel(const StateType &x,
-//                                 DMat<double> &jacobian)
-// {
-    
-// }
 
 void QUADKD::computeInverseDynamics(const StateType &x,
                                 const Eigen::VectorXd &foot_acc,

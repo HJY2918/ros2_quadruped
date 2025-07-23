@@ -5,8 +5,10 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <quad_msgs/msg/inputs.hpp>    // 引入用户输入消息
-#include <nmpc_controller/nmpc_controller.hpp>
-#include <balance_controller/balance_controller.hpp>
+// #include <nmpc_controller/nmpc_controller.hpp>
+#include <mpc_controllers/balance_controller.hpp>
+
+#include <mpc_controllers/convexmpc.hpp>
 
 //! Local Body Planner library
 /*!
@@ -154,8 +156,8 @@ private:
 
     // TODO: 添加NMPC控制器
     // /// Local Body Planner object
-    std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
-    // std::shared_ptr<BalanceController> local_body_planner_nonlinear_;
+    // std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
+    std::shared_ptr<MPCBase> local_body_planner_nonlinear_;
 
 
     /// Local Footstep Planner object

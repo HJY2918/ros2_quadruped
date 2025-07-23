@@ -47,7 +47,7 @@
 #include "leg_controller/legcontrollers/inverse_dynamics_controller.hpp" // 引入逆动力学控制器
 // #include <xacro/xacro.hpp>
 #include <std_msgs/msg/string.hpp>
-
+#include <mutex>
 #include <cmath>
 #include <eigen3/Eigen/Eigen>
 
@@ -59,7 +59,8 @@ enum class ControlMode
 {
     INVALID,          // 控制模态0：无效，电机指令为0
     FIXSTAND,         // 控制模态1：固定站立，这种情况下才能进入后续local_planner的步态控制模式
-    FIXDOWN          // 控制模态2：固定坐下
+    FIXDOWN,          // 控制模态2：固定坐下
+    READY             // 控制模式3：步态
 };
 
 class LegController : public controller_interface::ControllerInterface
@@ -137,6 +138,10 @@ protected:
   //------------------------------------------------------------------------------------------
   // std::shared_ptr<quad_utils::QUADKD> robot_model_;                                             // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
   std::shared_ptr<FilterEstimator> filter_estimator_;                                           // 机器人状态滤波器
+  // std::thread filter_thread_;         // 滤波处理线程                  
+  // bool filter_thread_running_;        // 线程运行标志
+  // std::mutex data_mutex_;             // 用于线程安全地访问滤波数据
+
   std::shared_ptr<LegControllerBase> leg_controller_;
   // std::string last_robot_description = "";
 
@@ -224,6 +229,8 @@ protected:
   void recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_msg,
                     sensor_msgs::msg::Imu& imu_msg,
                     quad_msgs::msg::ContactMode& contact_msg_);
+
+  void processStateAndFiltering();  // 该线程用于接受传感器并滤波处理       
   
   void write_command_msg(quad_msgs::msg::LegCommandArray& leg_command_array_msg_);
 

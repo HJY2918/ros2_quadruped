@@ -17,7 +17,7 @@ File $Id: QuadProg++.cc 232 2007-06-21 12:29:00Z digasper $
 #include <limits>
 #include <sstream>
 #include <stdexcept>
-#include "balance_controller/quadProgpp/QuadProg++.hh"
+#include "mpc_controllers/quadProgpp/QuadProg++.hh"
 // #define TRACE_SOLVER
 
 namespace quadprogpp {

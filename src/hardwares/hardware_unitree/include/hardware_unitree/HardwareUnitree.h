@@ -34,7 +34,7 @@ protected:
 
     std::vector<double> imu_states_;
     std::vector<double> foot_force_;
-    std::vector<double> high_states_;
+    // std::vector<double> high_states_;
 
     std::unordered_map<std::string, std::vector<std::string> > joint_interfaces = {
         {"position", {}},
@@ -53,7 +53,7 @@ protected:
 
     unitree_go::msg::dds_::LowCmd_ low_cmd_{}; // default init
     unitree_go::msg::dds_::LowState_ low_state_{}; // default init
-    unitree_go::msg::dds_::SportModeState_ high_state_{}; // default init
+    // unitree_go::msg::dds_::SportModeState_ high_state_{}; // default init
 
     // 仿真
     std::string network_interface_ = "lo";
@@ -67,7 +67,7 @@ protected:
     unitree::robot::ChannelPublisherPtr<unitree_go::msg::dds_::LowCmd_> low_cmd_publisher_;
     /*subscriber*/
     unitree::robot::ChannelSubscriberPtr<unitree_go::msg::dds_::LowState_> lows_tate_subscriber_;
-    unitree::robot::ChannelSubscriberPtr<unitree_go::msg::dds_::SportModeState_> high_state_subscriber_;
+    // unitree::robot::ChannelSubscriberPtr<unitree_go::msg::dds_::SportModeState_> high_state_subscriber_;
 };
 
 

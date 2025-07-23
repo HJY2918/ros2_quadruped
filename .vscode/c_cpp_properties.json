@@ -18,7 +18,7 @@
                 "${workspaceFolder}/src/local_planner/include/**",
                 "${workspaceFolder}/src/rviz_interface/include/**",
                 "${workspaceFolder}/src/nmpc_controller/include/**",
-                "${workspaceFolder}/src/balance_controller/include/**"
+                "${workspaceFolder}/src/mpc_controllers/include/**"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/gcc",

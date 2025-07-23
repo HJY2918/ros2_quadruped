@@ -181,7 +181,7 @@ void fkRobotState(quad_utils::QUADKD &kinematics,
   }
 
   Vec3<double> foot_vel[4];
-  kinematics.get_foot2BVelocities(foot_vel, x);
+  kinematics.get_footVelocities(foot_vel, x);
 
   // Populate foot velocities message
   for (int i = 0; i < multi_foot_state.feet.size(); ++i) {

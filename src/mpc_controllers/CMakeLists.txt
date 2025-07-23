@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(balance_controller)
+project(mpc_controllers)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -20,6 +20,7 @@ endforeach()
 
 add_library(${PROJECT_NAME} SHARED
   src/balance_controller.cpp
+  src/convexmpc.cpp
   src/quadProgpp/Array.cc
   src/quadProgpp/QuadProg++.cc
 )

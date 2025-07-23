@@ -6,7 +6,7 @@
 - ROS2
 - unitree_sdk
 - IPOPT
-- CasAdi
+- CasADi
 - Eigen
 - Pinocchio
 

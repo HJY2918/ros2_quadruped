@@ -194,38 +194,13 @@ void LegController::controlModeCallback(const quad_msgs::msg::Inputs::SharedPtr 
   } else if (control_mode_ == ControlMode::FIXSTAND && control_inputs_.command == 2)
   {
     control_mode_ = ControlMode::FIXDOWN;
-  }
+  } 
   // 其他不做任何改变
 }
 
 controller_interface::CallbackReturn LegController::on_configure(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
-
-  // 初始化控制模式
-  control_mode_ = ControlMode::INVALID;
-
-  // Reference Subscriber, 回调函数用于ControlMode切换
-  control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
-      "/control_input", 10, std::bind(&LegController::controlModeCallback, this, std::placeholders::_1));
-  
-  
-  // rclcpp::QoS(rclcpp::KeepLast(1)).transient_local()回调函数会在每次接收到新消息时被调用，这里其实只执行了一次
-  // robot_description_subscription_ = get_node()->create_subscription<std_msgs::msg::String>(
-  //     "/robot_description", rclcpp::QoS(rclcpp::KeepLast(1)).transient_local(),
-  //     [this](const std_msgs::msg::String::SharedPtr msg) {
-  //       robot_model_ = std::make_shared<quad_utils::QUADKD>(msg->data, params_.feet_names, params_.base_name);
-  //       filter_estimator_ = std::make_shared<FilterEstimator>(get_node(), robot_model_);
-  //       // 初始化腿控制器
-  //       leg_controller_ = std::make_shared<InverseDynamicsController>(get_node(), robot_model_);
-  //     });
-  
-  // robot_model_ = std::make_shared<quad_utils::QUADKD>();
-  filter_estimator_ = std::make_shared<FilterEstimator>(get_node());
-  leg_controller_ = std::make_shared<InverseDynamicsController>(get_node());
-  
-
-    
   // 初始化
   last_joint_state_msg_.name.resize(12);
   last_joint_state_msg_.position.resize(12);
@@ -241,14 +216,28 @@ controller_interface::CallbackReturn LegController::on_configure(
   leg_command_array_msg_.leg_commands[2].motor_commands.resize(3);
   leg_command_array_msg_.leg_commands[3].motor_commands.resize(3);
 
+  // 初始化控制模式
+  control_mode_ = ControlMode::INVALID;
+  // Reference Subscriber, 回调函数用于ControlMode切换
+  control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
+      "/control_input", 1, std::bind(&LegController::controlModeCallback, this, std::placeholders::_1));
+  // robot_model_ = std::make_shared<quad_utils::QUADKD>();
+  filter_estimator_ = std::make_shared<FilterEstimator>(get_node());         // 初始化滤波器
+  // 启动滤波处理线程
+  // filter_thread_ = std::thread(&LegController::processStateAndFiltering, this);
 
-  // topics QoS
-  // auto subscribers_qos = rclcpp::SystemDefaultsQoS();
-  // subscribers_qos.keep_last(1);
-  // subscribers_qos.best_effort();
+  leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
+  
+  // topics QoS 实时性要求高的消息用这个QoS
+  auto qos = rclcpp::QoS(10)
+  .reliable()
+  .keep_last(1)
+  .deadline(std::chrono::milliseconds(10))
+  .liveliness(rclcpp::LivelinessPolicy::Automatic)
+  .liveliness_lease_duration(std::chrono::milliseconds(100));
 
   robot_plan_subscription_ = get_node()->create_subscription<quad_msgs::msg::RobotPlan>(
-    "/local_planner/robot_plan", 10,
+    "/local_planner/robot_plan", qos,
     [this](const quad_msgs::msg::RobotPlan::SharedPtr msg) {
       // 将数据非实时写入RealtimeBuffer中，方便后续readFromRT获取
       // if (msg->states.size() != 0)
@@ -256,23 +245,17 @@ controller_interface::CallbackReturn LegController::on_configure(
         // last_local_plan_msg_.writeFromNonRT(msg);
         // rclcpp::Time now = msg->header.stamp;
         // RCLCPP_INFO(get_node()->get_logger(), "Current time: %f", now.seconds());
-
       // }
       // else{
       //   RCLCPP_ERROR(get_node()->get_logger(), "Received an empty RobotPlan message. Ignoring.");
       // }
       last_local_plan_msg_ = msg;
       leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, rclcpp::Clock(RCL_ROS_TIME).now());
+      control_mode_ = ControlMode::READY; // 接收到轨迹后，进入READY状态
+      
     });
-
-  // // Reference Subscriber
-  // ref_subscriber_ = get_node()->create_subscription<ControllerReferenceMsg>(
-  //   "~/reference", subscribers_qos,
-  //   std::bind(&LegController::reference_callback, this, std::placeholders::_1));
-
-  // std::shared_ptr<ControllerReferenceMsg> msg = std::make_shared<ControllerReferenceMsg>();
-  // reset_controller_reference_msg(msg, params_.joints);
-  // input_ref_.writeFromNonRT(msg);
+  // 创建一个发布者
+  robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", qos);
 
   // // ---------------------------------------------------------服务-----------------------------------
   // auto set_slow_mode_service_callback =
@@ -297,12 +280,8 @@ controller_interface::CallbackReturn LegController::on_configure(
   // // ------------------------------------------------------------------------------------------------
 
   // 发布者用于发布参考轨迹进行绘图
-  trajectry_robot_state_pub_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/trajectry_robot_state", 10);
-  grf_array_pub_ = get_node()->create_publisher<quad_msgs::msg::GRFArray>("~/grf_array", 10);
-  // 发布机器人状态
-  // robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", 10
-  // 创建一个发布者
-  robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", 10);
+  trajectry_robot_state_pub_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/trajectry_robot_state", 1);
+  grf_array_pub_ = get_node()->create_publisher<quad_msgs::msg::GRFArray>("~/grf_array", 1); 
 
   // try
   // {
@@ -311,9 +290,6 @@ controller_interface::CallbackReturn LegController::on_configure(
   //   // 创建一个实时发布者
   //   // robot_s_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", rclcpp::SystemDefaultsQoS());
   //   // robot_state_publisher_ = std::make_unique<RobotStatePublisher>(robot_s_publisher_);
-
-    
-
   // }
   // catch (const std::exception & e)
   // {
@@ -358,7 +334,7 @@ controller_interface::CallbackReturn LegController::on_activate(
 
   imu_state_interface_.clear();
   foot_state_interface_.clear();
-
+  // filter_thread_running_ = true; // start the filter thread
   // assign command interfaces
   for (auto& interface : command_interfaces_)
   {
@@ -548,35 +524,38 @@ controller_interface::CallbackReturn LegController::on_activate(
 controller_interface::return_type LegController::update(
   const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/)
 {
-  if (/*robot_model_ == nullptr ||*/filter_estimator_ == nullptr)
-  {
-    return controller_interface::return_type::OK;
-  }
+  // if (/*robot_model_ == nullptr ||*/filter_estimator_ == nullptr)
+  // {
+  //   return controller_interface::return_type::OK;
+  // }
+  // std::lock_guard<std::mutex> lock(data_mutex_);
+  // auto start = std::chrono::high_resolution_clock::now();
   
-  // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
+  // // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
   recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
   // 更新RobotState消息：last_robot_state_msg_
   filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+  // Publish state
   robot_state_publisher_->publish(last_robot_state_msg_);
 
-  if (control_mode_ == ControlMode::INVALID)
-  { // 阻尼模式
-    percent_ = 0;
-    // is_nmpc = false;
-    for (int i = 0; i < params_.joints.size(); ++i)
-    {
-      joint_position_command_interface_[i].get().set_value(0);
-      joint_velocity_command_interface_[i].get().set_value(0);
-      joint_torque_command_interface_[i].get().set_value(0);
-      joint_kp_command_interface_[i].get().set_value(0);
-      joint_kd_command_interface_[i].get().set_value(1);
-    }
-  } 
-  else if (control_mode_ == ControlMode::FIXSTAND)
+  // 更新控制量并发布
+  switch (control_mode_)
   {
-    // legcontroller 更新：leg_command_array_msg_，grf_array_msg_
-    if (leg_controller_->computeLegCommandArray(last_robot_state_msg_, 
-          leg_command_array_msg_, grf_array_msg_) == false)
+    case ControlMode::INVALID: // 阻尼模式
+    {
+      percent_ = 0;
+      // is_nmpc = false;
+      for (int i = 0; i < params_.joints.size(); ++i)
+      {
+        joint_position_command_interface_[i].get().set_value(0);
+        joint_velocity_command_interface_[i].get().set_value(0);
+        joint_torque_command_interface_[i].get().set_value(0);
+        joint_kp_command_interface_[i].get().set_value(0);
+        joint_kd_command_interface_[i].get().set_value(1);
+      }
+      break;
+    }
+    case ControlMode::FIXSTAND: // 固定站立模式
     {
       percent_ += 1.0 / 600.0;
       phase = std::tanh(percent_);
@@ -588,14 +567,29 @@ controller_interface::return_type LegController::update(
         joint_kp_command_interface_[i].get().set_value(phase * 60.0 + (1 - phase) * 20.0);
         joint_kd_command_interface_[i].get().set_value(3.5);
       }
-      // RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray failed");
-    } 
-    else
+      break;
+    }
+    case ControlMode::FIXDOWN: // 固定下蹲模式
     {
+      percent_ = 0;
+      // is_nmpc = false;
+      for (int i = 0; i < params_.joints.size(); ++i)
+      {
+        joint_position_command_interface_[i].get().set_value(down_pos[i]);
+        joint_velocity_command_interface_[i].get().set_value(0);
+        joint_torque_command_interface_[i].get().set_value(0);
+        joint_kp_command_interface_[i].get().set_value(5);
+        joint_kd_command_interface_[i].get().set_value(1.5);
+      }
+      break;
+    }
+    case ControlMode::READY:
+    {
+      // legcontroller 更新：leg_command_array_msg_，grf_array_msg_
+      if (leg_controller_->computeLegCommandArray(last_robot_state_msg_, leg_command_array_msg_, grf_array_msg_) == true)
+      {
         percent_ = 0;
         // is_nmpc = true;
-        // 写入local_planner的电机指令
-        write_command_msg(leg_command_array_msg_);
         if (InverseDynamicsController *p = dynamic_cast<InverseDynamicsController *>(leg_controller_.get())) 
         {
           // 发送参考轨迹状态：
@@ -604,28 +598,23 @@ controller_interface::return_type LegController::update(
           trajectry_robot_state_pub_->publish(ref_state_msg_);
           grf_array_pub_->publish(grf_array_msg_);
         }
-        // RCLCPP_INFO(get_node()->get_logger(), "computeLegCommandArray successful");
+        // 写入local_planner的电机指令
+        write_command_msg(leg_command_array_msg_);
+      }
+      break;
     }
-  }
-  else if (control_mode_ == ControlMode::FIXDOWN)
-  {
-    percent_ = 0;
-    // is_nmpc = false;
-    for (int i = 0; i < params_.joints.size(); ++i)
-    {
-      joint_position_command_interface_[i].get().set_value(down_pos[i]);
-      joint_velocity_command_interface_[i].get().set_value(0);
-      joint_torque_command_interface_[i].get().set_value(0);
-      joint_kp_command_interface_[i].get().set_value(5);
-      joint_kd_command_interface_[i].get().set_value(1.5);
-    }
-  } else
-  {
-    RCLCPP_ERROR(get_node()->get_logger(), "Invalid control model");
+    default:
+      RCLCPP_ERROR(get_node()->get_logger(), "Invalid control model");
+      break;
   }
 
-  
+  // // 检验是否超出更新频率
+  // auto end = std::chrono::high_resolution_clock::now();
+  // double duration_ms = std::chrono::duration<double, std::milli>(end - start).count();
 
+  // if (duration_ms > (1.0/params_.update_rate)) { // 实际update的更新时间
+  //   RCLCPP_WARN(get_node()->get_logger(), "Update loop overran: %.2f ms", duration_ms);
+  // }
   return controller_interface::return_type::OK;
 }
 
@@ -693,23 +682,48 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
           // RCLCPP_INFO(get_node()->get_logger(), "foot force %d: %f", i, footforce);
           contact_msg_.leg_contacts[i].header.stamp = now;
           contact_msg_.leg_contacts[i].contact_forces = footforce;
-          if (footforce > 0) // 根据宇树传感器读数确定为16
+          double contact_offset    = 5.0;   // 举例：小于等于 5N 时认为 0
+          double contact_threshold = 35.0;  // 举例：大于等于 35N 时认为 1
+          if (footforce <= contact_offset)
+          {
+            contact_msg_.leg_contacts[i].contact_state = false;
+            contact_msg_.leg_contacts[i].contact_prob = 0.0;
+          } else if (footforce >= contact_threshold) 
           {
             contact_msg_.leg_contacts[i].contact_state = true; // 足端接触
-            contact_msg_.leg_contacts[i].contact_prob = 1.0;  // Todo:待修改，根据波形计算
-          }
-          else
+            contact_msg_.leg_contacts[i].contact_prob = 1.0;
+          } else
           {
-            contact_msg_.leg_contacts[i].contact_state = false; // 足端未接触
-            contact_msg_.leg_contacts[i].contact_prob = 0.0;  // Todo:待修改
+            contact_msg_.leg_contacts[i].contact_state = true; // 足端接触
+            contact_msg_.leg_contacts[i].contact_prob = (footforce - contact_offset) / (contact_threshold - contact_offset);
           }
+          // if (footforce > 0) // 根据宇树传感器读数确定为16
+          // {
+          //   contact_msg_.leg_contacts[i].contact_state = true; // 足端接触
+          //   contact_msg_.leg_contacts[i].contact_prob = 1.0;  // Todo:待修改，根据波形计算
+          // }
+          // else
+          // {
+          //   contact_msg_.leg_contacts[i].contact_state = false; // 足端未接触
+          //   contact_msg_.leg_contacts[i].contact_prob = 0.0;  // Todo:待修改
+          // }
         }
-  // } else {
-  //     RCLCPP_WARN(get_node()->get_logger(), "Received empty sensor messages.");
-  //     return;
-  // }
   
 }
+
+// void LegController::processStateAndFiltering()
+// {
+//   // while (filter_thread_running_) {
+//   //   // 这里进行滤波处理
+//   //   // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
+//   //   std::lock_guard<std::mutex> lock(data_mutex_);
+//   //   recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+//   //   // 更新RobotState消息：last_robot_state_msg_
+//   //   filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+//   //   std::this_thread::sleep_for(std::chrono::milliseconds(8));  // 每次处理等待 2 毫秒，达到 500Hz
+
+//   // }
+// }
 
 
 void LegController::write_motor_command_msg(double* pos_setpoint, double* vel_setpoint, double* ff,
@@ -750,6 +764,11 @@ controller_interface::CallbackReturn LegController::on_deactivate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
   release_interfaces();
+  // // 停止滤波线程
+  // filter_thread_running_ = false;
+  // if (filter_thread_.joinable()) {
+  //     filter_thread_.join(); // 等待滤波线程结束
+  // }
   return controller_interface::CallbackReturn::SUCCESS;
 }
 

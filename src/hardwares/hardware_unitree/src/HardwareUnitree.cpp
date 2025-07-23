@@ -27,7 +27,7 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Hardwa
 
     imu_states_.assign(10, 0);
     foot_force_.assign(4, 0);
-    high_states_.assign(6, 0);
+    // high_states_.assign(6, 0);
 
 
     for (const auto &joint: info_.joints) {
@@ -72,15 +72,15 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Hardwa
         1);
     initLowCmd();
 
-    high_state_subscriber_ =
-        std::make_shared<ChannelSubscriber<unitree_go::msg::dds_::SportModeState_>>(
-            TOPIC_HIGHSTATE);
-    high_state_subscriber_->InitChannel(
-        [this](auto&& PH1)
-        {
-            highStateMessageHandle(std::forward<decltype(PH1)>(PH1));
-        },
-        1);
+    // high_state_subscriber_ =
+    //     std::make_shared<ChannelSubscriber<unitree_go::msg::dds_::SportModeState_>>(
+    //         TOPIC_HIGHSTATE);
+    // high_state_subscriber_->InitChannel(
+    //     [this](auto&& PH1)
+    //     {
+    //         highStateMessageHandle(std::forward<decltype(PH1)>(PH1));
+    //     },
+    //     1);
 
 
     return SystemInterface::on_init(info);
@@ -121,15 +121,15 @@ std::vector<hardware_interface::StateInterface> HardwareUnitree::export_state_in
     }
 
     // export odometer state interface
-    if (info_.sensors.size() > 2)
-    {
-        // export high state interface
-        for (uint i = 0; i < info_.sensors[2].state_interfaces.size(); i++)
-        {
-            state_interfaces.emplace_back(
-                info_.sensors[2].name, info_.sensors[2].state_interfaces[i].name, &high_states_[i]);
-        }
-    }
+    // if (info_.sensors.size() > 2)
+    // {
+    //     // export high state interface
+    //     for (uint i = 0; i < info_.sensors[2].state_interfaces.size(); i++)
+    //     {
+    //         state_interfaces.emplace_back(
+    //             info_.sensors[2].name, info_.sensors[2].state_interfaces[i].name, &high_states_[i]);
+    //     }
+    // }
 
     return state_interfaces;
 }
@@ -189,13 +189,13 @@ return_type HardwareUnitree::read(const rclcpp::Time & /*time*/, const rclcpp::D
                     foot_force_[3]);
     }
 
-    // high states
-    high_states_[0] = high_state_.position()[0];
-    high_states_[1] = high_state_.position()[1];
-    high_states_[2] = high_state_.position()[2];
-    high_states_[3] = high_state_.velocity()[0];
-    high_states_[4] = high_state_.velocity()[1];
-    high_states_[5] = high_state_.velocity()[2];
+    // // high states
+    // high_states_[0] = high_state_.position()[0];
+    // high_states_[1] = high_state_.position()[1];
+    // high_states_[2] = high_state_.position()[2];
+    // high_states_[3] = high_state_.velocity()[0];
+    // high_states_[4] = high_state_.velocity()[1];
+    // high_states_[5] = high_state_.velocity()[2];
 
     // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "high state: %f %f %f %f %f %f", high_states_[0], high_states_[1], high_states_[2],
     //             high_states_[3], high_states_[4], high_states_[5]);
@@ -241,10 +241,10 @@ void HardwareUnitree::lowStateMessageHandle(const void *messages) {
     low_state_ = *static_cast<const unitree_go::msg::dds_::LowState_ *>(messages);
 }
 
-void HardwareUnitree::highStateMessageHandle(const void* messages)
-{
-    high_state_ = *static_cast<const unitree_go::msg::dds_::SportModeState_*>(messages);
-}
+// void HardwareUnitree::highStateMessageHandle(const void* messages)
+// {
+//     high_state_ = *static_cast<const unitree_go::msg::dds_::SportModeState_*>(messages);
+// }
 
 #include "pluginlib/class_list_macros.hpp"
 

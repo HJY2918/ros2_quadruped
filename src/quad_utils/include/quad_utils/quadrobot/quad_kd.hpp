@@ -235,13 +235,13 @@ public:
     void get_footJacobiansBodyAngVel(MatMN<double, 12, nv> jacobian,
                             const VecM<double, nq>& q_data);     
                             
-     /** 
-    * @brief: Get all end-effector Jacobians
-    * @param[out] jacobian: (update) Jacobian for all foot(位置雅可比)
-    * @param[in] q_data: (input) state vector
-    */
-    void get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
-                            const VecM<double, nq>& q_data); 
+    //  /** 
+    // * @brief: Get all end-effector Jacobians
+    // * @param[out] jacobian: (update) Jacobian for all foot(位置雅可比)
+    // * @param[in] q_data: (input) state vector
+    // */
+    // void get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
+    //                         const VecM<double, nq>& q_data); 
     
 
     /** 

@@ -19,25 +19,32 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
 
   double period = 0.54, dt = 0.03;
   orientation_subsample_interval_ = int(period / dt);
+  
+  auto qos = rclcpp::QoS(10)
+  .reliable()
+  .keep_last(1)
+  .deadline(std::chrono::milliseconds(10))
+  .liveliness(rclcpp::LivelinessPolicy::Automatic)
+  .liveliness_lease_duration(std::chrono::milliseconds(100));
 
   // 订阅者
-  local_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>("/local_planner/robot_plan", 10,
+  local_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>("/local_planner/robot_plan", 1,
     std::bind(&RVizInterface::robotPlanCallback, this, std::placeholders::_1)); 
 
-  grf_sub_ = nh_->create_subscription<quad_msgs::msg::GRFArray>("/leg_controller/grf_array", 10, 
+  grf_sub_ = nh_->create_subscription<quad_msgs::msg::GRFArray>("/leg_controller/grf_array", 1, 
     std::bind(&RVizInterface::grfCallback, this, std::placeholders::_1)); // 规划的地面反作用力
 
-  foot_plan_discrete_sub_ = nh_->create_subscription<quad_msgs::msg::MultiFootPlanDiscrete>("/local_planner/foot_plan_discrete", 10, 
+  foot_plan_discrete_sub_ = nh_->create_subscription<quad_msgs::msg::MultiFootPlanDiscrete>("/local_planner/foot_plan_discrete", 1, 
     std::bind(&RVizInterface::footPlanDiscreteCallback, this, std::placeholders::_1));
 
-  foot_plan_continuous_sub_ = nh_->create_subscription<quad_msgs::msg::MultiFootPlanContinuous>("/local_planner/foot_plan_continuous", 10,
+  foot_plan_continuous_sub_ = nh_->create_subscription<quad_msgs::msg::MultiFootPlanContinuous>("/local_planner/foot_plan_continuous", 1,
     std::bind(&RVizInterface::footPlanContinuousCallback, this, std::placeholders::_1));
 
   // 订阅
-  state_estimate_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/robot_state_topic", 10, 
+  state_estimate_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/robot_state_topic", qos, 
     std::bind(&RVizInterface::robotStateEstimateCallback, this, std::placeholders::_1)); // 估计的机器人状态，看成是真值
 
-  trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/trajectry_robot_state", 10, 
+  trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/trajectry_robot_state", 1, 
     std::bind(&RVizInterface::robotStateTrajectoryCallback, this, std::placeholders::_1)); // 规划的机器人状态
   
     // 发布者,发给RIVZ显示

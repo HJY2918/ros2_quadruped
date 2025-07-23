@@ -7,7 +7,7 @@ void LocalFootstepPlanner::setTemporalParams(
     const std::vector<double> &duty_cycles,
     const std::vector<double> &phase_offsets) {
   dt_ = dt;
-  period_ = period;
+  period_ = period; // 0.54/0.03 = 18
   horizon_length_ = horizon_length;
   duty_cycles_ = duty_cycles;
   phase_offsets_ = phase_offsets;
@@ -358,7 +358,7 @@ void LocalFootstepPlanner::computeFootPlan(
       // Determine the foot state at this index
       if (!isContact(contact_schedule, i, j) ||
           (i != 0 && isNewContact(contact_schedule, i, j))) {
-        // In swing (or new contact, we compute acceleration for interplation in inverse dynamics)
+        // In swing (or new contact, we compute acceleration for interplation in inverse dynamics) 计算摆动脚的加速度，脚的逆动力学中可用
         if (isNewLiftoff(contact_schedule, i, j)) {
           // Set the indices and data for liftoff
           i_liftoff = i;
@@ -538,10 +538,6 @@ void LocalFootstepPlanner::loadFootPlanMsgs(
           rclcpp::Time base_time(foot_plan_continuous_msg.header.stamp);
           rclcpp::Time new_time = base_time + d1 + d2;
           foot_plan_continuous_msg.states[i].header.stamp = new_time;
-          // foot_plan_continuous_msg.states[i].header.stamp =
-          //     foot_plan_continuous_msg.header.stamp +
-          //     rclcpp::Duration(first_element_duration) +
-          //     rclcpp::Duration((i - 1) * dt_);
         }
         foot_plan_continuous_msg.states[i].traj_index = current_plan_index + i;
       }
@@ -773,7 +769,7 @@ double LocalFootstepPlanner::computeSwingApex(
   quadKD_->worldToNominalHipFKWorldFrame(leg_idx, body_plan.segment(0, 3),
                                       body_plan.segment(3, 3), nominal_hip_pos_world);
   double hip_height = nominal_hip_pos_world(2); // 髋关节高度
-  double max_extension = 0.1; // 最大伸展距离,足底不能超过这个值
+  double max_extension = 0.2; 
 
   // Compute swing apex，摆动顶点，即足底离地面的最大高度
   double swing_apex =
