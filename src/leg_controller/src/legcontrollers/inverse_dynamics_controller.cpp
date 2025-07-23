@@ -6,7 +6,7 @@ bool InverseDynamicsController::computeLegCommandArray(
     const quad_msgs::msg::RobotState &robot_state_msg,
     quad_msgs::msg::LegCommandArray &leg_command_array_msg,
     quad_msgs::msg::GRFArray &grf_array_msg) {
-    rclcpp::Duration time_diff =  rclcpp::Clock(RCL_ROS_TIME).now() - last_local_plan_msg_->header.stamp;
+    rclcpp::Duration time_diff =  clock.now() - last_local_plan_msg_->header.stamp;
     if ((last_local_plan_msg_ == NULL) || (time_diff.seconds() >= 0.1)) 
     {
         // RCLCPP_ERROR(rclcpp::get_logger("rclcpp"), "ID node didn't receive a valid local plan message, or the message is too old!");
@@ -33,14 +33,14 @@ bool InverseDynamicsController::computeLegCommandArray(
             tau_swing_leg_array(3 * num_feet_);
 
         rclcpp::Time state_timestamp(last_local_plan_msg_->state_timestamp);
-        rclcpp::Time controlnow = rclcpp::Clock(RCL_ROS_TIME).now();
+        rclcpp::Time controlnow = clock.now();
         time_diff =  controlnow - state_timestamp;
         double t_now = time_diff.seconds();  // Use time of state - RECOMMENDED
 
         rclcpp::Time t_begin = last_local_plan_msg_->states.front().header.stamp;
 
         RCLCPP_INFO(rclcpp::get_logger("legcontroller"), "now() =%f, state_timestamp = %f, t_begin = %f, t_now = %f", controlnow, state_timestamp, t_begin, t_now);
-        RCLCPP_INFO(rclcpp::get_logger("legcontroller"), "now() =%f", rclcpp::Clock(RCL_ROS_TIME).now());
+        RCLCPP_INFO(rclcpp::get_logger("legcontroller"), "now() =%f", clock.now());
         
         rclcpp::Time t_end = last_local_plan_msg_->states.back().header.stamp;
         time_diff =  t_end - t_begin;

@@ -5,9 +5,7 @@
 #include <quad_msgs/msg/leg_command_array.hpp> // 引入腿部命令数组消息
 #include <quad_msgs/msg/grf_array.hpp> // 引入地面反作用力数组消息
 #include <quad_msgs/msg/robot_state.hpp> // 引入机器人状态消息
-
-#include <quad_utils/quadrobot/quad_kd.hpp>
-
+#include <quad_utils/quadrobot/quad_kd.hpp> 
 #include "realtime_tools/realtime_buffer.hpp"
 #include <quad_utils/mathtools/math_utils.hpp>
 #include <quad_utils/mathtools/math_types.hpp>
@@ -76,6 +74,7 @@ public:
 protected:
     /// Number of feet
     const int num_feet_ = 4;
+    rclcpp::Clock clock = rclcpp::Clock(RCL_ROS_TIME); // 时钟
 
     /// QUADKD class
     std::shared_ptr<quad_utils::QUADKD> quadKD_;

@@ -100,6 +100,7 @@ public:
   //   const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
 protected:
+  rclcpp::Clock clock = rclcpp::Clock(RCL_ROS_TIME); // 时钟
   std::shared_ptr<::LegController::ParamListener> param_listener_;
   ::LegController::Params params_;
 

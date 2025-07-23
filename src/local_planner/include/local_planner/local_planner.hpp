@@ -3,7 +3,6 @@
 
 #include <local_planner/local_footstep_planner.hpp>
 #include <rclcpp/rclcpp.hpp>
-
 #include <quad_msgs/msg/inputs.hpp>    // 引入用户输入消息
 // #include <nmpc_controller/nmpc_controller.hpp>
 #include <mpc_controllers/balance_controller.hpp>
@@ -30,6 +29,7 @@ public:
     void spin();
    
 private:
+    rclcpp::Clock clock = rclcpp::Clock(RCL_ROS_TIME); 
     rclcpp::Node::SharedPtr node;
 
     

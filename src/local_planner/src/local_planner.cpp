@@ -88,7 +88,7 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     // Initialize twist input variables
     cmd_vel_.resize(6);
     cmd_vel_.setZero();
-    initial_timestamp_ = rclcpp::Clock(RCL_ROS_TIME).now(); // 初始化时间戳
+    initial_timestamp_ = clock.now(); // 初始化时间戳
     first_plan_ = true;
 
     // Initialize stand pose
@@ -103,7 +103,9 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
 
     // Initialize the plan index
     current_plan_index_ = 0;
-    last_cmd_vel_msg_time_ = rclcpp::Time(0, 0, RCL_ROS_TIME);
+
+    last_cmd_vel_msg_time_ = clock.now();
+
     RCLCPP_INFO(node->get_logger(), "Local planner initialized successfully.");
 
     // // 创建定时器，每隔一定的时间触发一次回调函数
@@ -199,7 +201,7 @@ void LocalPlanner::initLocalFootstepPlanner() {
     double resolution = 0.2; // 0.2 meters per grid cell
     // Set the grid map's geometry
     terrain_grid_.setFrameId("map");
-    rclcpp::Time terrain_grid_timestamp = rclcpp::Clock(RCL_ROS_TIME).now();
+    rclcpp::Time terrain_grid_timestamp = clock.now();
     terrain_grid_.add("z_inpainted");
     terrain_grid_["z_inpainted"].setZero();  // 初始化为0，或者根据需求初始化为其他值
     terrain_grid_.add(obj_fun_layer);
@@ -259,7 +261,7 @@ void LocalPlanner::cmdVelCallback(
 
 
     // Update the last command velocity message time
-    last_cmd_vel_msg_time_ = rclcpp::Clock(RCL_ROS_TIME).now();
+    last_cmd_vel_msg_time_ = clock.now();
 }
 
 // -------------------------------获取body plan------------------------------------
@@ -277,7 +279,7 @@ void LocalPlanner::getReference()
 
         // 当使用遥控器输入时，我们想从一个完整的周期开始
         if (use_twist_input_) {
-            initial_timestamp_ = rclcpp::Clock(RCL_ROS_TIME).now() - rclcpp::Duration::from_seconds(1e-6);
+            initial_timestamp_ = clock.now() - rclcpp::Duration::from_seconds(1e-6);
         }
     }
 
@@ -311,7 +313,7 @@ void LocalPlanner::getReference()
     if (use_twist_input_) {
         // Use twist planner
         // Check that we have recent twist data, otherwise set cmd_vel to zero
-        rclcpp::Time time_now = rclcpp::Clock(RCL_ROS_TIME).now();
+        rclcpp::Time time_now = clock.now();
         rclcpp::Duration time_elapsed_since_msg = time_now  - last_cmd_vel_msg_time_;
         if (time_elapsed_since_msg.seconds() > last_cmd_vel_msg_time_max_) {
             cmd_vel_.setZero();
@@ -681,7 +683,7 @@ void LocalPlanner::publishLocalPlan() {
     // RCLCPP_INFO(node->get_logger(), "Publishing local plan");
     // Update timestamps to reflect when these messages were published
     local_plan_msg.state_timestamp = current_state_timestamp_;
-    auto t_publish = rclcpp::Clock(RCL_ROS_TIME).now();
+    auto t_publish = clock.now();
     local_plan_msg.header.stamp = t_publish;
     future_footholds_msg.header.stamp = t_publish;
     foot_plan_msg.header.stamp = t_publish;
@@ -722,7 +724,7 @@ void LocalPlanner::publishLocalPlan() {
 
 //         // 当使用遥控器输入时，我们想从一个完整的周期开始
 //         if (use_twist_input_) {
-//             initial_timestamp_ = rclcpp::Clock(RCL_ROS_TIME).now() - rclcpp::Duration::from_seconds(1e-6);
+//             initial_timestamp_ = clock.now() - rclcpp::Duration::from_seconds(1e-6);
 //         }
 //     }
 
@@ -763,7 +765,7 @@ void LocalPlanner::publishLocalPlan() {
 //         // Check that we have recent twist data, otherwise set cmd_vel to zero
 //         // RCLCPP_INFO(node->get_logger(), "Waiting for full period to start4");
 //         // RCLCPP_INFO(node->get_logger(), "last_cmd_vel_msg_time_ = %f", last_cmd_vel_msg_time_.seconds());
-//         rclcpp::Time time_now = rclcpp::Clock(RCL_ROS_TIME).now();
+//         rclcpp::Time time_now = clock.now();
 //         // RCLCPP_INFO(node->get_logger(), "time_now = %f", (time_now).seconds());
 //         rclcpp::Duration time_elapsed_since_msg = time_now  - last_cmd_vel_msg_time_;
 //         // RCLCPP_INFO(node->get_logger(), "Waiting for full period to start5");

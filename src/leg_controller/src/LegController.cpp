@@ -208,7 +208,7 @@ controller_interface::CallbackReturn LegController::on_configure(
   last_joint_state_msg_.effort.resize(12);
   last_contact_msg_.leg_contacts.resize(4);
   last_robot_state_msg_.feet.feet.resize(4);
-  last_robot_state_msg_.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
+  last_robot_state_msg_.header.stamp = clock.now();
 
   leg_command_array_msg_.leg_commands.resize(4);
   leg_command_array_msg_.leg_commands[0].motor_commands.resize(3);
@@ -250,7 +250,7 @@ controller_interface::CallbackReturn LegController::on_configure(
       //   RCLCPP_ERROR(get_node()->get_logger(), "Received an empty RobotPlan message. Ignoring.");
       // }
       last_local_plan_msg_ = msg;
-      leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, rclcpp::Clock(RCL_ROS_TIME).now());
+      leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, clock.now());
       control_mode_ = ControlMode::READY; // 接收到轨迹后，进入READY状态
       
     });
@@ -396,10 +396,10 @@ controller_interface::CallbackReturn LegController::on_activate(
 //   // 检查消息是否为空
 //   if (last_local_plan_msg_ != nullptr) {
 //       // 如果消息不为空，更新局部规划消息
-//       // leg_controller_->updateLocalPlanMsg(*last_local_plan_msg, rclcpp::Clock(RCL_ROS_TIME).now());
+//       // leg_controller_->updateLocalPlanMsg(*last_local_plan_msg, clock.now());
 //       try {
 //         // 更新局部规划消息
-//         leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, rclcpp::Clock(RCL_ROS_TIME).now());
+//         leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, clock.now());
 //         // RCLCPP_INFO(get_node()->get_logger(), "Successfully updated RobotPlan message.");
 //       } catch (const std::exception& e) {
 //         RCLCPP_ERROR(get_node()->get_logger(), "Error updating RobotPlan message: %s", e.what());
@@ -651,7 +651,7 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
                     quad_msgs::msg::ContactMode& contact_msg_)
 {
   // if (!joint_state_msg.position.empty()) {
-        rclcpp::Time now = rclcpp::Clock(RCL_ROS_TIME).now();
+        rclcpp::Time now = clock.now();
         joint_state_msg.header.stamp = now;
         imu_msg.header.stamp = now;
         contact_msg_.header.stamp = now;
