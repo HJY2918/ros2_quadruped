@@ -21,7 +21,7 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
   orientation_subsample_interval_ = int(period / dt);
   
   auto qos = rclcpp::QoS(10)
-  .reliable()
+  .best_effort()
   .keep_last(1)
   .deadline(std::chrono::milliseconds(10))
   .liveliness(rclcpp::LivelinessPolicy::Automatic)

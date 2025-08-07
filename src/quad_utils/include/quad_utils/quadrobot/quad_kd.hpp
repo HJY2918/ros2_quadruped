@@ -20,6 +20,7 @@
 #include <tf2/LinearMath/Quaternion.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <chrono> // 计算时间
+#include <quad_utils/functiontimer/function_timer.hpp>
 
 #include <pinocchio/fwd.hpp>
 #include "pinocchio/algorithm/rnea-derivatives.hpp"
@@ -163,7 +164,7 @@ public:
             mass_ += inertia.mass();
         }
 
-        printModelInfo();
+        // printModelInfo();
         // dv_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
         // da_dv_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
@@ -232,7 +233,7 @@ public:
     * @param[out] jacobian: (update) Jacobian for all foot(位置雅可比)
     * @param[in] q_data: (input) state vector
     */
-    void get_footJacobiansBodyAngVel(MatMN<double, 12, nv> jacobian,
+    void get_footJacobiansBodyAngVel(MatMN<double, 12, nv> &jacobian,
                             const VecM<double, nq>& q_data);     
                             
     //  /** 

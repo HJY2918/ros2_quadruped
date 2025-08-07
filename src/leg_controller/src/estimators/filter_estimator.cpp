@@ -172,7 +172,8 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     sensor_msgs::msg::Imu& last_imu_msg_, 
     quad_msgs::msg::ContactMode& last_contact_msg_)
 {
-
+    
+    
     // 获取当前时间
     rclcpp::Time state_timestamp = rclcpp::Clock(RCL_ROS_TIME).now();
     // -------------------------------更新RobotState------------------------------------------
@@ -201,10 +202,12 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     VecM<double, 3> EE_pos[4];
     VecM<double, 3> EE_vel[4];
 
+    
     quadKD_->get_foot2BPositions(EE_pos, x);
     quadKD_->get_foot2BVelocities(EE_vel, x);
     feet_h_.setZero();
-
+    
+    
     // Adjust the covariance based on foot contact and phase. 根据脚部接触和相位（contact_prob）调整协方差
     for (int i(0); i < 4; ++i) {
         if (last_contact_msg_.leg_contacts[i].contact_state == false) {
@@ -316,7 +319,7 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     quad_utils::fkRobotState(*quadKD_, last_robot_state_msg_);
     quad_utils::updateStateHeaders(last_robot_state_msg_, state_timestamp, "map", 0);
     // ---------------------------------------------------------------------------------------------------------------------------
-
+    
 
 }
 

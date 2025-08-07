@@ -11,7 +11,7 @@
 #include <sensor_msgs/msg/imu.hpp> // 引入IMU消息
 #include <quad_msgs/msg/robot_state.hpp>
 #include <quad_msgs/msg/contact_mode.hpp> // 引入接触模式消息
-
+#include <quad_utils/functiontimer/function_timer.hpp>
 
 class FilterEstimator
 {

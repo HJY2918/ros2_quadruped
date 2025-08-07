@@ -126,7 +126,7 @@ void ikRobotState(quad_utils::QUADKD &kinematics,
 
   // RCLCPP_INFO(rclcpp::get_logger("ikRobotState"), "IK computed3");
   // Compute jacobian
-  Eigen::MatrixXd jacobian = Eigen::MatrixXd::Zero(12, 18);
+  MatMN<double, 12, 18> jacobian;
   kinematics.get_footJacobiansBodyAngVel(jacobian, q_data);
 
   // Compute joint velocities

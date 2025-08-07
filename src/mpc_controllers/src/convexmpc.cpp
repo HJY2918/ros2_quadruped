@@ -26,7 +26,7 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
 
     // Qi_ << 80.0, 80.0, 1.0, 0.0, 0.0, 270.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
     // Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
-    Qi_ << 80.0, 80.0, 80.0, 200.0, 200.0, 270.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
+    Qi_ << 300.0, 300.0, 80.0, 40.0, 40.0, 500.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
     Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
     
     Qi_ = Qi_*alpha_;  // 权重矩阵
@@ -78,22 +78,27 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     Eigen::MatrixXd &foot_positions, Eigen::MatrixXd &foot_velocities, 
     Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
 {
-    state_traj = Eigen::MatrixXd::Zero(N_, 12);
+    // state_traj = Eigen::MatrixXd::Zero(N_, 12);
     control_traj = Eigen::MatrixXd::Zero(N_ - 1, 12);
 
-    state_traj.row(0) = initial_state.segment(0, 12).transpose();
-    VecM<double, 13> x_next;
-    x_next.segment<3>(0) = initial_state.segment<3>(3);
-    x_next.segment<3>(3) = initial_state.segment<3>(0);
-    x_next.segment<3>(6) = initial_state.segment<3>(9);
-    x_next.segment<3>(9) = initial_state.segment<3>(6);
-    x_next[12] = -9.81;
+    // state_traj.row(0) = initial_state.segment(0, 12).transpose();
+    state_traj.row(0) = ref_traj.row(0);
+    // VecM<double, 13> x_next;
+    // x_next.segment<3>(0) = initial_state.segment<3>(3);
+    // x_next.segment<3>(3) = initial_state.segment<3>(0);
+    // x_next.segment<3>(6) = initial_state.segment<3>(9);
+    // x_next.segment<3>(9) = initial_state.segment<3>(6);
+    // x_next[12] = -9.81;
     for (int i = 0; i < N_ - 1; ++i) {
-      x_next = Ad_ * x_next + Bd_ * F_;
-      state_traj.block(i + 1, 0, 1, 3) = x_next.segment<3>(3).transpose();
-      state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose();
-      state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose();
-      state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose();
+      // state_traj.row(i + 1) = state_traj.row(i);
+      state_traj.row(i + 1) = state_traj.row(i + 1);
+      // x_next = Ad_ * x_next + Bd_ * F_;
+      // state_traj.block(i + 1, 0, 1, 3) = x_next.segment<3>(3).transpose(); 
+      // 期望rpy = 0
+      // state_traj.block(i + 1, 0, 1, 2) = Vec2<double>(0, 0).transpose(); 
+      // state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose(); // 期望xyz = 期望轨迹
+      // state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose(); // 期望角速度
+      // state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose(); // 期望线速度
       control_traj.block(i, 0, 1, 12) = F_.transpose();
       for (int j = 0; j < 12; ++j) {
         F_[j] = x[12 * (i+1) + j]; 
@@ -121,12 +126,12 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
     if (plan_index_diff > 0) // 新的规划才需要计算MPC， 更新F
     {
         VecM<double,12> initial_state_vec = initial_state.segment(0, 12);
+        initial_state_vec.segment<2>(0) = initial_state_vec.segment<2>(0) - initial_state_vec.segment<2>(5) * (dt_ -  first_element_duration);
 
         // TODO  : 求解
         MatMN<double,3,4> feet_pos_2_body;
         RotMat<double> rot_matrix;
         RotMat<double> R_yaw;
-        Vec4<int> contact;
 
         for (int i = 0; i < 4; ++i) {
             feet_pos_2_body.col(i) = foot_positions_body.block(0, 3*i, 1, 3).transpose();
@@ -147,15 +152,7 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
             X_ref.segment<3>(9) = ref_traj.block(i, 6, 1, 3).transpose(); // 期望线速度
             X_ref[12] = -9.81;
         }
-        for (int i = 0; i < 4; ++i) {
-            if (contact_schedule.at(0).at(i) == 1) {
-                contact[i] = 1;
-            }
-            else {
-                contact[i] = 0;
-            }
-        }
-        calConstraints(contact); 
+        calConstraints(contact_schedule); 
 
         H_qpoases.resize(12 * N_, 12 * N_);
         H_qpoases.setZero();
@@ -249,12 +246,14 @@ void ConvexMPC::calAqpBqp()
 }
 
 
-void ConvexMPC::calConstraints(const Vec4<int>& contact)
+void ConvexMPC::calConstraints(const std::vector<std::vector<bool>> &contact_schedule)
 {
+
+
   int contactLegNum = 0;
   for (int i(0); i < 4; ++i)
   {
-    if (contact[i] == 1)
+    if (contact_schedule.at(0).at(i) == 1)
     {
       contactLegNum += 1;
     }
@@ -278,7 +277,7 @@ void ConvexMPC::calConstraints(const Vec4<int>& contact)
   int ciID = 0;
   for (int i(0); i < 4; ++i)
   {
-    if (contact[i] == 1)
+    if (contact_schedule.at(0).at(i) == 1)
     {  // 接触足,不等式约束
       CI.block(5 * ciID, 3 * i, 5, 3) = friction_mat_;
       ++ciID;

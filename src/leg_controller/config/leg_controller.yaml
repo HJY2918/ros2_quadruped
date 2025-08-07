@@ -37,8 +37,10 @@ leg_controller:
     # swing_kd: [2.0, 2.0, 2.0]
     swing_kp: [10.0, 10.0, 10.0]
     swing_kd: [3.0, 3.0, 3.0]
-    swing_kp_cart: [400.0, 400.0, 400.0] # N/m
-    swing_kd_cart: [10.0, 10.0, 10.0] # N/m
+    # swing_kp_cart: [400.0, 400.0, 400.0] # N/m
+    # swing_kd_cart: [10.0, 10.0, 10.0] # N/m
+    swing_kp_cart: [10.0, 10.0, 10.0] # N/m
+    swing_kd_cart: [1.0, 1.0, 1.0] # N/m
     # safety_kp: [0.0, 0.0, 0.0]
     # safety_kd: [2.0, 2.0, 2.0]
     # stand_joint_angles: [0.0, 0.76, 1.52]

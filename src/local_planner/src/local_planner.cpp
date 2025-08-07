@@ -33,7 +33,7 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     // qos.best_effort();
     // qos.durability_volatile();
     auto qos = rclcpp::QoS(10)
-    .reliable()
+    .best_effort()
     .keep_last(1)
     .deadline(std::chrono::milliseconds(10))
     .liveliness(rclcpp::LivelinessPolicy::Automatic)
@@ -68,6 +68,7 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     current_foot_velocities_world_ = Eigen::VectorXd::Zero(num_feet_ * 3);
     // Initialize body and foot position arrays (grf_plan horizon is one index shorter since control after last state is not in the horizon)
     ref_body_plan_ = Eigen::MatrixXd::Zero(N_, Nx_);
+    body_plan_ = Eigen::MatrixXd::Zero(N_, Nx_);
     ref_primitive_plan_ = Eigen::VectorXi::Zero(N_);
     ref_ground_height_ = Eigen::VectorXd::Zero(N_);
 
@@ -78,7 +79,7 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
 
     grf_plan_ = Eigen::MatrixXd::Zero(N_ - 1, 12);
     for (int i = 0; i < num_feet_; i++) {
-        grf_plan_.col(3 * i + 2).fill(15.097 * 9.81 / num_feet_); // 默认值 15.097 * 9.81 / num_feet_，15.097为Go2理想总重量
+        grf_plan_.col(3 * i + 2).fill(18.0 * 9.81 / num_feet_); // 默认值 15.097 * 9.81 / num_feet_，15.097为Go2理想总重量
     }
 
     // Initialize body and footstep planners
@@ -108,14 +109,6 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
 
     RCLCPP_INFO(node->get_logger(), "Local planner initialized successfully.");
 
-    // // 创建定时器，每隔一定的时间触发一次回调函数
-    // timer_ = node->create_wall_timer(
-    //     std::chrono::milliseconds(static_cast<int>(std::round(1000 / update_rate_))),  // 设置定时器的周期，单位为毫秒
-    //     std::bind(&LocalPlanner::timer_callback, this)  // 定时器回调
-    // // );
-
-    // RCLCPP_INFO(node->get_logger(), "Local planner initialized successfully2.");
-
 }
 
 
@@ -126,8 +119,7 @@ void LocalPlanner::spin() {
         rclcpp::spin_some(node);  // Equivalent to ros::spinOnce()
 
         // Wait until all required data has been received
-        if ((body_plan_msg_ == nullptr && !use_twist_input_) ||
-            robot_state_msg_ == nullptr) {
+        if (robot_state_msg_ == nullptr) {
             continue;
         }
 
@@ -150,9 +142,9 @@ void LocalPlanner::spin() {
 // TODO: 撰写NMPC控制器部分
 void LocalPlanner::initLocalBodyPlanner() {
     // Create nmpc wrapper class
-    // local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
+    local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
     // local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
-    local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+    // local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
 }
 
 void LocalPlanner::initLocalFootstepPlanner() {
@@ -282,6 +274,10 @@ void LocalPlanner::getReference()
             initial_timestamp_ = clock.now() - rclcpp::Duration::from_seconds(1e-6);
         }
     }
+    // // Make sure we use the most recent global plan timestamp for reference
+    // if (!use_twist_input_) {
+    //     initial_timestamp_ = body_plan_msg_->global_plan_timestamp;
+    // }
 
     // Tracking trajectory so enter run mode
     control_mode_ = static_cast<int>(LocalPlannerMode::STAND);
@@ -292,7 +288,7 @@ void LocalPlanner::getReference()
     quad_utils::getPlanIndex(initial_timestamp_, dt_, current_plan_index_,
                              first_element_duration_);
     plan_index_diff_ = current_plan_index_ - previous_plan_index; // 前一次规划到本次规划索引的差值
-    RCLCPP_INFO(node->get_logger(), "plan_index_diff_: %d", plan_index_diff_);
+    // RCLCPP_INFO(node->get_logger(), "plan_index_diff_: %d", plan_index_diff_);
 
     // Get the current body and foot positions into Eigen
     current_state_ = quad_utils::bodyStateMsgToEigen(robot_state_msg_->body);
@@ -408,39 +404,6 @@ void LocalPlanner::getReference()
         }
 
 
-    } 
-    else { // 不使用遥控器的情况 Use global plan
-        for (int i = 0; i < N_; i++) {
-            // 如果水平线超过了参考轨迹，只需保持最后一个状态即可
-            if (i + current_plan_index_ > body_plan_msg_->plan_indices.back()) {
-                ref_body_plan_.row(i) = quad_utils::bodyStateMsgToEigen(
-                    body_plan_msg_->states.back().body);
-                if (i < N_) {
-                    ref_primitive_plan_(i) =
-                        body_plan_msg_->primitive_ids.back();
-                }
-            } else {
-                ref_body_plan_.row(i) = quad_utils::bodyStateMsgToEigen(
-                    body_plan_msg_->states[i + current_plan_index_].body);
-                if (i < N_) {
-                    ref_primitive_plan_(i) =
-                        body_plan_msg_->primitive_ids[i + current_plan_index_];
-                }
-            }
-            // ref_ground_height_(i) = local_footstep_planner_->getTerrainHeight(
-            //     ref_body_plan_(i, 0), ref_body_plan_(i, 1));
-            // 只考虑平面
-            ref_ground_height_(i) = 0.0;
-        }
-        // ref_ground_height_(0) = local_footstep_planner_->getTerrainHeight(
-        //     current_state_(0), current_state_(1));
-        // 只考虑平面
-        ref_ground_height_(0) = 0.0;
-        // Stand if the plan has been tracked
-        if ((current_state_ - ref_body_plan_.bottomRows(1).transpose())
-                .norm() <= stand_pos_error_threshold_) {
-            control_mode_ = static_cast<int>(LocalPlannerMode::STAND);
-        }
     } // endif
 
     //--------------------------------------------------------------------
@@ -462,20 +425,21 @@ void LocalPlanner::getReference()
         // Only shift the foot position if it's a solve for a new plan index
         // 仅在为新的规划索引求解时才移动足端位置
         if (plan_index_diff_ > 0) {
-            body_plan_.topRows(N_ - 1) = body_plan_.bottomRows(N_ - 1); // 上移一个索引
-            grf_plan_.topRows(N_ - 2) = grf_plan_.bottomRows(N_ - 2);   // 上移一个索引
+            body_plan_.topRows(N_ - 1) = body_plan_.bottomRows(N_ - 1);
+            grf_plan_.topRows(N_ - 2) = grf_plan_.bottomRows(N_ - 2);
+
             foot_positions_body_.topRows(N_ - 1) =
-                foot_positions_body_.bottomRows(N_ - 1); // 上移一个索引
+                foot_positions_body_.bottomRows(N_ - 1);
             foot_positions_world_.topRows(N_ - 1) =
-                foot_positions_world_.bottomRows(N_ - 1); // 上移一个索引
-            // body_plan_.topRows(N_ - plan_index_diff_) = body_plan_.bottomRows(N_ - plan_index_diff_); // 上移plan_index_diff_个索引
-            // grf_plan_.topRows(N_ - plan_index_diff_ - 1) = grf_plan_.bottomRows(N_ - plan_index_diff_ - 1);   // 上移plan_index_diff_个索引
-            // foot_positions_body_.topRows(N_ - plan_index_diff_) =
-            //     foot_positions_body_.bottomRows(N_ - plan_index_diff_); // 上移plan_index_diff_个索引
-            // foot_positions_world_.topRows(N_ - plan_index_diff_) =
-            //     foot_positions_world_.bottomRows(N_ - plan_index_diff_); // 上移plan_index_diff_个索引   
+                foot_positions_world_.bottomRows(N_ - 1);
         }
     }
+    
+    // for (int i = 0; i < N_; i++) {
+    //     body_plan_.row(i) = ref_body_plan_.row(i); // 使用参考轨迹进行初始化
+    //     foot_positions_body_.row(i) = current_foot_positions_body_;
+    //     foot_positions_world_.row(i) = current_foot_positions_world_;
+    // }
 
     // Unwrap yaw to avoid discontinuity at -pi to pi 
     // 避免偏航角 -pi 至 pi 处的不连续性
@@ -524,7 +488,7 @@ bool LocalPlanner::computeLocalPlan()
         contact_schedule_);
     
     // Compute the new footholds if we have a valid existing plan (i.e. if grf_plan is filled)
-    // [out]: foot_positions_world_, foot_velocities_world_, foot_accelerations_world_ 
+    // [out]: past_footholds_msg_, foot_positions_world_, foot_velocities_world_, foot_accelerations_world_ 
     local_footstep_planner_->computeFootPlan(
         current_plan_index_, contact_schedule_, body_plan_, grf_plan_,
         ref_body_plan_, current_foot_positions_world_,

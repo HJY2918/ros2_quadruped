@@ -230,7 +230,7 @@ controller_interface::CallbackReturn LegController::on_configure(
   
   // topics QoS 实时性要求高的消息用这个QoS
   auto qos = rclcpp::QoS(10)
-  .reliable()
+  .best_effort()
   .keep_last(1)
   .deadline(std::chrono::milliseconds(10))
   .liveliness(rclcpp::LivelinessPolicy::Automatic)
@@ -529,12 +529,16 @@ controller_interface::return_type LegController::update(
   //   return controller_interface::return_type::OK;
   // }
   // std::lock_guard<std::mutex> lock(data_mutex_);
-  // auto start = std::chrono::high_resolution_clock::now();
+
+  // Start the timer 开始计时
+    // quad_utils::FunctionTimer timer(__FUNCTION__);
   
   // // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
   recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+
   // 更新RobotState消息：last_robot_state_msg_
   filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+
   // Publish state
   robot_state_publisher_->publish(last_robot_state_msg_);
 
@@ -608,13 +612,9 @@ controller_interface::return_type LegController::update(
       break;
   }
 
-  // // 检验是否超出更新频率
-  // auto end = std::chrono::high_resolution_clock::now();
-  // double duration_ms = std::chrono::duration<double, std::milli>(end - start).count();
+  // double compute_time_ = 1000.0 * timer.reportSilent();
+  // RCLCPP_WARN(rclcpp::get_logger("estimation"), "Update : %.2f ms", compute_time_);
 
-  // if (duration_ms > (1.0/params_.update_rate)) { // 实际update的更新时间
-  //   RCLCPP_WARN(get_node()->get_logger(), "Update loop overran: %.2f ms", duration_ms);
-  // }
   return controller_interface::return_type::OK;
 }
 

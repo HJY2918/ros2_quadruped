@@ -51,6 +51,8 @@
 #include <cmath>
 #include <eigen3/Eigen/Eigen>
 
+#include <quad_utils/functiontimer/function_timer.hpp>
+
 #define MATH_PI 3.141592
 
 namespace leg_controller

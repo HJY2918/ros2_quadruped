@@ -37,7 +37,7 @@ private:
     void calMatrixAcBc(const MatMN<double,3,4> &feet_pos_2_body, const RotMat<double> &R_yaw, const RotMat<double> &rot_matrix);
 
 
-    void calConstraints(const Vec4<int> &contact);
+    void calConstraints(const std::vector<std::vector<bool>> &contact_schedule);
 
     void Continuous2Discrete(); // 离散化
 

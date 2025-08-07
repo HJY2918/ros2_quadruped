@@ -5,215 +5,7 @@
 namespace quad_utils
 {
 
-// template <typename T>
-// void QUADKD<double>::dynamics(
-//     StateType &xnext, OutputType &y,
-//     StateType &x, ContrlType &u, float t,
-//     CtactStatusType &contact, const double &dt)
-// {
-//     (void)(t);
-//     dynamics_continuousTime(xnext, y, x, u, contact);
 
-//     // Update next state with Forward Euler
-//     xnext.head<nq>() = q + v * dt;
-//     xnext.tail<nv>() = v + qdd * dt;    
-
-// }
-
-// void QUADKD<double>::dynamics_continuousTime(
-//     StateType &xdot, OutputType &y,
-//     StateType &x, ContrlType &u, CtactStatusType &contact)
-// {
-//     // Update state variables
-//     q = x.head<nq>();
-//     v = x.tail<nv>();
-//     tau = SelectionMat * u;
-
-//     // Update contacts
-//     updateContactFrameIds(contact);
-
-//     // Run KKT dynamics
-//     KKTContactDynamics();
-
-//     // Update xdot
-//     xdot.head<nq>() = v;
-//     xdot.tail<nv>() = qdd;
-
-//     // Update contact force
-//     y = GRF;
-
-// }
-
-
-// void QUADKD<double>::dynamics_partial(
-//     StateMapType &A, ContrlMapType &B, OutputMapType &C, DirectMapType &D,
-//     StateType &x, ContrlType &u, float t,
-//     CtactStatusType &contact, const double &dt)
-// {
-//     (void)(t);
-//     dynamics_partial_continuousTime(A, B, C, D, x, u, contact);
-
-//     // Update A matrix with Forward Euler
-//     A = Ac_ * dt + StateMapType::Identity();    
-//     B *= dt;
-// }
-
-
-// void QUADKD<double>::dynamics_partial_continuousTime(
-//     StateMapType &Ac, ContrlMapType &Bc, OutputMapType &C, DirectMapType &D,
-//     StateType &x, ContrlType &u,
-//     CtactStatusType &contact)
-// {
-//     // Update q, v
-//     q << x.head<nq>(); // x,y,z, yaw, pitch roll, joint angles
-//     v << x.tail<nv>();
-//     tau = SelectionMat * u;
-
-//     // Update contacts
-//     updateContactFrameIds(contact);
-
-//     // Compute partials
-//     KKTContactDynamicsDerivatives();
-
-//     Ac.setZero();
-//     Ac.topRightCorner<nq, nv>() = MatMN<double, nv, nv>::Identity();
-//     Ac.bottomLeftCorner<nv, nq>() = dqdd_dq;
-//     Ac.bottomRightCorner<nv, nv>() = dqdd_dv;
-
-//     Bc.setZero();
-//     Bc.bottomRows<nv>() = dqdd_dtau * SelectionMat;
-
-//     C.setZero();
-//     D.setZero();
-//     const auto dGRF_du = dGRF_dtau * SelectionMat;
-//     for (size_t i = 0; i < N_contacts; i++)
-//     {
-//         C.block<3, nv>(3 * contactFootIds_cur[i], 0) = dGRF_dq.block(3 * i, 0, 3, nv);
-//         C.block<3, nv>(3 * contactFootIds_cur[i], nv) = dGRF_dv.block(3 * i, 0, 3, nv);
-//         D.block<3, nu>(3 * contactFootIds_cur[i], 0) = dGRF_du.block(3 * i, 0, 3, nu);
-//     }
-
-// }
-
-
-
-// DVec<double> QUADKD<double>::evalute_centroidal_momemtum(const StateType &x)
-// {
-//     q << x.head<nq>(); // x,y,z, yaw, pitch roll, joint angles
-//     v << x.tail<nv>();
-
-//     pinocchio::computeCentroidalMomentum(pin_model, pin_data, q, v);
-
-//     return pin_data.hg.angular();
-
-// }
-
-// template <typename double>
-// DVec<double> QUADKD<double>::evalute_centroidal_momemtum_timederivative(const StateType &x, const ContrlType& u, const CtactStatusType &contact)
-// {
-//     q << x.head<nq>(); // x,y,z, yaw, pitch roll, joint angles
-//     v << x.tail<nv>();
-//     tau = SelectionMat * u;
-
-//     updateContactFrameIds(contact);
-//     KKTContactDynamics();
-//     pinocchio::computeCentroidalMomentumTimeVariation(pin_model, pin_data, q, v, qdd);
-
-//     return pin_data.dhg.angular();
-// }
-
-// template <typename double>
-// void QUADKD<double>::impact(DVec<double> &xnext, DVec<double> &y, const DVec<double> &x,
-//                        const CtactStatusType &contact_cur,
-//                        const CtactStatusType &contact_next)
-// {
-//     impact(xnext, x, contact_cur, contact_next);
-
-//     // Update impulse
-//     y = impulse;
-// }
-
-// template <typename double>
-// void QUADKD<double>::impact(DVec<double> &xnext, const DVec<double> &x,
-//                        const CtactStatusType &contact_cur,
-//                        const CtactStatusType &contact_next)
-// {
-//     // Update q, v
-//     q << x.head<nq>(); // x,y,z, yaw, pitch roll, joint angles
-//     v << x.tail<nv>();
-
-//     CtactStatusType impact_status;
-//     impact_status.setZero();
-//     for (size_t foot = 0; foot < 4; ++foot)
-//     {
-//         if (contact_cur[foot] == 0 && contact_next[foot] == 1)
-//         {
-//             impact_status[foot] = 1;
-//         }
-//     }
-
-//     // Update contacts
-//     updateContactFrameIds(impact_status);
-
-//     // Run KKT impact dynamics
-//     KKTImpact();
-
-//     // Update post-impact state
-//     xnext.setZero(xs);
-//     xnext.head(18) = q;
-//     xnext.tail(18) = v_post_imp;
-// }
-
-
-// template <typename double>
-// void QUADKD<double>::impact_partial(DMat<double> &df_dx, DMat<double> &dy_dx,
-//                                const DVec<double>& x,
-//                                const CtactStatusType &contact_cur,
-//                                const CtactStatusType &contact_next)
-// {
-//    impact_partial(dP_dx, x, contact_cur, contact_next);
-
-//     dy_dx.setZero(ys, xs);
-//     for (size_t i = 0; i < N_contacts; i++)
-//     {
-//         dy_dx.block<3, nq>(3 * contactFootIds_cur[i], 0) = dImp_dq.block(i, 0, 3, nq);
-//         dy_dx.block<3, nv>(3 * contactFootIds_cur[i], nq) = dImp_dv.block(i, 0, 3, nv);
-//     }
-// }
-
-
-// template <typename double>
-
-// void QUADKD<double>::impact_partial(DMat<double>& df_dx,
-//                                const DVec<double>& x,
-//                                const CtactStatusType& contact_cur,
-//                                const CtactStatusType& contact_next)
-// {
-//     // Update q, v
-//     q << x.head<nq>(); // x,y,z, yaw, pitch roll, joint angles
-//     v << x.tail<nv>(); // vx, vy, vz, yaw rate, pitch rate, roll rate, joint vel
-
-//     CtactStatusType impact_status;
-//     impact_status.setZero();
-//     for (size_t foot = 0; foot < 4; ++foot)
-//     {
-//         if (contact_cur[foot] == 0 && contact_next[foot] == 1)
-//         {
-//             impact_status[foot] = 1;
-//         }
-//     }
-
-//     // Update contacts
-//     updateContactFrameIds(impact_status);
-
-//     // Run KKT Impact derivatives
-//     KKTImpactDerivatives();
-
-//     dP_dx.setZero(xs, xs);
-//     dP_dx.topLeftCorner(nq, nq) = MatMN<double, nq, nq>::Identity();
-//     dP_dx.bottomLeftCorner(nv, nq) = dvpost_dq;
-//     dP_dx.bottomRightCorner(nv, nv) = dvpost_dv;
-// }
 
 void QUADKD::updateContactFrameIds(const CtactStatusType &contact)
 {
@@ -284,6 +76,7 @@ void QUADKD::get_foot2BPositions(VecM<double, 3> EE_pos[4],
     q_temp.head<7>().setZero();
     q_temp[6] = 1.0; // 四元数的w 
     v_temp.head<6>().setZero();
+    
     pinocchio::forwardKinematics(pin_model, pin_data, q_temp, v_temp);
     for (size_t i = 0; i < 4; i++)
     {
@@ -299,6 +92,7 @@ void QUADKD::get_foot2BPositions(VecM<double, 3> EE_pos[4],
         // // 获取相对于身体坐标系的足端位置
         // EE_pos[i] = foot_in_body.translation().head<3>();
     }
+    
 }
 
 void QUADKD::get_footVelocities(
@@ -363,15 +157,16 @@ void QUADKD::get_contactFootJacobians(
     }
 }
 
-void QUADKD::get_footJacobiansBodyAngVel(MatMN<double, 12, nv> jacobian,
+void QUADKD::get_footJacobiansBodyAngVel(MatMN<double, 12, nv> &jacobian,
     const VecM<double, nq>& q_data)
 {
     pinocchio::computeJointJacobians(pin_model, pin_data, q_data);
+    pinocchio::updateFramePlacements(pin_model, pin_data);
     jacobian.setZero();
 
     for (size_t i(0); i < 4; ++i)
     {
-        pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
+        
 
         // Get spatial Jacobian
         J_6D.setZero();
@@ -381,337 +176,6 @@ void QUADKD::get_footJacobiansBodyAngVel(MatMN<double, 12, nv> jacobian,
         jacobian.block(3 * i, 0, 3, 18) = J_6D.topRows(3); 
     }
 }
-
-// void QUADKD::get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
-//     const VecM<double, nq>& q_data)
-// {
-//     pinocchio::computeJointJacobians(pin_model, pin_data, q_data);
-//     pinocchio::updateFramePlacements(pin_model, pin_data);
-//     jacobian.setZero();
-
-//     for (size_t i(0); i < 4; ++i)
-//     {
-//         // Get spatial Jacobian
-//         J_6D.setZero();
-//         pinocchio::getFrameJacobian(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED, J_6D);
-
-//         // The top three rows of spatial Jacian corresponds to translation
-//         jacobian.block(3 * i, 0, 3, 18) = J_6D.topRows(3); 
-//     }
-// }
-
-
-
-// template <typename double>
-// void QUADKD<double>::KKTContactDynamics()
-// {
-//     GRF.setZero();
-//     J_activeEE.setZero(3 * N_contacts, nv);
-//     if (N_contacts > 0)
-//     {
-//         // Run forward kinematics, and compute the drift term Jdot * qdot
-//         pinocchio::forwardKinematics(pin_model, pin_data, q, v, VecM<double, nv>::Zero());
-
-//         // Compute contact Jacobian for each contact point
-//         pinocchio::computeJointJacobians(pin_model, pin_data);        
-//         for (size_t i(0); i < N_contacts; ++i)
-//         {
-//             // Update contact foot placement
-//             pinocchio::updateFramePlacement(pin_model, pin_data, contactFrameIds_cur[i]);
-
-//             // Get spatial Jacobian
-//             J_6D.setZero();
-//             pinocchio::getFrameJacobian(pin_model, pin_data, contactFrameIds_cur[i], pinocchio::LOCAL_WORLD_ALIGNED, J_6D);
-
-//             // The top three rows of spatial Jacian corresponds to translation
-//             J_activeEE.block(3 * i, 0, 3, pin_model.nv) = J_6D.topRows(3);
-//         }
-        
-//         gamma_activeEE.setZero(3 * N_contacts);
-//         for (size_t i(0); i < N_contacts; ++i)
-//         {
-//             // Get spatial acceleration of contact frame            
-
-//             // Linear component of spatial acceleration
-//             gamma_activeEE.segment(3 * i, 3) = pinocchio::getFrameAcceleration(pin_model, pin_data, contactFrameIds_cur[i], pinocchio::LOCAL_WORLD_ALIGNED).linear();
-
-//             // Convert to conventional acceleration
-//             vc_6D = pinocchio::getFrameVelocity(pin_model, pin_data, contactFrameIds_cur[i], pinocchio::LOCAL_WORLD_ALIGNED).toVector();
-//             vv_c = vc_6D.head(3);
-//             vw_c = vc_6D.tail(3);
-//             gamma_activeEE.segment(3 * i, 3) += vw_c.cross(vv_c);
-
-//             // Bamguart stabilization                        
-//             gamma_activeEE.segment(3 * i, 3) += 2 * BG_alpha*vv_c;            
-//         }
-//         pinocchio::crba(pin_model, pin_data, q);
-//         pinocchio::nonLinearEffects(pin_model, pin_data, q, v);        
-//         qdd = pinocchio::forwardDynamics(pin_model, pin_data, tau, J_activeEE, gamma_activeEE, 1e-12);
-
-//         // Map contact force
-//         for (size_t i = 0; i < N_contacts; i++)
-//         {
-//             GRF.segment<3>(3 * contactFootIds_cur[i]) = pin_data.lambda_c.segment(3 * i, 3);
-//         }
-//     }
-//     else
-//     {
-//         pinocchio::aba(pin_model, pin_data, q, v, tau);
-//         qdd = pin_data.ddq;
-//     }
-// }
-
-// template <typename double>
-// void QUADKD<double>::KKTImpact()
-// {
-//     // Run forward kinematics
-//     pinocchio::forwardKinematics(pin_model, pin_data, q);
-
-//     // Compute contact Jacobian for each contact point
-//     pinocchio::computeJointJacobians(pin_model, pin_data);
-//     impulse.setZero();
-//     J_activeEE.setZero(3 * N_contacts, nv);
-//     for (size_t i(0); i < N_contacts; ++i)
-//     {   
-//         // Update contact foot placement
-//         pinocchio::updateFramePlacement(pin_model, pin_data, contactFrameIds_cur[i]);
-
-//         // Get spatial Jacobian
-//         J_6D.setZero();
-//         pinocchio::getFrameJacobian(pin_model, pin_data, contactFrameIds_cur[i], pinocchio::LOCAL_WORLD_ALIGNED, J_6D);
-
-//         // The top three rows of spatial Jacian corresponds to translation
-//         J_activeEE.block(3 * i, 0, 3, pin_model.nv) = J_6D.topRows(3);
-//     }
-//     pinocchio::impulseDynamics(pin_model, pin_data, q, v, J_activeEE);
-
-//     v_post_imp = pin_data.dq_after;
-
-//     for (size_t i = 0; i < N_contacts; i++)
-//     {
-//         impulse.segment<3>(3 * contactFootIds_cur[i]) = pin_data.impulse_c.segment<3>(i);
-//     }    
-// }
-
-// template <typename double>
-// void QUADKD<double>::KKTContactDynamicsDerivatives()
-// {
-//     // Improvement needed here to avoid re-calling the contact dynamics
-//     // This function will compute the Jacobians meeded for KKT inverse, qdd needed for RENA
-//     KKTContactDynamics();
-
-//     // Compute the inverse of the KKT matrix
-//     Kinv.setZero(nv + 3 * N_contacts, nv + 3 * N_contacts);
-//     pinocchio::computeKKTContactDynamicMatrixInverse(pin_model, pin_data, q, J_activeEE, Kinv);
-
-//     // Partial w.r.t fully actuated joint torque, need to right-multiply the selection matrix later
-//     dqdd_dtau = Kinv.topRows(nv).leftCols(nv);
-//     dGRF_dtau = -Kinv.bottomRows(3 * N_contacts).leftCols(nv);
-
-//     // Derivatives of inverse dynamics (assuming no contacts)
-//     pinocchio::computeRNEADerivatives(pin_model, pin_data, q, v, qdd);
-//     auto dtau_dv = pin_data.dtau_dv;
-//     auto dtau_dq = pin_data.dtau_dq;
-
-//     // Account for contacts in inverse dynamics
-//     computeContactForceDerivatives(q, GRF);
-//     dtau_dq -= dJTF_dq;
-
-//     /* KKT dynamics partial w.r.t. q and v */
-//     // Compute the partials of foot accerleration
-//     computeFootAccDerivatives();
-
-//     // Bamguart stabilization
-//     computeFootVelDerivatives(q, v);
-//     da_dq_activeEE += 2 * BG_alpha * dv_dq_activeEE;    
-//     da_dv_activeEE += 2 * BG_alpha * J_activeEE;
-
-//     // Compute dqdd_dq, dGRF_dq
-//     dqdd_dq = -Kinv.topRows(nv).leftCols(nv) * dtau_dq;
-//     dqdd_dq -= Kinv.topRows(nv).rightCols(3 * N_contacts) * da_dq_activeEE;
-
-//     dGRF_dq = Kinv.bottomRows(3 * N_contacts).leftCols(nv) * dtau_dq;
-//     dGRF_dq += Kinv.bottomRows(3 * N_contacts).rightCols(3 * N_contacts) * da_dq_activeEE;
-
-//     // Compute dqdd_dv, dGRF_dv
-//     dqdd_dv = -Kinv.topRows(nv).leftCols(nv) * dtau_dv;
-//     dqdd_dv -= Kinv.topRows(nv).rightCols(3 * N_contacts) * da_dv_activeEE;
-
-//     dGRF_dv = Kinv.bottomRows(3 * N_contacts).leftCols(nv) * dtau_dv;
-//     dGRF_dv += Kinv.bottomRows(3 * N_contacts).rightCols(3 * N_contacts) * da_dv_activeEE;    
-
-// }
-
-// template <typename double>
-// void QUADKD<double>::KKTImpactDerivatives()
-// {
-//     // Compute contact Jacobians needed for KKT matrix, and v_pose, and impulse needed for RNEA
-//     KKTImpact(); // Improvement needed here to avoid re-computing the impulse
-
-//     // Derivatives of ID, assuming no external forces, and zero velocith
-//     pinocchio::computeRNEADerivatives(pin_model, pin_data, q, VecM<double, 18>::Zero(), v_post_imp - v);
-//     auto dtau_dq = pin_data.dtau_dq;
-
-//     MatMN<double, nv, nv> dgrav_dq;
-//     dgrav_dq.setZero();
-//     // Generalized gravity is not active in impulse dynamics, so we would like to take this out
-//     pinocchio::computeGeneralizedGravityDerivatives(pin_model, pin_data, q, dgrav_dq);
-
-//     // Correct dtau_dq. Removing the gravity effect
-//     dtau_dq -= dgrav_dq;
-
-//     // Account for contacts in inverse dynamics
-//     computeContactForceDerivatives(q, impulse);
-//     dtau_dq -= dJTF_dq;
-
-//     // Get the KKT Matix inverse
-//     Kinv.setZero(nv + 3 * N_contacts, nv + 3 * N_contacts);
-//     pinocchio::getKKTContactDynamicMatrixInverse(pin_model, pin_data, J_activeEE, Kinv);
-
-//     computeFootVelDerivatives(q, v_post_imp);
-
-//     dvpost_dq = -Kinv.topLeftCorner(nv, nv) * dtau_dq;
-//     dvpost_dq -= Kinv.topRightCorner(nv, 3 * N_contacts) * dv_dq_activeEE;
-//     pin_data.M.transpose().triangularView<Eigen::Upper>() = pin_data.M.triangularView<Eigen::Upper>();
-//     dvpost_dv = Kinv.topLeftCorner(nv, nv) * pin_data.M;
-
-//     dImp_dq = Kinv.bottomLeftCorner(3 * N_contacts, nv) * dtau_dq;
-//     dImp_dq += Kinv.bottomRightCorner(3 * N_contacts, 3 * N_contacts) * dv_dq_activeEE;
-//     dImp_dv = Kinv.bottomRightCorner(3 * N_contacts, 3 * N_contacts) * J_activeEE; // Different from what croccodyl has
-// }
-
-// template <typename double>
-// void QUADKD<double>::updateContactFrameIds(const CtactStatusType &contacts)
-// {
-//     contactFrameIds_cur.clear();
-//     contactFootIds_cur.clear();
-//     for (size_t foot(0); foot < 4; ++foot)
-//     {
-//         if (contacts[foot] > 0)
-//         {
-//             contactFrameIds_cur.push_back(WBM::contactFootFrameIds[foot]);
-//             contactFootIds_cur.push_back(foot);
-//         }
-//     }
-//     N_contacts = contactFrameIds_cur.size();
-// }
-
-// /*
-//     @brief: Compute the Partial of foot velocity w.r.t. q for all foot
-// */
-// template <typename double>
-// void QUADKD<double>::computeFootVelDerivatives(VecM<double,nq>&q_, VecM<double,nv>&v_)
-// {
-
-//     std::vector<double *> arg = {q_.data(), v_.data()};
-
-//     std::vector<double *> res = {dv_dq_EE[0].data(),
-//                             dv_dq_EE[1].data(),
-//                             dv_dq_EE[2].data(),
-//                             dv_dq_EE[3].data()};
-
-//     casadi_interface(arg, res, dv_dq_EE[0].size(), footVelPartialDq,
-//                      footVelPartialDq_sparsity_out,
-//                      footVelPartialDq_work);
-
-//     // Map to active contacts
-//     dv_dq_activeEE.setZero(3 * N_contacts, nv);
-//     for (size_t i = 0; i < N_contacts; i++)
-//     {
-//         dv_dq_activeEE.block(3 * i, 0, 3, nv) = dv_dq_EE[contactFootIds_cur[i]];
-//     }
-// }
-
-// /*
-//     @brief: Compute the Partial of foot velocity w.r.t. q for all foot
-// */
-// template <typename double>
-// void QUADKD<double>::get_footVelDerivatives(MatMN<double, 3, nv> J_EE[4], const StateType& x)
-// {
-//     VecM<double, nq> q_temp= x.head<nq>();
-//     VecM<double, nv> v_temp= x.tail<nv>();
-
-//     std::vector<double *> arg = {q_temp.data(), v_temp.data()};
-
-//     for (int i = 0; i < 4; i++)
-//     {
-//         J_EE[i].setZero();
-//     }
-    
-//     std::vector<double *> res = {J_EE[0].data(),
-//                             J_EE[1].data(),
-//                             J_EE[2].data(),
-//                             J_EE[3].data()};
-
-//     casadi_interface(arg, res, J_EE[0].size(), footVelPartialDq,
-//                      footVelPartialDq_sparsity_out,
-//                      footVelPartialDq_work);    
-// }
-
-// /*
-//     @brief: Compute the Partial of foot acceleration w.r.t. q for all foot
-// */
-// template <typename double>
-// void QUADKD<double>::computeFootAccDerivatives()
-// {
-
-//     std::vector<double *> arg = {q.data(), v.data(), qdd.data()};
-
-//     std::vector<double *> res = {da_dq_EE[0].data(),
-//                             da_dq_EE[1].data(),
-//                             da_dq_EE[2].data(),
-//                             da_dq_EE[3].data()};
-
-//     casadi_interface(arg, res, da_dq_EE[0].size(), footAccPartialDq,
-//                      footAccPartialDq_sparsity_out,
-//                      footAccPartialDq_work);
-
-//     res.clear();
-
-//     for (auto &da_dv : da_dv_EE)
-//     {
-//         res.push_back(da_dv.data());
-//     }
-
-//     casadi_interface(arg, res, da_dv_EE[0].size(), footAccPartialDv,
-//                      footAccPartialDv_sparsity_out,
-//                      footAccPartialDv_work);
-
-//     // Map to active contacts
-//     da_dq_activeEE.setZero(3 * N_contacts, nv);
-//     da_dv_activeEE.setZero(3 * N_contacts, nv);
-//     for (size_t i = 0; i < N_contacts; i++)
-//     {
-//         da_dq_activeEE.block(3 * i, 0, 3, nv) = da_dq_EE[contactFootIds_cur[i]];
-//         da_dv_activeEE.block(3 * i, 0, 3, nv) = da_dv_EE[contactFootIds_cur[i]];
-//     }
-// }
-
-// /*
-//     @Brief: Compute Partial of JTF w.r.t. q for all foot
-// */
-// template <typename double>
-// void QUADKD<double>::computeContactForceDerivatives(VecM<double,nq>&q_, VecM<double,12>&GRF_)
-// {
-//     std::vector<double *> arg = {q_.data(), GRF_.data()};
-
-//     std::vector<double *> res = {dJTF_dq_EE[0].data(),
-//                             dJTF_dq_EE[1].data(),
-//                             dJTF_dq_EE[2].data(),
-//                             dJTF_dq_EE[3].data()};
-
-//     casadi_interface(arg, res, dJTF_dq_EE[0].size(), footForcePartialDq,
-//                      footForcePartialDq_sparsity_out,
-//                      footForcePartialDq_work);
-
-//     // Use only the active contacts
-//     dJTF_dq.setZero();
-//     for (size_t i = 0; i < N_contacts; i++)
-//     {
-//         dJTF_dq += dJTF_dq_EE[contactFootIds_cur[i]];
-//     }
-// }
-
 
 void QUADKD::printModelInfo()
 {
@@ -954,7 +418,7 @@ void QUADKD::computeInverseDynamics(const StateType &x,
     VecM<double, nv> v_temp = x.tail<nv>();  // 取出尾部前 nv 个元素，并赋给非 const 临时变量
 
     // Compute jacobians
-    DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nv = 18 columns for full state
+    MatMN<double, 12, 18> jacobian; // nu = 12 rows for 4 feet, nv = 18 columns for full state
     get_footJacobiansBodyAngVel(jacobian, q_temp);
     
     // Compute the equivalent force in generalized coordinates
@@ -1120,7 +584,7 @@ bool QUADKD::convertCentroidalToFullBody(const StateType &x,
     auto t_ik = std::chrono::steady_clock::now();
 
     // Compute joint velocities using Jacobian
-    DMat<double> jacobian(nu, nv); // nu = 12 rows for 4 feet, nq = 19 columns for full state
+    MatMN<double, 12, 18> jacobian; // nu = 12 rows for 4 feet, nq = 19 columns for full state
     get_footJacobiansBodyAngVel(jacobian, q_temp);
     
     auto t_jacob = std::chrono::steady_clock::now();
