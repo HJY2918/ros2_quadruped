@@ -28,10 +28,6 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     //     std::bind(&LocalPlanner::robotPlanCallback, this, std::placeholders::_1));
 
     // topics QoS
-    // auto qos = rclcpp::SystemDefaultsQoS();
-    // qos.keep_last(1);
-    // qos.best_effort();
-    // qos.durability_volatile();
     auto qos = rclcpp::QoS(10)
     .best_effort()
     .keep_last(10)
