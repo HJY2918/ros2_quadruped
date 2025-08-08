@@ -78,27 +78,27 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     Eigen::MatrixXd &foot_positions, Eigen::MatrixXd &foot_velocities, 
     Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
 {
-    // state_traj = Eigen::MatrixXd::Zero(N_, 12);
+    state_traj = Eigen::MatrixXd::Zero(N_, 12);
     control_traj = Eigen::MatrixXd::Zero(N_ - 1, 12);
 
-    // state_traj.row(0) = initial_state.segment(0, 12).transpose();
-    state_traj.row(0) = ref_traj.row(0);
-    // VecM<double, 13> x_next;
-    // x_next.segment<3>(0) = initial_state.segment<3>(3);
-    // x_next.segment<3>(3) = initial_state.segment<3>(0);
-    // x_next.segment<3>(6) = initial_state.segment<3>(9);
-    // x_next.segment<3>(9) = initial_state.segment<3>(6);
-    // x_next[12] = -9.81;
+    state_traj.row(0) = initial_state.segment(0, 12).transpose();
+    // state_traj.row(0) = ref_traj.row(0);
+    VecM<double, 13> x_next;
+    x_next.segment<3>(0) = initial_state.segment<3>(3);
+    x_next.segment<3>(3) = initial_state.segment<3>(0);
+    x_next.segment<3>(6) = initial_state.segment<3>(9);
+    x_next.segment<3>(9) = initial_state.segment<3>(6);
+    x_next[12] = -9.81;
     for (int i = 0; i < N_ - 1; ++i) {
       // state_traj.row(i + 1) = state_traj.row(i);
-      state_traj.row(i + 1) = state_traj.row(i + 1);
-      // x_next = Ad_ * x_next + Bd_ * F_;
+      // state_traj.row(i + 1) = state_traj.row(i + 1);
+      x_next = Ad_ * x_next + Bd_ * F_;
       // state_traj.block(i + 1, 0, 1, 3) = x_next.segment<3>(3).transpose(); 
       // 期望rpy = 0
-      // state_traj.block(i + 1, 0, 1, 2) = Vec2<double>(0, 0).transpose(); 
-      // state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose(); // 期望xyz = 期望轨迹
-      // state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose(); // 期望角速度
-      // state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose(); // 期望线速度
+      state_traj.block(i + 1, 0, 1, 2) = Vec2<double>(0, 0).transpose(); 
+      state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose(); // 期望xyz = 期望轨迹
+      state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose(); // 期望角速度
+      state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose(); // 期望线速度
       control_traj.block(i, 0, 1, 12) = F_.transpose();
       for (int j = 0; j < 12; ++j) {
         F_[j] = x[12 * (i+1) + j]; 

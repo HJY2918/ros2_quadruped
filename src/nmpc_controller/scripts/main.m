@@ -22,8 +22,8 @@ parameter.physics.mass_body=parameter.physics.mass_body_body+...
 
 % parameter.physics.hip_offset=[0.2263; 0.098; 0]; % Absolute hip offset from body COM of spirit
 % parameter.physics.hip_offset=[0.1805; 0.047; 0]; % Absolute hip offset from body COM of A1
-% parameter.physics.hip_offset=[0.1934; 0.0465; 0]; % Absolute hip offset from body COM of Go2， 见urdf的leg_offset_x，leg_offset_y
-parameter.physics.hip_offset=[0.1934; 0.1465; 0];
+parameter.physics.hip_offset=[0.1934; 0.0465; 0]; % Absolute hip offset from body COM of Go2， 见urdf的leg_offset_x，leg_offset_y
+% parameter.physics.hip_offset=[0.1934; 0.1465; 0];
 
 % parameter.physics.inertia_body=parameter.physics.sim2real_scale_factor*...
 %     diag([0.05; 0.1; 0.1]); % Body inertia of spirit

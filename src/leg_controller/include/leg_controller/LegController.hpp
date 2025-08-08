@@ -242,6 +242,8 @@ protected:
 
   void controlModeCallback(const quad_msgs::msg::Inputs::SharedPtr msg);
 
+  bool safetycheck(sensor_msgs::msg::Imu imu_msg); // 检验机器人是否摔倒
+
 
 // private:
 //   // callback for topic interface

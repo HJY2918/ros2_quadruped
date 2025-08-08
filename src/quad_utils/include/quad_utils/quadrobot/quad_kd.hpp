@@ -131,12 +131,12 @@ public:
         
 
         // 创建四足机器人的KDL腿链，用于逆运动学计算
-        KDL::Tree robot_tree;
-        kdl_parser::treeFromFile(urdf_path, robot_tree);
-        robot_tree.getChain(base_name, feet_names[0], fl_chain_);
-        robot_tree.getChain(base_name, feet_names[1], fr_chain_);
-        robot_tree.getChain(base_name, feet_names[2], rl_chain_);
-        robot_tree.getChain(base_name, feet_names[3], rr_chain_);
+        // KDL::Tree robot_tree;
+        // kdl_parser::treeFromFile(urdf_path, robot_tree);
+        // robot_tree.getChain(base_name, feet_names[0], fl_chain_);
+        // robot_tree.getChain(base_name, feet_names[1], fr_chain_);
+        // robot_tree.getChain(base_name, feet_names[2], rl_chain_);
+        // robot_tree.getChain(base_name, feet_names[3], rr_chain_);
         // ik_pose_solvers_.resize(4);
         // ik_pose_solvers_[0] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fr_chain_);
         // ik_pose_solvers_[1] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fl_chain_);
@@ -146,6 +146,19 @@ public:
         contactFootFrameIds = {fl_idx, fr_idx, rl_idx, rr_idx};
         hipFrameIds = {fl_hip_idx, fr_hip_idx, rl_hip_idx, rr_hip_idx};
         thighFrameIds = {fl_thigh_idx, fr_thigh_idx, rl_thigh_idx, rr_thigh_idx};
+
+        //准备默认的广义坐标 q
+        //    自由基是7维 [x,y,z, qx,qy,qz,qw]，关节数量是 model.nq - 7
+        Eigen::VectorXd q = Eigen::VectorXd::Zero(pin_model.nq);
+        q[6] = 1.0; // 四元数单位姿态
+        // 前向运动学
+        pinocchio::forwardKinematics(pin_model, pin_data, q);
+        pinocchio::updateFramePlacements(pin_model, pin_data);
+        legbase_offsets_.resize(4);
+        for (int i = 0; i < 4; ++i) {
+            legbase_offsets_[i] = pin_data.oMf[thighFrameIds[i]].translation();  // 获取该关节的位置
+        }
+
 
         // SelectionMat.setZero();            
         // SelectionMat.diagonal(-(nv - nu)).setOnes();
@@ -377,7 +390,7 @@ public:
                                 const std::vector<int> &contact_mode,
                                 Eigen::VectorXd &tau);
 
-    void computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau);
+    // void computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau);
 
     /**
      * @brief Convert centroidal model states (foot coordinates and grfs) to full body (joints and torques)
@@ -488,25 +501,26 @@ private:
     pinocchio::FrameIndex rr_hip_idx;
     pinocchio::FrameIndex rl_hip_idx;
 
-     // Frame indices for all thigh
+    // Frame indices for all thigh
     pinocchio::FrameIndex fr_thigh_idx;
     pinocchio::FrameIndex fl_thigh_idx;
     pinocchio::FrameIndex rr_thigh_idx;
     pinocchio::FrameIndex rl_thigh_idx;
     
     // KDL chains for all foot ，用于逆运动学计算
-    KDL::Chain fr_chain_;
-    KDL::Chain fl_chain_;
-    KDL::Chain rr_chain_;
-    KDL::Chain rl_chain_;
+    // KDL::Chain fr_chain_;
+    // KDL::Chain fl_chain_;
+    // KDL::Chain rr_chain_;
+    // KDL::Chain rl_chain_;
     // std::vector<std::shared_ptr<KDL::ChainIkSolverPos_LMA> > ik_pose_solvers_;
-
-
 
     std::vector<size_t> contactFootFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
     std::vector<size_t> hipFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
     std::vector<size_t> thighFrameIds;
     size_t bodyFrameId; // base frame id (obtained from loaded urdf model)
+
+    /// Vector of legbase offsets
+    std::vector<Eigen::Vector3d> legbase_offsets_;
 
     // Bamguart stablization
     double BG_alpha;

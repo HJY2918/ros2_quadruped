@@ -22,7 +22,7 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
   
   auto qos = rclcpp::QoS(10)
   .best_effort()
-  .keep_last(1)
+  .keep_last(10)
   .deadline(std::chrono::milliseconds(10))
   .liveliness(rclcpp::LivelinessPolicy::Automatic)
   .liveliness_lease_duration(std::chrono::milliseconds(100));

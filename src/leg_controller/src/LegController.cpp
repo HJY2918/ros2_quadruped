@@ -231,7 +231,7 @@ controller_interface::CallbackReturn LegController::on_configure(
   // topics QoS 实时性要求高的消息用这个QoS
   auto qos = rclcpp::QoS(10)
   .best_effort()
-  .keep_last(1)
+  .keep_last(10)
   .deadline(std::chrono::milliseconds(10))
   .liveliness(rclcpp::LivelinessPolicy::Automatic)
   .liveliness_lease_duration(std::chrono::milliseconds(100));
@@ -524,17 +524,17 @@ controller_interface::CallbackReturn LegController::on_activate(
 controller_interface::return_type LegController::update(
   const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/)
 {
-  // if (/*robot_model_ == nullptr ||*/filter_estimator_ == nullptr)
-  // {
-  //   return controller_interface::return_type::OK;
-  // }
-  // std::lock_guard<std::mutex> lock(data_mutex_);
-
-  // Start the timer 开始计时
-    // quad_utils::FunctionTimer timer(__FUNCTION__);
+  // // Start the timer 开始计时
+  // quad_utils::FunctionTimer timer(__FUNCTION__);
   
   // // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
   recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+
+  // 安全检验
+  if (!safetycheck(last_imu_msg_))
+  {
+    control_mode_ = ControlMode::INVALID;
+  }
 
   // 更新RobotState消息：last_robot_state_msg_
   filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
@@ -646,6 +646,38 @@ controller_interface::return_type LegController::update(
 //   return true || chained_mode;
 // }
 
+
+bool LegController::safetycheck(sensor_msgs::msg::Imu imu_msg)
+{
+  // 判断四足机器人是否摔倒，摔倒返回false, 否则返回true
+  // 参数可调
+  const double tilt_fallen_deg  = 70.0; // 倾角大于该值 => 可能摔倒
+  const double g = 9.80665;
+
+  // 1. 从四元数提取机体"Z轴向上"与世界Z轴的夹角
+  double qw = imu_msg.orientation.w;
+  double qx = imu_msg.orientation.x;
+  double qy = imu_msg.orientation.y;
+  double qz = imu_msg.orientation.z;
+
+  // 机体Z轴在世界坐标中的方向（旋转矩阵第三列）
+  double R33 = qw*qw - qx*qx - qy*qy + qz*qz;
+  R33 = std::clamp(R33, -1.0, 1.0);
+  double tilt_rad = std::acos(R33); // 与世界Z轴夹角
+  double tilt_deg = tilt_rad * 180.0 / M_PI;
+
+  // 3. 倾角判定
+  bool fallen;
+  // 进入摔倒状态条件
+  if (tilt_deg > tilt_fallen_deg) {
+      fallen = true;
+  } else {
+      fallen = false;
+  }
+  // 返回true表示安全，false表示摔倒
+  return !fallen;
+}
+
 void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_msg,
                     sensor_msgs::msg::Imu& imu_msg,
                     quad_msgs::msg::ContactMode& contact_msg_)
@@ -711,19 +743,6 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
   
 }
 
-// void LegController::processStateAndFiltering()
-// {
-//   // while (filter_thread_running_) {
-//   //   // 这里进行滤波处理
-//   //   // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
-//   //   std::lock_guard<std::mutex> lock(data_mutex_);
-//   //   recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
-//   //   // 更新RobotState消息：last_robot_state_msg_
-//   //   filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
-//   //   std::this_thread::sleep_for(std::chrono::milliseconds(8));  // 每次处理等待 2 毫秒，达到 500Hz
-
-//   // }
-// }
 
 
 void LegController::write_motor_command_msg(double* pos_setpoint, double* vel_setpoint, double* ff,
@@ -764,11 +783,6 @@ controller_interface::CallbackReturn LegController::on_deactivate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
   release_interfaces();
-  // // 停止滤波线程
-  // filter_thread_running_ = false;
-  // if (filter_thread_.joinable()) {
-  //     filter_thread_.join(); // 等待滤波线程结束
-  // }
   return controller_interface::CallbackReturn::SUCCESS;
 }
 

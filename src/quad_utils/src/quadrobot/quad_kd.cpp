@@ -82,15 +82,6 @@ void QUADKD::get_foot2BPositions(VecM<double, 3> EE_pos[4],
     {
         pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
         EE_pos[i] = pin_data.oMf[contactFootFrameIds[i]].translation();
-        // pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
-        //  // 获取身体坐标系到世界坐标系的变换矩阵 0T1
-        // Eigen::Affine3d body_in_world = pin_data.oMf[bodyFrameId];
-        // // 获取足端相对于世界坐标系的变换矩阵 0T2 = 0T1 * 1T2
-        // Eigen::Affine3d foot_in_world = pin_data.oMf[contactFootFrameIds[i]];
-        // // 计算足端相对于身体坐标系的变换 1T2 = 0T1_inv * 0T2   
-        // Eigen::Affine3d foot_in_body = body_in_world.inverse() * foot_in_world;
-        // // 获取相对于身体坐标系的足端位置
-        // EE_pos[i] = foot_in_body.translation().head<3>();
     }
     
 }
@@ -347,25 +338,31 @@ void QUADKD::worldToNominalHipFKWorldFrame(
     Eigen::Vector3d &nominal_hip_pos_world){
     // Compute transforms
    // Transform from RPY to quat msg
-    tf2::Quaternion quat_tf;
-    geometry_msgs::msg::Quaternion quat_msg;
-    quat_tf.setRPY(body_rpy[0], body_rpy[1], body_rpy[2]);
-    Eigen::VectorXd q(nq);  // 例如，包含机器人所有关节的位置
-    q.setZero();
-    q(0) = body_pos[0];  // 位置 x
-    q(1) = body_pos[1];  // 位置 y
-    q(2) = body_pos[2];  // 位置 z
-    q(3) = quat_tf.x();  // 四元数 x
-    q(4) = quat_tf.y();  // 四元数 y
-    q(5) = quat_tf.z();  // 四元数 z
-    q(6) = quat_tf.w();  // 四元数 w
+    // tf2::Quaternion quat_tf;
+    // geometry_msgs::msg::Quaternion quat_msg;
+    // quat_tf.setRPY(body_rpy[0], body_rpy[1], body_rpy[2]);
+    // Eigen::VectorXd q(nq);  // 例如，包含机器人所有关节的位置
+    // q.setZero();
+    // q(0) = body_pos[0];  // 位置 x
+    // q(1) = body_pos[1];  // 位置 y
+    // q(2) = body_pos[2];  // 位置 z
+    // q(3) = quat_tf.x();  // 四元数 x
+    // q(4) = quat_tf.y();  // 四元数 y
+    // q(5) = quat_tf.z();  // 四元数 z
+    // q(6) = quat_tf.w();  // 四元数 w
 
-    // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
-    pinocchio::forwardKinematics(pin_model, pin_data, q);
-    pinocchio::updateFramePlacements(pin_model, pin_data);  // <--- 必须的！
+    RotMat<double> R_body_to_world = math::rpyToRotMat(body_rpy);
 
-    // Compute transform from body to legbase
-    nominal_hip_pos_world = pin_data.oMf[thighFrameIds[leg_index]].translation();  // 获取该关节的位置
+    // // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
+    // pinocchio::forwardKinematics(pin_model, pin_data, q);
+    // pinocchio::updateFramePlacements(pin_model, pin_data);  // <--- 必须的！
+
+    // leg_index 的顺序是0 - FL,1- FR,2- RL, 3-RR
+    nominal_hip_pos_world = body_pos + R_body_to_world * legbase_offsets_[leg_index];
+
+
+    // Compute transform
+    // nominal_hip_pos_world = pin_data.oMf[thighFrameIds[leg_index]].translation();  // 获取该关节的位置
 
 }
 
@@ -523,29 +520,29 @@ void QUADKD::computeInverseDynamics(const StateType &x,
     
 }
 
-void QUADKD::computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau)
-{
-    std::vector<std::shared_ptr<KDL::ChainJntToJacSolver>> jac_solvers_;
-    std::vector<KDL::Chain> chains_ = {fl_chain_, fr_chain_, rl_chain_, rr_chain_};
-    for (int i = 0; i < 4; i++) {
-        jac_solvers_.push_back(std::make_shared<KDL::ChainJntToJacSolver>(chains_[i]));
-    }
+// void QUADKD::computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau)
+// {
+//     std::vector<std::shared_ptr<KDL::ChainJntToJacSolver>> jac_solvers_;
+//     std::vector<KDL::Chain> chains_ = {fl_chain_, fr_chain_, rl_chain_, rr_chain_};
+//     for (int i = 0; i < 4; i++) {
+//         jac_solvers_.push_back(std::make_shared<KDL::ChainJntToJacSolver>(chains_[i]));
+//     }
     
 
-    for (int i = 0; i < 4; i++) {
-        // Compute the Jacobian
-        KDL::Jacobian jacobian(chains_[i].getNrOfJoints());
-        KDL::JntArray joint_positions(chains_[i].getNrOfJoints());
-        for (int j = 0; j < chains_[i].getNrOfJoints(); j++) {
-            joint_positions(j) = x(7+ 3 * i + j);
-        }
-        jac_solvers_[i]->JntToJac(joint_positions, jacobian);
-        // Compute the torque
-        Vec3<double> grfi = grf.segment<3>(3 * i);
-        tau.segment<3>(3 * i) = - jacobian.data.topRows(3).transpose() * grfi;
-    }
+//     for (int i = 0; i < 4; i++) {
+//         // Compute the Jacobian
+//         KDL::Jacobian jacobian(chains_[i].getNrOfJoints());
+//         KDL::JntArray joint_positions(chains_[i].getNrOfJoints());
+//         for (int j = 0; j < chains_[i].getNrOfJoints(); j++) {
+//             joint_positions(j) = x(7+ 3 * i + j);
+//         }
+//         jac_solvers_[i]->JntToJac(joint_positions, jacobian);
+//         // Compute the torque
+//         Vec3<double> grfi = grf.segment<3>(3 * i);
+//         tau.segment<3>(3 * i) = - jacobian.data.topRows(3).transpose() * grfi;
+//     }
 
-}
+// }
 
 
 bool QUADKD::convertCentroidalToFullBody(const StateType &x,

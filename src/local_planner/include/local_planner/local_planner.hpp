@@ -260,8 +260,8 @@ private:
     /// Foot initialization flag when using twist input without a global body plan
     bool first_plan_;
 
-    /// Vector for stand pose (x, y, yaw)
-    Eigen::Vector3d stand_pose_;
+    /// Vector for stand pose (x, y, pitch, yaw)
+    VecM<double,4> stand_pose_;
 
     /// Time duration to the next plan index
     double first_element_duration_;
