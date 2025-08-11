@@ -13,6 +13,8 @@
 #include <quad_msgs/msg/contact_mode.hpp> // 引入接触模式消息
 #include <quad_utils/functiontimer/function_timer.hpp>
 
+#include "leg_controller/estimators/LowPassFilter.hpp"
+
 class FilterEstimator
 {
 public:
@@ -46,22 +48,22 @@ protected:
     sensor_msgs::msg::JointState last_joint_state_msg_;
 
 private:
-    /// Struct of second-order low/high pass filter with derivative/intergral
-    struct Filter {
-        // State-space model
-        Mat2<double> A;
-        Vec2<double> B;
-        Eigen::Matrix<double, 1, 2> C;
-        Eigen::Matrix<double, 1, 1> D;
+  //   /// Struct of second-order low/high pass filter with derivative/intergral
+  //   struct Filter {
+  //       // State-space model
+  //       Mat2<double> A;
+  //       Vec2<double> B;
+  //       Eigen::Matrix<double, 1, 2> C;
+  //       Eigen::Matrix<double, 1, 1> D;
 
-        // Filter states
-        std::vector<Vec2<double> > x;
+  //       // Filter states
+  //       std::vector<Vec2<double> > x;
 
-        // Filter initialization indicator
-        bool init;
-  };
-  /// Low pass filter
-  Filter low_pass_filter;
+  //       // Filter initialization indicator
+  //       bool init;
+  // };
+  // /// Low pass filter
+  // Filter low_pass_filter;
 
   /// High pass filter
 //   Filter high_pass_filter;
@@ -72,11 +74,11 @@ private:
 //   std::vector<double> high_pass_c_;
 //   std::vector<double> high_pass_d_;
 
-  /// Low Pass States
-  std::vector<double> low_pass_a_;
-  std::vector<double> low_pass_b_;
-  std::vector<double> low_pass_c_;
-  std::vector<double> low_pass_d_;
+  // /// Low Pass States
+  // std::vector<double> low_pass_a_;
+  // std::vector<double> low_pass_b_;
+  // std::vector<double> low_pass_c_;
+  // std::vector<double> low_pass_d_;
 
   /// Best estimate of velocity
   Vec3<double> vel_estimate_;
@@ -127,6 +129,7 @@ private:
     Vec3<double> acceleration_;
     Vec3<double> gyro_;
 
+    std::vector<std::shared_ptr<LowPassFilter> > low_pass_filters_; // 封装为一个低通滤波器的vector，用于对每个vector分量进行滤波
     // std::vector<KDL::Frame> foot_poses_;
     // std::vector<KDL::Vector> foot_vels_;
 

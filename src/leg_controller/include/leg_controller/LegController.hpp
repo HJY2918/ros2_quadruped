@@ -139,24 +139,11 @@ protected:
   std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::GRFArray>> grf_array_pub_;
 
   //------------------------------------------------------------------------------------------
-  // std::shared_ptr<quad_utils::QUADKD> robot_model_;                                             // 机器人模型  std::shared_ptr 智能指针，指向quad_utils::QUADKD对象
   std::shared_ptr<FilterEstimator> filter_estimator_;                                           // 机器人状态滤波器
-  // std::thread filter_thread_;         // 滤波处理线程                  
-  // bool filter_thread_running_;        // 线程运行标志
-  // std::mutex data_mutex_;             // 用于线程安全地访问滤波数据
+
 
   std::shared_ptr<LegControllerBase> leg_controller_;
   // std::string last_robot_description = "";
-
-  // // 地面反作用力数组订阅者，用于接收地面反作用力数据
-  // rclcpp::Subscription<quad_msgs::msg::GRFArray>::SharedPtr grf_array_subscription_;
-  // // 地面反作用力数组消息
-  // quad_msgs::msg::GRFArray grf_array_msg_;
-
-  // // 腿部命令发布者，用于发布腿部命令
-  // rclcpp::Publisher<quad_msgs::msg::LegCommandArray>::SharedPtr leg_command_array_publisher_;
-  // // 腿部命令数组消息
-  // quad_msgs::msg::LegCommandArray leg_command_array_msg_;
 
 
   double stand_pos[12] = {
@@ -176,7 +163,6 @@ protected:
 
  double percent_ = 0.0;
  double phase = 0.0;
-//  bool is_nmpc = false;
 
   //-------------------------------------------------------命令接口------------------------------------------------------------------
   // 命令接口，写入命令
@@ -222,13 +208,6 @@ protected:
   foot_state_interface_; // 足端作用力状态接口
   //-----------------------------------------------------------------------------------------------------------------------------
 
-  // double update_frequency_;
-
-  // override methods from ChainableControllerInterface
-  // std::vector<hardware_interface::CommandInterface> on_export_reference_interfaces() override;
-
-  // bool on_set_chained_mode(bool chained_mode) override;
-
   void recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_msg,
                     sensor_msgs::msg::Imu& imu_msg,
                     quad_msgs::msg::ContactMode& contact_msg_);
@@ -245,10 +224,6 @@ protected:
   bool safetycheck(sensor_msgs::msg::Imu imu_msg); // 检验机器人是否摔倒
 
 
-// private:
-//   // callback for topic interface
-//   LEG_CONTROLLER__VISIBILITY_LOCAL
-//   void reference_callback(const std::shared_ptr<ControllerReferenceMsg> msg);
 };
 
 }  // namespace leg_controller

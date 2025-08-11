@@ -108,7 +108,6 @@ private:
 
     /// ROS2 publisher for twist input messages
     rclcpp::Subscription<quad_msgs::msg::Inputs>::SharedPtr control_input_sub_ = nullptr;          // 订阅用户控制输入
-    quad_msgs::msg::Inputs control_inputs_; // 用户控制输入消息
     // ------------------控制输入相关-----------------------
     // Twist input
     Eigen::VectorXd cmd_vel_;

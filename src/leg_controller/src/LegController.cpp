@@ -130,10 +130,7 @@ controller_interface::CallbackReturn LegController::on_configure(
   // Reference Subscriber, 回调函数用于ControlMode切换
   control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
       "/control_input", 1, std::bind(&LegController::controlModeCallback, this, std::placeholders::_1));
-  // robot_model_ = std::make_shared<quad_utils::QUADKD>();
   filter_estimator_ = std::make_shared<FilterEstimator>(get_node());         // 初始化滤波器
-  // 启动滤波处理线程
-  // filter_thread_ = std::thread(&LegController::processStateAndFiltering, this);
 
   leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
   
@@ -157,11 +154,9 @@ controller_interface::CallbackReturn LegController::on_configure(
   robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", qos);
 
   // // ------------------------------------------------------------------------------------------------
-
   // 发布者用于发布参考轨迹进行绘图
   trajectry_robot_state_pub_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/trajectry_robot_state", 1);
   grf_array_pub_ = get_node()->create_publisher<quad_msgs::msg::GRFArray>("~/grf_array", 1); 
-
 
   // RCLCPP_INFO(get_node()->get_logger(), "configure successful");
   return controller_interface::CallbackReturn::SUCCESS;
@@ -246,7 +241,6 @@ controller_interface::return_type LegController::update(
     case ControlMode::INVALID: // 阻尼模式
     {
       percent_ = 0;
-      // is_nmpc = false;
       for (int i = 0; i < params_.joints.size(); ++i)
       {
         joint_position_command_interface_[i].get().set_value(0);
@@ -274,7 +268,6 @@ controller_interface::return_type LegController::update(
     case ControlMode::FIXDOWN: // 固定下蹲模式
     {
       percent_ = 0;
-      // is_nmpc = false;
       for (int i = 0; i < params_.joints.size(); ++i)
       {
         joint_position_command_interface_[i].get().set_value(down_pos[i]);
@@ -291,7 +284,6 @@ controller_interface::return_type LegController::update(
       if (leg_controller_->computeLegCommandArray(last_robot_state_msg_, leg_command_array_msg_, grf_array_msg_) == true)
       {
         percent_ = 0;
-        // is_nmpc = true;
         if (InverseDynamicsController *p = dynamic_cast<InverseDynamicsController *>(leg_controller_.get())) 
         {
           // 发送参考轨迹状态：

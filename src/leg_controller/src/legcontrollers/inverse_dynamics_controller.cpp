@@ -108,10 +108,6 @@ bool InverseDynamicsController::computeLegCommandArray(
         quad_utils::vectorToEigen(swing_kd_cart_, swing_kd_cart_eig);
 
         // Compute PD feedback in cartesian space
-        // swing_cart_fb = swing_kp_cart_eig.replicate<4, 1>().asDiagonal() * (
-        //                     ref_foot_positions - foot_positions) +
-        //                 swing_kd_cart_eig.replicate<4, 1>().asDiagonal() * (
-        //                     ref_foot_velocities - foot_velocities);
         swing_cart_fb = swing_kp_cart_eig.replicate<4, 1>().cwiseProduct(
                         ref_foot_positions - foot_positions) +
                     swing_kd_cart_eig.replicate<4, 1>().cwiseProduct(
@@ -123,72 +119,6 @@ bool InverseDynamicsController::computeLegCommandArray(
         quadKD_->get_footJacobiansBodyAngVel(jacobian, x.head<19>());
         swing_cart_fb =  jacobian.block(0, 6, 3 * num_feet_, 3 * num_feet_).transpose() * swing_cart_fb;
 
-
-        // for (int i = 0; i < num_feet_; ++i) {
-        //     if (contact_mode[i] == 0) {
-        //         grf_array(3 * i) = - swing_cart_fb(3 * i);
-        //         grf_array(3 * i + 1) = - swing_cart_fb(3 * i + 1);
-        //         grf_array(3 * i + 2) = - swing_cart_fb(3 * i + 2);
-        //     }
-        // }                                
-        // quadKD_->computeTorque(x, grf_array, tau_array);
-
-        // // 输出grf_array
-        // std::ostringstream oss;
-        // oss << "grf_array: [";
-        // for (int i = 0; i < grf_array.size(); ++i) {
-        //     oss << grf_array(i);
-        //     if (i < grf_array.size() - 1) oss << ", ";
-        // }
-        // oss << "]";
-        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
-        // // // 输出contact_mode
-        // oss.str("");
-        // oss << "contact_mode: [";
-        // for (int i = 0; i < contact_mode.size(); ++i) {
-        //     oss << contact_mode[i];
-        //     if (i < contact_mode.size() - 1) oss << ", ";
-        // }
-        // oss << "]";
-        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
-        // 输出tau_array
-        // oss.str("");
-        // oss << "tau_array: [";
-        // for (int sss = 0; sss < tau_array.size(); ++sss) {
-        //     oss << tau_array(sss);
-        //     if (sss < tau_array.size() - 1) oss << ", ";
-        // }
-        // oss << "]";
-        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
-        // // 输出当前joint_positions
-        // oss.str("");
-        // oss << "current joint_positions: [";
-        // for (int i = 0; i < joint_positions.size(); ++i) {
-        //     oss << joint_positions(i);
-        //     if (i < joint_positions.size() - 1) oss << ", ";
-        // }
-        // oss << "]";
-        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
-        // 输出ref_state_msg_.joints.position
-        // oss.str("");
-        // oss << "ref_joints_position: [";
-        // for (int i = 0; i < ref_state_msg_.joints.position.size(); ++i) {
-        //     oss << ref_state_msg_.joints.position[i];
-        //     if (i < ref_state_msg_.joints.position.size() - 1) oss << ", ";
-        // }
-        // oss << "]";
-        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
-        // 输出ref_foot_positions
-        // oss.str("");
-        // oss << "ref_foot_positions: [";
-        // for (int i = 0; i < ref_foot_positions.size(); ++i) {
-        //     oss << ref_foot_positions(i);
-        //     if (i < ref_foot_positions.size() - 1) oss << ", ";
-        // }
-        // oss << "]";
-        // RCLCPP_INFO(rclcpp::get_logger("leg_controller"), "%s", oss.str().c_str());
-        
-        
         for (int i = 0; i < num_feet_; ++i) {
             leg_command_array_msg.leg_commands.at(i).motor_commands.resize(3);
             for (int j = 0; j < 3; ++j) {

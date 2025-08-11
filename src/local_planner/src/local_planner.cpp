@@ -64,7 +64,6 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     current_foot_velocities_world_ = Eigen::VectorXd::Zero(num_feet_ * 3);
     // Initialize body and foot position arrays (grf_plan horizon is one index shorter since control after last state is not in the horizon)
     ref_body_plan_ = Eigen::MatrixXd::Zero(N_, Nx_);
-    // body_plan_ = Eigen::MatrixXd::Zero(N_, Nx_);
     ref_primitive_plan_ = Eigen::VectorXi::Zero(N_);
     ref_ground_height_ = Eigen::VectorXd::Zero(N_);
 
@@ -122,7 +121,6 @@ void LocalPlanner::spin() {
         // Get the reference plan and robot state into the desired data structures
         // 获取body的参考轨迹和机器人状态
         getReference();
-        // RCLCPP_INFO(node->get_logger(), "getReference successfully.");
 
         // Compute the local plan and publish if it solved successfully,
         // otherwise just sleep
@@ -182,31 +180,31 @@ void LocalPlanner::initLocalFootstepPlanner() {
 
     past_footholds_msg_.feet.resize(num_feet_);
 
-    // 下面没用到，地形才需要
-    // 初始化terrain_grid_为35x30,高度为0的平面
-    double length_x = 70.0;  // 35 meters
-    double length_y = 60.0;  // 30 meters
-    double resolution = 0.2; // 0.2 meters per grid cell
-    // Set the grid map's geometry
-    terrain_grid_.setFrameId("map");
-    rclcpp::Time terrain_grid_timestamp = clock.now();
-    terrain_grid_.add("z_inpainted");
-    terrain_grid_["z_inpainted"].setZero();  // 初始化为0，或者根据需求初始化为其他值
-    terrain_grid_.add(obj_fun_layer);
-    terrain_grid_[obj_fun_layer].setZero();  // 初始化为0，或者根据需求初始化为其他值
-    terrain_grid_.setBasicLayers({"z", "nx", "ny", "nz", obj_fun_layer});
-    // terrain_grid_.setTimestamp(terrain_grid_timestamp.toNSec());
-    terrain_grid_.setGeometry(grid_map::Length(length_x, length_y), resolution,
-                                grid_map::Position(-length_x / 2.0, -length_y / 2.0));
-    for (grid_map::GridMapIterator it(terrain_grid_); !it.isPastEnd(); ++it) {
-        grid_map::Position position;
-        terrain_grid_.getPosition(*it, position);
+    // // 下面没用到，地形才需要
+    // // 初始化terrain_grid_为35x30,高度为0的平面
+    // double length_x = 70.0;  // 35 meters
+    // double length_y = 60.0;  // 30 meters
+    // double resolution = 0.2; // 0.2 meters per grid cell
+    // // Set the grid map's geometry
+    // terrain_grid_.setFrameId("map");
+    // rclcpp::Time terrain_grid_timestamp = clock.now();
+    // terrain_grid_.add("z_inpainted");
+    // terrain_grid_["z_inpainted"].setZero();  // 初始化为0，或者根据需求初始化为其他值
+    // terrain_grid_.add(obj_fun_layer);
+    // terrain_grid_[obj_fun_layer].setZero();  // 初始化为0，或者根据需求初始化为其他值
+    // terrain_grid_.setBasicLayers({"z", "nx", "ny", "nz", obj_fun_layer});
+    // // terrain_grid_.setTimestamp(terrain_grid_timestamp.toNSec());
+    // terrain_grid_.setGeometry(grid_map::Length(length_x, length_y), resolution,
+    //                             grid_map::Position(-length_x / 2.0, -length_y / 2.0));
+    // for (grid_map::GridMapIterator it(terrain_grid_); !it.isPastEnd(); ++it) {
+    //     grid_map::Position position;
+    //     terrain_grid_.getPosition(*it, position);
         
-        // 计算traversability值，这里只是一个示例，具体计算方式可以根据需求定制
-        terrain_grid_.at(obj_fun_layer, *it) = 1.0;  // 将通行性值存入网格图
-    }
+    //     // 计算traversability值，这里只是一个示例，具体计算方式可以根据需求定制
+    //     terrain_grid_.at(obj_fun_layer, *it) = 1.0;  // 将通行性值存入网格图
+    // }
     
-    local_footstep_planner_->updateMap(terrain_grid_); // 更新规划器中的地形信息
+    // local_footstep_planner_->updateMap(terrain_grid_); // 更新规划器中的地形信息
 
 }
 
@@ -223,25 +221,13 @@ void LocalPlanner::robotStateCallback(std::shared_ptr<const quad_msgs::msg::Robo
 void LocalPlanner::cmdVelCallback(
     const quad_msgs::msg::Inputs::SharedPtr msg) {
     // Update the command velocity
-    // control_inputs_.command = msg->command; // 用于模式切换
-    control_inputs_.lx = msg->lx;           // 左摇杆x轴, 用于左右平移
-    control_inputs_.ly = msg->ly;           // 左摇杆y轴，用于前后平移
-    control_inputs_.rx = msg->rx;           // 右摇杆x轴，用于yaw旋转
-    control_inputs_.ry = msg->ry;           // 右摇杆y轴，用于俯仰pitch
 
-    // double minLim = -1;
-    // double maxLim = 1;
-    
-    // cmd_vel_[0] = (control_inputs_.ly - minLim) * (0.8) / (maxLim - minLim) + (-0.4);
-    // cmd_vel_[1] = (control_inputs_.lx - minLim) * (0.8) / (maxLim - minLim) + (-0.4);
-    // cmd_vel_[4] = (control_inputs_.ry - minLim) * (1.0) / (maxLim - minLim) + (-0.5);
-    // cmd_vel_[5] = (control_inputs_.rx - minLim) * (1.0) / (maxLim - minLim) + (-0.5);
     // x方向线性速度
     cmd_vel_[0] = (1 - cmd_vel_filter_const_) * cmd_vel_[0] + 
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.ly;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ly;
     // y方向线性速度
     cmd_vel_[1] = (1 - cmd_vel_filter_const_) * cmd_vel_[1] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.lx;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->lx;
     // z方向线性速度
     cmd_vel_[2] = 0.0; // 不处理z方向速度
 
@@ -249,10 +235,10 @@ void LocalPlanner::cmdVelCallback(
     cmd_vel_[3] = 0.0; // 不处理roll角速度
     // pitch角速度，俯仰
     cmd_vel_[4] = (1 - cmd_vel_filter_const_) * cmd_vel_[4] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.ry;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ry;
     // yaw角速度，偏航
     cmd_vel_[5] = (1 - cmd_vel_filter_const_) * cmd_vel_[5] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * control_inputs_.rx;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->rx;
 
     // Update the last command velocity message time
     last_cmd_vel_msg_time_ = clock.now();
@@ -346,7 +332,7 @@ void LocalPlanner::getReference()
 
         // 如果 (发出速度指令 || 当前速度超过阈 || 离支撑中心太远)，则迈步
         bool is_stepping =
-            (cmd_vel_.segment(0, 2).norm() > stand_cmd_vel_threshold_ ||
+            (cmd_vel_.norm() > stand_cmd_vel_threshold_ ||
              current_state_.segment(6, 2).norm() > stand_vel_threshold_ ||
              (support_center - current_state_.segment(0, 2)).norm() >
                  stand_pos_error_threshold_);
@@ -354,13 +340,13 @@ void LocalPlanner::getReference()
         if (is_stepping) {
             control_mode_ = static_cast<int>(LocalPlannerMode::STEP); // 进入步态模式
             stand_pose_ << current_state_[0], current_state_[1], 0,
-                0;
+                current_state_[5];
         } else {
              // 如果是站立，尽量稳定摇摆
             control_mode_ = static_cast<int>(LocalPlannerMode::STAND); // 进入站立模式
             VecM<double, 4> current_stand_pose;
             current_stand_pose << support_center[0], support_center[1], 0,
-                0;
+                current_state_[5];
             stand_pose_ = stand_pose_ * (1 - 1 / update_rate_) +
                           current_stand_pose * 1 / update_rate_;
         }
@@ -523,12 +509,6 @@ void LocalPlanner::getReference()
                 foot_positions_world_.bottomRows(N_ - 1);
         }
     }
-    
-    // for (int i = 0; i < N_; i++) {
-    //     body_plan_.row(i) = ref_body_plan_.row(i); // 使用参考轨迹进行初始化
-    //     foot_positions_body_.row(i) = current_foot_positions_body_;
-    //     foot_positions_world_.row(i) = current_foot_positions_world_;
-    // }
 
     // Unwrap yaw to avoid discontinuity at -pi to pi 
     // 避免偏航角 -pi 至 pi 处的不连续性
@@ -584,20 +564,6 @@ bool LocalPlanner::computeLocalPlan()
         current_foot_velocities_world_, first_element_duration_,
         past_footholds_msg_, foot_positions_world_, foot_velocities_world_,
         foot_accelerations_world_);
-
-    // // 保持足端位置不变，速度和加速度为0进行调试：
-    // // 1) 定义一个行向量，存放 4 只足端的 (x,y,z)
-    // Eigen::RowVectorXd stance_pos( num_feet_ * 3 );
-    // stance_pos << 
-    //     0.1934,  0.14, 0.0,   // 前右脚
-    //     0.1934, -0.14, 0.0,   // 前左脚
-    // -0.1934,  0.14, 0.0,   // 后右脚
-    // -0.1934, -0.14, 0.0;   // 后左脚
-    // // 3) 位置矩阵每一行都设为 stance_pos
-    // foot_positions_world_.rowwise() = stance_pos;
-    // // 4) 速度、加速度全 0
-    // foot_velocities_world_.setZero();
-    // foot_accelerations_world_.setZero();
 
     // Transform the new foot positions into the body frame for body planning
     local_footstep_planner_->getFootPositionsBodyFrame(
@@ -672,7 +638,6 @@ void LocalPlanner::publishLocalPlan() {
 
     // TODO: 
     // Add NLP diagnostic information
-    // RCLCPP_INFO(node->get_logger(), "local_plan_msg.diagnostics");
     local_body_planner_nonlinear_->getNLPDiagnostics().loadDiagnosticsMsg(
         local_plan_msg.diagnostics);
 
@@ -681,7 +646,6 @@ void LocalPlanner::publishLocalPlan() {
         contact_schedule_, current_plan_index_, first_element_duration_,
         foot_positions_world_, foot_velocities_world_,
         foot_accelerations_world_, future_footholds_msg, foot_plan_msg);
-    // RCLCPP_INFO(node->get_logger(), "foot_plan_msg.states");
     
     // Add body, foot, joint, and grf data to the local plan message
     for (int i = 0; i < N_current_ - 1; i++) {
@@ -710,17 +674,12 @@ void LocalPlanner::publishLocalPlan() {
 
         // The first duration will vary
         rclcpp::Duration d1 = rclcpp::Duration::from_seconds(first_element_duration_);
-        // RCLCPP_INFO(node->get_logger(), "d1: %.6f", d1.seconds());
         rclcpp::Duration d2 = rclcpp::Duration::from_seconds((i - 1) * dt_);
-        // RCLCPP_INFO(node->get_logger(), "d2: %.6f", d2.seconds());
         rclcpp::Time base_time(current_state_timestamp_);
-        // RCLCPP_INFO(node->get_logger(), "base_time: %.6f", base_time.seconds());
         rclcpp::Time new_time = base_time + d1 + d2;
-        // RCLCPP_INFO(node->get_logger(), "new_time: %.6f", new_time.seconds());
         state_timestamp = (i == 0)
                               ? current_state_timestamp_
                               : new_time;
-        // RCLCPP_INFO(node->get_logger(), "state_timestamp: %.6f", state_timestamp.seconds());
         
         quad_utils::updateStateHeaders(robot_state_msg, state_timestamp,
                                        "map", current_plan_index_ + i);
@@ -733,7 +692,6 @@ void LocalPlanner::publishLocalPlan() {
         local_plan_msg.primitive_ids.push_back(ref_primitive_plan_(i));
     }
 
-    // RCLCPP_INFO(node->get_logger(), "Publishing local plan");
     // Update timestamps to reflect when these messages were published
     local_plan_msg.state_timestamp = current_state_timestamp_;
     auto t_publish = clock.now();

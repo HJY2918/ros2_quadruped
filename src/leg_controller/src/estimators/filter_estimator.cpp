@@ -131,10 +131,10 @@ FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node
 
 
     // 初始化滤波器参数
-    quad_utils::loadLifecycleParam(node_, "low_pass_a", low_pass_a_);
-    quad_utils::loadLifecycleParam(node_, "low_pass_b", low_pass_b_);
-    quad_utils::loadLifecycleParam(node_, "low_pass_c", low_pass_c_);
-    quad_utils::loadLifecycleParam(node_, "low_pass_d", low_pass_d_);
+    // quad_utils::loadLifecycleParam(node_, "low_pass_a", low_pass_a_);
+    // quad_utils::loadLifecycleParam(node_, "low_pass_b", low_pass_b_);
+    // quad_utils::loadLifecycleParam(node_, "low_pass_c", low_pass_c_);
+    // quad_utils::loadLifecycleParam(node_, "low_pass_d", low_pass_d_);
     
 
     // quad_utils::loadLifecycleParam(node_, "high_pass_a", high_pass_a_);
@@ -153,16 +153,21 @@ FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node
     // high_pass_filter.x.resize(3);
     // high_pass_filter.init = false;
 
-    low_pass_filter.A =
-        Eigen::Map<Eigen::Matrix<double, 2, 2> >(low_pass_a_.data()).transpose();
-    low_pass_filter.B =
-        Eigen::Map<Eigen::Matrix<double, 1, 2> >(low_pass_b_.data()).transpose();
-    low_pass_filter.C =
-        Eigen::Map<Eigen::Matrix<double, 2, 1> >(low_pass_c_.data()).transpose();
-    low_pass_filter.D =
-        Eigen::Map<Eigen::Matrix<double, 1, 1> >(low_pass_d_.data()).transpose();
-    low_pass_filter.x.resize(3);
-    low_pass_filter.init = false;
+    // low_pass_filter.A =
+    //     Eigen::Map<Eigen::Matrix<double, 2, 2> >(low_pass_a_.data()).transpose();
+    // low_pass_filter.B =
+    //     Eigen::Map<Eigen::Matrix<double, 1, 2> >(low_pass_b_.data()).transpose();
+    // low_pass_filter.C =
+    //     Eigen::Map<Eigen::Matrix<double, 2, 1> >(low_pass_c_.data()).transpose();
+    // low_pass_filter.D =
+    //     Eigen::Map<Eigen::Matrix<double, 1, 1> >(low_pass_d_.data()).transpose();
+    // low_pass_filter.x.resize(3);
+    // low_pass_filter.init = false;
+
+    low_pass_filters_.resize(3);
+    low_pass_filters_[0] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    low_pass_filters_[1] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    low_pass_filters_[2] = std::make_shared<LowPassFilter>(dt_, 3.0);
 
     quadKD_ = std::make_shared<quad_utils::QUADKD>();
 }
@@ -277,34 +282,39 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
         Ppriori * C.transpose() * SR * STC * Ppriori.transpose();
     
     // ----------------------------------------------------------------------------------------------
+    // // Using low pass filter to smooth the velocity
+    low_pass_filters_[0]->addValue(x_hat_(3));
+    low_pass_filters_[1]->addValue(x_hat_(4));
+    low_pass_filters_[2]->addValue(x_hat_(5));
+    x_hat_(3) = low_pass_filters_[0]->getValue();
+    x_hat_(4) = low_pass_filters_[1]->getValue();
+    x_hat_(5) = low_pass_filters_[2]->getValue();
 
-    // Using low pass filter to smooth the velocity
-    Vec3<double> vel_hat_;
-    vel_hat_ << x_hat_(3), x_hat_(4), x_hat_(5);
-    // Apply low pass filter
-    if (!low_pass_filter.init) {
-        // Init filter, we want to make sure that if the input is zero, the
-        // output velocity is zero and the state remains the same
-        // 只滤波了速度部分
-        for (size_t i = 0; i < 3; i++) {
-            low_pass_filter.x.at(i) << 0, 0;
-        }
-        low_pass_filter.init = true;
-    }
-    // Apply filter
-    for (size_t i = 0; i < 3; i++) {
-        // Compute outputs
-        vel_hat_(i) = (low_pass_filter.C * low_pass_filter.x.at(i) +
-                                low_pass_filter.D * vel_hat_(i))(0, 0);
+    // // Using low pass filter to smooth the velocity
+    // Vec3<double> vel_hat_;
+    // vel_hat_ << x_hat_(3), x_hat_(4), x_hat_(5);
+    // // Apply low pass filter
+    // if (!low_pass_filter.init) {
+    //     // Init filter, we want to make sure that if the input is zero, the
+    //     // output velocity is zero and the state remains the same
+    //     // 只滤波了速度部分
+    //     for (size_t i = 0; i < 3; i++) {
+    //         low_pass_filter.x.at(i) << 0, 0;
+    //     }
+    //     low_pass_filter.init = true;
+    // }
+    // // Apply filter
+    // for (size_t i = 0; i < 3; i++) {
+    //     // Compute outputs
+    //     const double y = (low_pass_filter.C * low_pass_filter.x.at(i) +
+    //                             low_pass_filter.D * vel_hat_(i))(0, 0);
 
-        // Compute states
-        //
-        low_pass_filter.x.at(i) = low_pass_filter.A * low_pass_filter.x.at(i) +
-                                low_pass_filter.B * vel_hat_(i);
-    }
-    x_hat_(3) = vel_hat_(0);
-    x_hat_(4) = vel_hat_(1);
-    x_hat_(5) = vel_hat_(2);
+    //     // Compute states
+    //     low_pass_filter.x.at(i) = low_pass_filter.A * low_pass_filter.x.at(i) +
+    //                             low_pass_filter.B * vel_hat_(i);
+    //     // 把输出写回估计量
+    //     x_hat_(3 + i) = y;
+    // }
 
     // -------------------------------根据KF更新RobotState的位置和线速度------------------------------------------
     last_robot_state_msg_.body.pose.position.x = x_hat_(0);
@@ -313,6 +323,9 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     last_robot_state_msg_.body.twist.linear.x = x_hat_(3);
     last_robot_state_msg_.body.twist.linear.y = x_hat_(4);
     last_robot_state_msg_.body.twist.linear.z = x_hat_(5);
+
+    RCLCPP_INFO(rclcpp::get_logger("Estimation"), "postion: %f, %f, %f", x_hat_(0), x_hat_(1), x_hat_(2));
+    RCLCPP_INFO(rclcpp::get_logger("Estimation"), "velocity: %f, %f, %f", x_hat_(3), x_hat_(4), x_hat_(5));
     //-------------------------------------------------------------------------------------------------------
     
     // ---------------------------------前向运动学，更新足端状态，并更新RobotState--------------------------------------------

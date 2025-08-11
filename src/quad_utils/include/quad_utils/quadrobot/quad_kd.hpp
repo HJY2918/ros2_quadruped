@@ -87,11 +87,6 @@ public:
         // Get the URDF and SRDF file paths.
         const auto package_share_path = ament_index_cpp::get_package_share_directory("go2_description");
         const auto urdf_path = std::filesystem::path(package_share_path) / "urdf" / "robot.urdf";
-        // if (std::filesystem::exists(urdf_path)) {
-        //     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "URDF file path: %s", urdf_path.c_str());
-        // } else {
-        //     RCLCPP_WARN(rclcpp::get_logger("rclcpp"), "URDF file not found: %s", package_share_path.c_str());
-        // }
         
         const std::string base_name = "base";
         const std::vector<std::string> feet_names = {"FL_foot", "FR_foot", "RL_foot", "RR_foot"};
@@ -124,25 +119,6 @@ public:
         rl_thigh_idx = pin_model.getFrameId("RL_thigh_joint");
         rr_thigh_idx = pin_model.getFrameId("RR_thigh_joint");
 
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "FL_hip_idx: %d", fl_hip_idx);
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "FR_hip_idx: %d", fr_hip_idx);
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "RL_hip_idx: %d", rl_hip_idx);
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "RR_hip_idx: %d", rr_hip_idx);
-        
-
-        // 创建四足机器人的KDL腿链，用于逆运动学计算
-        // KDL::Tree robot_tree;
-        // kdl_parser::treeFromFile(urdf_path, robot_tree);
-        // robot_tree.getChain(base_name, feet_names[0], fl_chain_);
-        // robot_tree.getChain(base_name, feet_names[1], fr_chain_);
-        // robot_tree.getChain(base_name, feet_names[2], rl_chain_);
-        // robot_tree.getChain(base_name, feet_names[3], rr_chain_);
-        // ik_pose_solvers_.resize(4);
-        // ik_pose_solvers_[0] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fr_chain_);
-        // ik_pose_solvers_[1] = std::make_shared<KDL::ChainIkSolverPos_LMA>(fl_chain_);
-        // ik_pose_solvers_[2] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rr_chain_);
-        // ik_pose_solvers_[3] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rl_chain_);
-
         contactFootFrameIds = {fl_idx, fr_idx, rl_idx, rr_idx};
         hipFrameIds = {fl_hip_idx, fr_hip_idx, rl_hip_idx, rr_hip_idx};
         thighFrameIds = {fl_thigh_idx, fr_thigh_idx, rl_thigh_idx, rr_thigh_idx};
@@ -159,13 +135,6 @@ public:
             legbase_offsets_[i] = pin_data.oMf[thighFrameIds[i]].translation();  // 获取该关节的位置
         }
 
-
-        // SelectionMat.setZero();            
-        // SelectionMat.diagonal(-(nv - nu)).setOnes();
-
-        // SelectionMat.setZero();            
-        // SelectionMat.diagonal(-(nv - nu)).setOnes();
-
         contactFrameIds_cur.clear();
         N_contacts = 0;
 
@@ -178,58 +147,8 @@ public:
         }
 
         // printModelInfo();
-        // dv_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
-        // da_dq_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
-        // da_dv_EE = std::vector<MatMN<double, 3, nv>>(4, MatMN<double, 3, nv>::Zero());
-        // dJTF_dq_EE = std::vector<MatMN<double, nv, nv>>(4, MatMN<double, nv, nv>::Zero()); 
     }
     ~QUADKD() = default;
-
-    // /** 
-    // *   @brief: discrete-time dynamics
-    // */
-    // void dynamics(StateType &xnext, OutputType &y,
-    //                   StateType &x, ContrlType &u, float t,
-    //                   CtactStatusType &contact, const double &dt);
-
-    // /**
-    //     @brief: continuous-time dynamics
-    // */
-    // void dynamics_continuousTime(StateType &xdot, OutputType &y,
-    //                 StateType &x, ContrlType &u, CtactStatusType &contact);                      
-    
-
-
-    // void dynamics_partial(StateMapType &A, ContrlMapType &B, OutputMapType &C, DirectMapType &D,
-    //                         StateType &x, ContrlType &u, float t,
-    //                         CtactStatusType &contact, const double &dt); // To Be Implemented
-
-    // void dynamics_partial_continuousTime(StateMapType &Ac, ContrlMapType &Bc, OutputMapType &C, DirectMapType &D,
-    //                         StateType &x, ContrlType &u,
-    //                         CtactStatusType &contact);      
-
-    // DVec<double> evalute_centroidal_momemtum(const StateType &x);
-
-    // DVec<double> evalute_centroidal_momemtum_timederivative(const StateType &x, const ContrlType& u, const CtactStatusType &contact);                                                    
-
-    // void impact(DVec<double> &xnext, DVec<double> &y, const DVec<double> &x,
-    //             const CtactStatusType &contact_cur,
-    //             const CtactStatusType &contact_next);
-
-    // void impact(DVec<double> &xnext, const DVec<double> &x,
-    //             const CtactStatusType &contact_cur,
-    //             const CtactStatusType &contact_next);                     
-
-    // void impact_partial(DMat<double> &df_dx, DMat<double> &dy_dx,
-    //                     const DVec<double>& x,
-    //                     const CtactStatusType &contact_cur,
-    //                     const CtactStatusType &contact_next);   
-
-    // void impact_partial(DMat<double>& df_dx,
-    //                     const DVec<double>& x,
-    //                     const CtactStatusType& contact_cur,
-    //                     const CtactStatusType& contact_next);                                  
-    
 
     /** 
     * @brief: Get foot Jacobian only for contact foot
@@ -249,14 +168,6 @@ public:
     void get_footJacobiansBodyAngVel(MatMN<double, 12, nv> &jacobian,
                             const VecM<double, nq>& q_data);     
                             
-    //  /** 
-    // * @brief: Get all end-effector Jacobians
-    // * @param[out] jacobian: (update) Jacobian for all foot(位置雅可比)
-    // * @param[in] q_data: (input) state vector
-    // */
-    // void get_footJacobiansWorldAngVel(MatMN<double, 12, nv> jacobian,
-    //                         const VecM<double, nq>& q_data); 
-    
 
     /** 
         @brief: Get foot heights only for contact foot
@@ -348,32 +259,6 @@ public:
         int leg_index, const Eigen::Vector3d &body_pos,
         const Eigen::Vector3d &body_rpy,
         Eigen::Vector3d &nominal_hip_pos_world);
-
-
-    
-    // /**
-    //  * @brief Compute Jacobian for generalized coordinates 计算了关节空间到身体角速度空间的雅可比矩阵
-    //  * @param[in] x robot states
-    //  * @param[out] jacobian Jacobian for generalized coordinates
-    //  */
-    // void getJacobianGenCoord(const StateType &x,
-    //                          DMat<double> &jacobian);
-
-    // /**
-    //  * @brief Compute Jacobian for angular velocity in body frame
-    //  * @param[in]  x robot states
-    //  * @param[out] jacobian Jacobian for angular velocity in body frame
-    //  */
-    // void getJacobianBodyAngVel(const StateType &x,
-    //                            DMat<double> &jacobian);
-
-    // /**
-    //  * @brief Compute Jacobian for angular velocity in world frame
-    //  * @param[in]  x robot states
-    //  * @param[out] jacobian Jacobian for angular velocity in world frame
-    //  */
-    // void getJacobianWorldAngVel(const StateType &x,
-    //                             DMat<double> &jacobian);
     
 
     /**
@@ -427,62 +312,13 @@ private:
      */
     void updateContactFrameIds(const CtactStatusType &contact);
 
-// private:
-    // void KKTContactDynamics();                            
-
-    // void KKTContactDynamicsDerivatives();
-
-    // void KKTImpact();
-
-    // void KKTImpactDerivatives();
-
-    // void computeContactForceDerivatives(VecM<double,nq>&q_, VecM<double,12>&GRF_);
-
-    // void computeFootAccDerivatives();
-
-    // void computeFootVelDerivatives(VecM<double,nq>&q_, VecM<double,nv>&v_);
-
-    // void get_footVelDerivatives(MatMN<double, 3, nv> J_EE[4],
-    //                         const StateType& x);   
 
 private:
     VecM<double, 12> torque;     // joint torque (output)
 
-    // VecM<double, nq> q;              // generalized joint
-    // VecM<double, nv> v;              // generalized veloctiy        
-    // VecM<double, nv> v_post_imp;     // post-impact generalized velocity
-    // VecM<double, nv> tau;            // actuated joint torque (assume fully actuated)
-    // VecM<double, nv> qdd;            // generalized acceleration
-    // VecM<double, 12> GRF;            // GRF for all foot (output)
-    // VecM<double, 12> impulse;        // Impulse for all foot (output of touchdown)
 
-    // DVec<double> GRF_activeEE;        // GRF for active foot
-    // DVec<double> impulse_acticeEE;    // Contact impulse (3D) of all active contacts
-
-    // MatMN<double, nv, nv> dqdd_dtau;     // Assume fully actuated
-    // MatMN<double, nv, nq> dqdd_dq;
-    // MatMN<double, nv, nv> dqdd_dv;
-    // MatMN<double, nv, nv> dvpost_dq;
-    // MatMN<double, nv, nv> dvpost_dv;
-
-    // DMat<double> dGRF_dtau;          // Assume fully actuated
-    // DMat<double> dGRF_dq;            // Dynamics size depending on foot contacts
-    // DMat<double> dGRF_dv;
-    // DMat<double> dImp_dq;
-    // DMat<double> dImp_dv;
-
-    // DMat<double> K;          // KKT matrix (dynamic size because contact size may vary)
-    // DMat<double> Kinv;       // KKT matrix inverse (same as above)
-
-
-    // DMat<double> J_activeEE;             // 3D contact Jacobian for all active contact feet
     MatMN<double, 6, nv> J_6D;           // spatial contact Jacobian for one foot        
 
-    // VecM<double, 6> vc_6D;               // spatial velocity of one contact
-    // VecM<double, 6> ac_6D;               // spatial acceleration of one contact
-    // VecM<double, 3> vv_c;                // linear component of v_c
-    // VecM<double, 3> vw_c;                // angular componnet of v_c
-    // DVec<double> gamma_activeEE;         // 3D drift (Jd*qd) terms of active contact points
 
     std::vector<size_t> contactFrameIds_cur;    // contact frame ids for current contacts
     std::vector<size_t> contactFootIds_cur;     // [FL, FR],     [0, 1]
@@ -506,13 +342,7 @@ private:
     pinocchio::FrameIndex fl_thigh_idx;
     pinocchio::FrameIndex rr_thigh_idx;
     pinocchio::FrameIndex rl_thigh_idx;
-    
-    // KDL chains for all foot ，用于逆运动学计算
-    // KDL::Chain fr_chain_;
-    // KDL::Chain fl_chain_;
-    // KDL::Chain rr_chain_;
-    // KDL::Chain rl_chain_;
-    // std::vector<std::shared_ptr<KDL::ChainIkSolverPos_LMA> > ik_pose_solvers_;
+
 
     std::vector<size_t> contactFootFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
     std::vector<size_t> hipFrameIds; //Fl, Fr, Rl, Rr (obtained from loaded urdf model)
@@ -528,21 +358,6 @@ private:
     // pinocchio model and data
     pinocchio::Model pin_model;
     pinocchio::Data pin_data;
-
-    // // Kinematics derivatives (for all foot)
-    // std::vector<MatMN<double,3,nv>> dv_dq_EE;
-    // std::vector<MatMN<double,3,nv>> da_dq_EE;
-    // std::vector<MatMN<double,3,nv>> da_dv_EE;
-    // DMat<double> dv_dq_activeEE;
-    // DMat<double> da_dq_activeEE;
-    // DMat<double> da_dv_activeEE;
-
-    // // Partial of J'F in world frame (for all foot)
-    // std::vector<MatMN<double, nv, nv>>  dJTF_dq_EE;       
-    // MatMN<double, nv, nv> dJTF_dq; 
-
-    // // Tempory variables
-    // StateMapType Ac_;
     
 
 };

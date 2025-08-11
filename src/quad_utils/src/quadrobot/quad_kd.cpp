@@ -258,25 +258,7 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
                                        const Vec3<double> &foot_pos_legbase,
                                        Vec3<double> &joint_state)
 {
-    // int base_index = 7 + 3 * leg_index; // 腿leg_index的index
 
-    // KDL::Frame frame_leg;
-    // frame_leg.p = KDL::Vector(foot_pos_legbase[0], foot_pos_legbase[1], foot_pos_legbase[2]);
-    // frame_leg.M = KDL::Rotation::Identity();
-
-    // // 当前腿的关节角度作为初始猜测
-    // KDL::JntArray q_init(3);
-    // q_init(0) = x[base_index];  
-    // q_init(1) = x[base_index + 1];
-    // q_init(2) = x[base_index + 2];
-    // KDL::JntArray q(3);
-    // int result = ik_pose_solvers_[leg_index]->CartToJnt(q_init, frame_leg, q);
-    // if (result >= 0) {
-    //     joint_state[0] = q(0);
-    //     joint_state[1] = q(1);
-    //     joint_state[2] = q(2);
-    //     return true;  // IK求解成功
-    // }
     // return false;  // IK求解失败
     float _sideSign;
     // leg_index 的顺序是0 - FL,1- FR,2- RL,3-RR
@@ -325,8 +307,6 @@ bool QUADKD::legbaseToFootIK_LegbaseFrame(int leg_index,
     joint_state[1] = q2;
     joint_state[2] = q3;
 
-    // 输出leg_index，foot_pos_legbase，joint_state
-    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "leg_index: %d, joint_state: [%f, %f, %f]", leg_index, joint_state[0], joint_state[1], joint_state[2]);
     return true;  // IK求解成功
 
 }
@@ -336,71 +316,15 @@ void QUADKD::worldToNominalHipFKWorldFrame(
     int leg_index, const Eigen::Vector3d &body_pos,
     const Eigen::Vector3d &body_rpy,
     Eigen::Vector3d &nominal_hip_pos_world){
-    // Compute transforms
-   // Transform from RPY to quat msg
-    // tf2::Quaternion quat_tf;
-    // geometry_msgs::msg::Quaternion quat_msg;
-    // quat_tf.setRPY(body_rpy[0], body_rpy[1], body_rpy[2]);
-    // Eigen::VectorXd q(nq);  // 例如，包含机器人所有关节的位置
-    // q.setZero();
-    // q(0) = body_pos[0];  // 位置 x
-    // q(1) = body_pos[1];  // 位置 y
-    // q(2) = body_pos[2];  // 位置 z
-    // q(3) = quat_tf.x();  // 四元数 x
-    // q(4) = quat_tf.y();  // 四元数 y
-    // q(5) = quat_tf.z();  // 四元数 z
-    // q(6) = quat_tf.w();  // 四元数 w
+
 
     RotMat<double> R_body_to_world = math::rpyToRotMat(body_rpy);
-
-    // // 使用 Pinocchio 进行前向运动学计算，获取机器人的当前状态
-    // pinocchio::forwardKinematics(pin_model, pin_data, q);
-    // pinocchio::updateFramePlacements(pin_model, pin_data);  // <--- 必须的！
 
     // leg_index 的顺序是0 - FL,1- FR,2- RL, 3-RR
     nominal_hip_pos_world = body_pos + R_body_to_world * legbase_offsets_[leg_index];
 
 
-    // Compute transform
-    // nominal_hip_pos_world = pin_data.oMf[thighFrameIds[leg_index]].translation();  // 获取该关节的位置
-
 }
-
-//  void QUADKD::getJacobianGenCoord(const StateType &x,
-//                              DMat<double> &jacobian)
-// {
-//     // pinocchio uses Jacobian w.r.t. floating base angular velocity in body frame,
-//     // which is multiplied by Jacobian to map it to Euler angle change rate here
-//     // 使用 Pinocchio 计算机器人关节的雅可比矩阵
-//     // 使用 Pinocchio 计算机器人关节的雅可比矩阵
-//     pinocchio::computeJointJacobians(pin_model, pin_data, x.head<nq>());
-    
-//     // 获取机器人状态中的位置和速度
-//     Vec3<double> body_pos = x.head<3>();  // 提取机器人的位置
-//     Vec3<double> body_rpy = x.segment<3>(3);  // 提取机器人的姿态（roll, pitch, yaw）
-
-//     // 对于每个脚，计算其雅可比矩阵
-//     for (size_t i = 0; i < 4; ++i) {
-//         // 获取每个脚的雅可比矩阵
-//         pinocchio::updateFramePlacement(pin_model, pin_data, contactFootFrameIds[i]);
-
-//         // 获取空间雅可比矩阵（6D：3个平移自由度 + 3个旋转自由度）
-//         J_6D.setZero();  // 空间雅可比矩阵
-//         pinocchio::getFrameJacobian(pin_model, pin_data, contactFootFrameIds[i], pinocchio::LOCAL_WORLD_ALIGNED, J_6D);
-
-//         // 提取雅可比矩阵的前三行，表示与脚部的平移相关的部分
-//         Eigen::MatrixXd J_translation = J_6D.topRows(3);
-
-//         // 计算浮动基角速度转换矩阵
-//         Eigen::MatrixXd transform_jac(3, 3);
-//         transform_jac << 1, 0, -sin(body_rpy[2]),
-//                          0, cos(body_rpy[0]), cos(body_rpy[2]) * sin(body_rpy[0]),
-//                          0, -sin(body_rpy[0]), cos(body_rpy[0]) * cos(body_rpy[2]);
-
-//         // 更新雅可比矩阵：乘以旋转矩阵，转换为欧拉角的变化率
-//         jacobian.block(3 * i, 15, 3, 3) = J_translation * transform_jac;
-//     }
-// }
 
 
 
@@ -520,29 +444,6 @@ void QUADKD::computeInverseDynamics(const StateType &x,
     
 }
 
-// void QUADKD::computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau)
-// {
-//     std::vector<std::shared_ptr<KDL::ChainJntToJacSolver>> jac_solvers_;
-//     std::vector<KDL::Chain> chains_ = {fl_chain_, fr_chain_, rl_chain_, rr_chain_};
-//     for (int i = 0; i < 4; i++) {
-//         jac_solvers_.push_back(std::make_shared<KDL::ChainJntToJacSolver>(chains_[i]));
-//     }
-    
-
-//     for (int i = 0; i < 4; i++) {
-//         // Compute the Jacobian
-//         KDL::Jacobian jacobian(chains_[i].getNrOfJoints());
-//         KDL::JntArray joint_positions(chains_[i].getNrOfJoints());
-//         for (int j = 0; j < chains_[i].getNrOfJoints(); j++) {
-//             joint_positions(j) = x(7+ 3 * i + j);
-//         }
-//         jac_solvers_[i]->JntToJac(joint_positions, jacobian);
-//         // Compute the torque
-//         Vec3<double> grfi = grf.segment<3>(3 * i);
-//         tau.segment<3>(3 * i) = - jacobian.data.topRows(3).transpose() * grfi;
-//     }
-
-// }
 
 
 bool QUADKD::convertCentroidalToFullBody(const StateType &x,
