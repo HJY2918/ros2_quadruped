@@ -130,7 +130,8 @@ controller_interface::CallbackReturn LegController::on_configure(
   // Reference Subscriber, 回调函数用于ControlMode切换
   control_input_subscription_ = get_node()->create_subscription<quad_msgs::msg::Inputs>(
       "/control_input", 1, std::bind(&LegController::controlModeCallback, this, std::placeholders::_1));
-  filter_estimator_ = std::make_shared<FilterEstimator>(get_node());         // 初始化滤波器
+  // filter_estimator_ = std::make_shared<FilterEstimator>(get_node());         // 初始化滤波器
+  filter_estimator_ = std::make_shared<Go2BasicKF>(get_node());         // 初始化滤波器
 
   leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
   
@@ -230,7 +231,13 @@ controller_interface::return_type LegController::update(
   }
 
   // 更新RobotState消息：last_robot_state_msg_
-  filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+  // filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+  // state estimation
+    if (!filter_estimator_->is_inited()) {
+        filter_estimator_->init_state(last_joint_state_msg_);
+    } else {
+        filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+    }
 
   // Publish state
   robot_state_publisher_->publish(last_robot_state_msg_);
@@ -369,38 +376,24 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
         imu_msg.linear_acceleration.y = imu_state_interface_[8].get().get_value();
         imu_msg.linear_acceleration.z = imu_state_interface_[9].get().get_value();
         
-        double footforce;
         for (int i = 0; i < 4; i++) // Fl Fr Rl Rr
         {
-          footforce = foot_state_interface_[i].get().get_value();
-          // RCLCPP_INFO(get_node()->get_logger(), "foot force %d: %f", i, footforce);
           contact_msg_.leg_contacts[i].header.stamp = now;
-          contact_msg_.leg_contacts[i].contact_forces = footforce;
-          double contact_offset    = 5.0;   // 举例：小于等于 5N 时认为 0
-          double contact_threshold = 35.0;  // 举例：大于等于 35N 时认为 1
-          if (footforce <= contact_offset)
+          contact_msg_.leg_contacts[i].contact_forces = foot_state_interface_[i].get().get_value();
+          // RCLCPP_INFO(get_node()->get_logger(), "Foot contact forces [%d]: %.2f", i, contact_msg_.leg_contacts[i].contact_forces);
+          contact_msg_.leg_contacts[i].contact_prob = std::min(std::max((last_contact_msg_.leg_contacts[i].contact_forces) / (100.0 - 0.0), 0.0), 1.0); 
+          if (control_mode_ == ControlMode::READY)
           {
-            contact_msg_.leg_contacts[i].contact_state = false;
-            contact_msg_.leg_contacts[i].contact_prob = 0.0;
-          } else if (footforce >= contact_threshold) 
-          {
-            contact_msg_.leg_contacts[i].contact_state = true; // 足端接触
-            contact_msg_.leg_contacts[i].contact_prob = 1.0;
+            if (contact_msg_.leg_contacts[i].contact_prob < 0.5) {
+                last_robot_state_msg_.feet.feet[i].contact = false; // 不接触
+            } else {
+                last_robot_state_msg_.feet.feet[i].contact = true;  // 接触
+            }
           } else
           {
             contact_msg_.leg_contacts[i].contact_state = true; // 足端接触
-            contact_msg_.leg_contacts[i].contact_prob = (footforce - contact_offset) / (contact_threshold - contact_offset);
+            contact_msg_.leg_contacts[i].contact_prob = 1.0;
           }
-          // if (footforce > 0) // 根据宇树传感器读数确定为16
-          // {
-          //   contact_msg_.leg_contacts[i].contact_state = true; // 足端接触
-          //   contact_msg_.leg_contacts[i].contact_prob = 1.0;  // Todo:待修改，根据波形计算
-          // }
-          // else
-          // {
-          //   contact_msg_.leg_contacts[i].contact_state = false; // 足端未接触
-          //   contact_msg_.leg_contacts[i].contact_prob = 0.0;  // Todo:待修改
-          // }
         }
   
 }

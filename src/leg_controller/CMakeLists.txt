@@ -44,6 +44,7 @@ generate_parameter_library(LegController_parameters
 
 add_library(${PROJECT_NAME} SHARED
   src/LegController.cpp
+  src/estimators/Go2BasicKF.cpp
   src/estimators/filter_estimator.cpp
   src/estimators/LowPassFilter.cpp
   src/legcontrollers/legcontroller_base.cpp

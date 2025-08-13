@@ -16,7 +16,6 @@
                 "${workspaceFolder}/src/hardwares/hardware_unitree/include/**",
                 "${workspaceFolder}/src/commands/unitree_joystick_input/include/**",
                 "${workspaceFolder}/src/local_planner/include/**",
-                "${workspaceFolder}/src/my_planner/include/**",
                 "${workspaceFolder}/src/rviz_interface/include/**",
                 "${workspaceFolder}/src/nmpc_controller/include/**",
                 "${workspaceFolder}/src/mpc_controllers/include/**"

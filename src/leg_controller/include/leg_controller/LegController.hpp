@@ -42,7 +42,6 @@
 // #include <quad_msgs/msg/leg_contact_mode.hpp> // 引入腿部接触模式消息
 
 #include <quad_utils/quadrobot/quad_kd.hpp>
-#include "leg_controller/estimators/filter_estimator.hpp"
 #include "leg_controller/legcontrollers/legcontroller_base.hpp" // 引入腿部控制器基类
 #include "leg_controller/legcontrollers/inverse_dynamics_controller.hpp" // 引入逆动力学控制器
 // #include <xacro/xacro.hpp>
@@ -52,6 +51,9 @@
 #include <eigen3/Eigen/Eigen>
 
 #include <quad_utils/functiontimer/function_timer.hpp>
+
+// #include "leg_controller/estimators/filter_estimator.hpp"
+#include "leg_controller/estimators/Go2BasicKF.hpp"
 
 #define MATH_PI 3.141592
 
@@ -139,7 +141,8 @@ protected:
   std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::GRFArray>> grf_array_pub_;
 
   //------------------------------------------------------------------------------------------
-  std::shared_ptr<FilterEstimator> filter_estimator_;                                           // 机器人状态滤波器
+  // std::shared_ptr<FilterEstimator> filter_estimator_;                                           // 机器人状态滤波器
+  std::shared_ptr<Go2BasicKF> filter_estimator_;
 
 
   std::shared_ptr<LegControllerBase> leg_controller_;

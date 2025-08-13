@@ -123,8 +123,9 @@ FilterEstimator::FilterEstimator(rclcpp_lifecycle::LifecycleNode::SharedPtr node
             0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000,
             0.000, 0.000, 0.000, 1.0;
 
-    Cu << 268.573, -43.819, -147.211, -43.819, 92.949, 58.082, -147.211, 58.082,
-            302.120;
+    Cu << 268.573, -43.819, -147.211, 
+          -43.819, 92.949, 58.082, 
+          -147.211, 58.082, 302.120;
 
     QInit_ = Qdig.asDiagonal();
     QInit_ += B * Cu * B.transpose();
@@ -177,8 +178,6 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     sensor_msgs::msg::Imu& last_imu_msg_, 
     quad_msgs::msg::ContactMode& last_contact_msg_)
 {
-    
-    
     // 获取当前时间
     rclcpp::Time state_timestamp = rclcpp::Clock(RCL_ROS_TIME).now();
     // -------------------------------更新RobotState------------------------------------------
@@ -212,7 +211,8 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     quadKD_->get_foot2BVelocities(EE_vel, x);
     feet_h_.setZero();
     
-    
+    // contact estimation, do something very simple first
+
     // Adjust the covariance based on foot contact and phase. 根据脚部接触和相位（contact_prob）调整协方差
     for (int i(0); i < 4; ++i) {
         if (last_contact_msg_.leg_contacts[i].contact_state == false) {
@@ -222,7 +222,7 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
             R(24 + i, 24 + i) = large_variance_;
         } else {
             // foot contact
-            const double trust = last_contact_msg_.leg_contacts[i].contact_prob;
+            const double trust  = last_contact_msg_.leg_contacts[i].contact_prob;
             Q.block(6 + 3 * i, 6 + 3 * i, 3, 3) =
                     (1 + (1 - trust) * large_variance_) *
                     QInit_.block(6 + 3 * i, 6 + 3 * i, 3, 3);
@@ -255,13 +255,15 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     // rpy = math::rotMatToRPY(rotation_); // 回跳变
 
     u_ = rotation_ * acceleration_ + g_;
-    
-    // ------------------------------------------------------------------------------------
+
+    // ---------------------------------------------------------------------------------------
 
 
     //----------------------------------- KF Filter ------------------------------------------
     x_hat_ = A * x_hat_ + B * u_;
     y_hat_ = C * x_hat_;
+    // RCLCPP_INFO(rclcpp::get_logger("Estimation1"), "postion: %f, %f, %f", x_hat_(0), x_hat_(1), x_hat_(2));
+    // RCLCPP_INFO(rclcpp::get_logger("Estimation1"), "velocity: %f, %f, %f", x_hat_(3), x_hat_(4), x_hat_(5));
 
     // Update the measurement value，更新测量值
     y_ << feet_pos_body_, feet_vel_body_, feet_h_;
@@ -280,7 +282,7 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     x_hat_ += Ppriori * C.transpose() * Sy; // 最优估计
     P = IKC * Ppriori * IKC.transpose() +
         Ppriori * C.transpose() * SR * STC * Ppriori.transpose();
-    
+
     // ----------------------------------------------------------------------------------------------
     // // Using low pass filter to smooth the velocity
     low_pass_filters_[0]->addValue(x_hat_(3));
@@ -289,6 +291,8 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     x_hat_(3) = low_pass_filters_[0]->getValue();
     x_hat_(4) = low_pass_filters_[1]->getValue();
     x_hat_(5) = low_pass_filters_[2]->getValue();
+    // RCLCPP_INFO(rclcpp::get_logger("Estimation2"), "postion: %f, %f, %f", x_hat_(0), x_hat_(1), x_hat_(2));
+    // RCLCPP_INFO(rclcpp::get_logger("Estimation2"), "velocity: %f, %f, %f", x_hat_(3), x_hat_(4), x_hat_(5));
 
     // // Using low pass filter to smooth the velocity
     // Vec3<double> vel_hat_;
@@ -335,4 +339,3 @@ void FilterEstimator::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     
 
 }
-

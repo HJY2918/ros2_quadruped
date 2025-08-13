@@ -32,6 +32,9 @@ public:
         sensor_msgs::msg::Imu& last_imu_msg_, 
         quad_msgs::msg::ContactMode& last_contact_msg_);
 
+    double windowFunc(const double x, const double windowRatio, const double xRange = 1.0,
+             const double yRange = 1.0);
+
 protected:
     /// Last state estimate
     quad_msgs::msg::RobotState state_est_;

@@ -12,27 +12,73 @@
 
 # 使用方法
 安装依赖后，按照以下步骤使用：
-1. 编译驱动包
+1. 安装依赖
 ```bash
 cd ~/quadruped_ws
-colcon build
+rosdep install --from-paths src --ignore-src -r -y # 安装依赖
+# 若使用IPOPT求解器，需要安装IPOPT和CasADi
+# 安装IPOPT
+sudo apt-get install cppad
+sudo apt-get install gcc g++ gfortran git patch wget pkg-config liblapack-dev libmetis-dev libblas-dev 
+mkdir ~/Ipopt
+cd Ipopt
+git clone https://github.com/coin-or-tools/ThirdParty-ASL.git
+cd ThirdParty-ASL
+sudo ./get.ASL
+sudo ./configure
+sudo make
+sudo make install
+cd ..
+git clone https://github.com/coin-or-tools/ThirdParty-HSL.git
+cd ThirdParty-HSL
+# 先下载coinhsl文件(无需下载，已位于external/coinhsl,复制过去即可)
+sudo ./configure
+sudo make
+sudo make install
+cd ..
+git clone https://github.com/coin-or-tools/ThirdParty-Mumps.git
+cd ThirdParty-Mumps
+sudo ./get.Mumps
+sudo ./configure
+sudo make
+sudo make install
+cd ..
+git clone https://github.com/coin-or/Ipopt.git
+cd Ipopt
+mkdir build
+cd build
+sudo ../configure
+sudo make
+sudo make test
+sudo make install
+# 完善环境，若无报错则安装成功
+cd /usr/local/include
+sudo cp coin-or coin -r
+sudo ln -s /usr/local/lib/libcoinmumps.so.3 /usr/lib/libcoinmumps.so.3
+sudo ln -s /usr/local/lib/libcoinhsl.so.2 /usr/lib/libcoinhsl.so.2
+sudo ln -s /usr/local/lib/libipopt.so.3 /usr/lib/libipopt.so.3
+
 ```
-2. 启动仿真环境, 参考[unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco)
+2. 编译
+```bash
+colcon build --symlink-install
+```
+3. 启动仿真环境, 参考[unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco)
 ```bash
 . /unitree_mujoco
 ```
-3. 启动腿控制器节点
+4. 启动腿控制器节点
 ```bash
 . install/setup.bash
 ros2 launch leg_controller leg_controller.launch.py
 ```
-4. 使得机器人进入站立模式
+5. 使得机器人进入站立模式
 ```bash
 ros2 run keyboard_input keyboard_input
 ```
 启动遥控器之后，输入1：阻尼模式；输入2：站立模式，输入3：坐下；
 
-5. 启动局部规划器节点（launch文件包含了遥控器节点的启动，后续打算分开）
+6. 启动局部规划器节点（launch文件包含了遥控器节点的启动，后续打算分开）
 ```bash
 ros2 launch local_planner local_planner.launch.py
 ```

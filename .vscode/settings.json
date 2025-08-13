@@ -85,6 +85,7 @@
         "hash_set": "cpp",
         "ranges": "cpp",
         "span": "cpp",
-        "valarray": "cpp"
+        "valarray": "cpp",
+        "charconv": "cpp"
     }
 }

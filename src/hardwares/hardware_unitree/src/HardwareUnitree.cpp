@@ -177,7 +177,7 @@ return_type HardwareUnitree::read(const rclcpp::Time & /*time*/, const rclcpp::D
     imu_states_[8] = low_state_.imu_state().accelerometer()[1];
     imu_states_[9] = low_state_.imu_state().accelerometer()[2];
 
-    // contact states
+    // contact states  Unitree: FR,FL,RR,RL, ours: FL,FR,RL,RR
     foot_force_[0] = low_state_.foot_force()[0];
     foot_force_[1] = low_state_.foot_force()[1];
     foot_force_[2] = low_state_.foot_force()[2];
