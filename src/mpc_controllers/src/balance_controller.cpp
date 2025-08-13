@@ -170,7 +170,7 @@ void BalanceController::updateHorizonLength() {
   }
 
   N_ = std::max(std::min(N_, N_max_), N_min_);
-  std::cout << "N_ = " << N_ << std::endl;
+//   std::cout << "N_ = " << N_ << std::endl;
 }
 
 
