@@ -68,6 +68,10 @@ install(
   DIRECTORY include/ # 你想安装的目录路径,它会将该路径下的所有内容（文件和子目录）递归安装，但不包括该目录本身
   DESTINATION include/${PROJECT_NAME} #安装目标目录，也就是安装完成后文件应该放在 install/你的包名/... 下的哪个路径。
 )
+install(
+        DIRECTORY launch
+        DESTINATION share/${PROJECT_NAME}
+)
 
 install(
   TARGETS ${PROJECT_NAME} rviz_interface_node

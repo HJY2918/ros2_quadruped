@@ -49,6 +49,7 @@ add_library(${PROJECT_NAME} SHARED
   src/estimators/LowPassFilter.cpp
   src/legcontrollers/legcontroller_base.cpp
   src/legcontrollers/inverse_dynamics_controller.cpp
+  src/legcontrollers/grf_pd_controller.cpp
 )
 
 

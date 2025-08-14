@@ -7,7 +7,7 @@ bool InverseDynamicsController::computeLegCommandArray(
     quad_msgs::msg::LegCommandArray &leg_command_array_msg,
     quad_msgs::msg::GRFArray &grf_array_msg) {
     rclcpp::Duration time_diff =  clock.now() - last_local_plan_msg_->header.stamp;
-    if ((last_local_plan_msg_ == NULL) || time_diff.seconds() >= 0.1) 
+    if (last_local_plan_msg_ == NULL || time_diff.seconds() >= 0.1) 
     {
         return false; // 没收到规划消息或者规划消息太久远，都返回false
     } 
@@ -62,7 +62,7 @@ bool InverseDynamicsController::computeLegCommandArray(
                                             t_interp, ref_state_msg_);
                 if (i >= 2)
                 {
-                    RCLCPP_INFO(rclcpp::get_logger("legcontroller"), "Receive plan msg too slow, i = %d", i);
+                    RCLCPP_INFO(rclcpp::get_logger("legcontroller"), "Receive plan msg slow, i = %d", i);
                 }
                 // ZOH on GRFs
                 grf_array_msg = last_local_plan_msg_->grfs[i];
@@ -79,14 +79,12 @@ bool InverseDynamicsController::computeLegCommandArray(
         quad_utils::multiFootStateMsgToEigen(
             ref_state_msg_.feet, ref_foot_positions, ref_foot_velocities,
             ref_foot_acceleration);
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Loaded reference foot positions, velocities, and accelerations.");
         grf_array = quad_utils::grfArrayMsgToEigen(grf_array_msg);
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Loaded reference GRF array.");
         if (last_grf_array_.norm() >= 1e-3) {
-        grf_array = grf_exp_filter_const_ * grf_array.array() +
-                    (1 - grf_exp_filter_const_) * last_grf_array_.array();
-        quad_utils::eigenToGRFArrayMsg(grf_array, ref_state_msg_.feet,
-                                        grf_array_msg);
+            grf_array = grf_exp_filter_const_ * grf_array.array() +
+                        (1 - grf_exp_filter_const_) * last_grf_array_.array();
+            quad_utils::eigenToGRFArrayMsg(grf_array, ref_state_msg_.feet,
+                                            grf_array_msg);
         }
 
         // Load contact mode
@@ -94,10 +92,9 @@ bool InverseDynamicsController::computeLegCommandArray(
         for (int i = 0; i < num_feet_; i++) {
             contact_mode[i] = ref_state_msg_.feet.feet[i].contact;
         }
-        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Loaded contact mode.");
 
         quadKD_->computeInverseDynamics(x, ref_foot_acceleration, grf_array,
-                                        contact_mode, tau_array); // 待修改
+                                        contact_mode, tau_array);
 
          // ------------------------------------------------------------------------
         // Compute joint torquesm， 输出tau_array

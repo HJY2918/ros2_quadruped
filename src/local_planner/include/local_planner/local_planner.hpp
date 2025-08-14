@@ -122,7 +122,7 @@ private:
     /// Boolean for using twist input instead of a global body plan
     bool use_twist_input_;
     /// Control mode
-    int control_mode_;
+    LocalPlannerMode control_mode_;
     /// Velocity threshold to enter stand mode
     double stand_vel_threshold_;
     /// Commanded velocity threshold to enter stand mode
@@ -155,8 +155,8 @@ private:
 
     // TODO: 添加NMPC控制器
     // /// Local Body Planner object
-    std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
-    // std::shared_ptr<MPCBase> local_body_planner_nonlinear_;
+    // std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
+    std::shared_ptr<MPCBase> local_body_planner_nonlinear_;
 
 
     /// Local Footstep Planner object

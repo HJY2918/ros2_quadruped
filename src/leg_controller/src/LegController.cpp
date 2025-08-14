@@ -133,8 +133,10 @@ controller_interface::CallbackReturn LegController::on_configure(
   // filter_estimator_ = std::make_shared<FilterEstimator>(get_node());         // 初始化滤波器
   filter_estimator_ = std::make_shared<Go2BasicKF>(get_node());         // 初始化滤波器
 
-  leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
-  
+  // leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
+
+  leg_controller_ = std::make_shared<GrfPdController>(get_node()); // 初始化腿控制器
+
   // topics QoS 实时性要求高的消息用这个QoS
   auto qos = rclcpp::QoS(10)
   .best_effort()
@@ -218,7 +220,7 @@ controller_interface::CallbackReturn LegController::on_activate(
 controller_interface::return_type LegController::update(
   const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/)
 {
-  // // Start the timer 开始计时
+  // // Start the timer 开始计时，update耗时为0.07ms-0.13ms
   // quad_utils::FunctionTimer timer(__FUNCTION__);
   
   // // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_

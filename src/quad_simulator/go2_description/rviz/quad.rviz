@@ -685,7 +685,7 @@ Visualization Manager:
       Pitch: 0.4003976285457611
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz)
-      Yaw: 1.5285651683807373
+      Yaw: 1.5235651731491089
     Saved: ~
 Window Geometry:
   Displays:
@@ -703,5 +703,5 @@ Window Geometry:
   Views:
     collapsed: true
   Width: 1083
-  X: 152
-  Y: 15
+  X: 158
+  Y: 1120

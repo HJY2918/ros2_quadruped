@@ -1,6 +1,10 @@
 #include "local_planner/local_planner.hpp"
 #include <chrono>  // 加入这个头文件来使用时间字面量
+
+Eigen::IOFormat CleanFmt(4, 0, ", ", "\n", "[", "]"); // 定义输出格式
+
 LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
+: local_body_planner_nonlinear_(), local_footstep_planner_()
 {
     node = nh;
     quad_utils::loadROS2Param(node, "update_rate", update_rate_);  // 默认值 333.0 Hz
@@ -62,7 +66,8 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     current_foot_positions_body_ = Eigen::VectorXd::Zero(num_feet_ * 3);
     current_foot_positions_world_ = Eigen::VectorXd::Zero(num_feet_ * 3);
     current_foot_velocities_world_ = Eigen::VectorXd::Zero(num_feet_ * 3);
-    // Initialize body and foot position arrays (grf_plan horizon is one index shorter since control after last state is not in the horizon)
+    // Initialize body and foot position arrays 
+    // (grf_plan horizon is one index shorter since control after last state is not in the horizon)
     ref_body_plan_ = Eigen::MatrixXd::Zero(N_, Nx_);
     ref_primitive_plan_ = Eigen::VectorXi::Zero(N_);
     ref_ground_height_ = Eigen::VectorXd::Zero(N_);
@@ -89,7 +94,7 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
 
     // Initialize stand pose
     stand_pose_.fill(std::numeric_limits<double>::max());
-    control_mode_ = static_cast<int>(LocalPlannerMode::STAND);
+    control_mode_ = LocalPlannerMode::STAND;
 
     // Initialize the time duration to the next plan index
     first_element_duration_ = dt_;
@@ -108,10 +113,10 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
 
 
 void LocalPlanner::spin() {
-    rclcpp::Rate r(update_rate_);  // Equivalent to ros::Rate in ROS 2
+    rclcpp::Rate r(update_rate_); 
 
     while (rclcpp::ok()) {  // Check if ROS 2 is running
-        rclcpp::spin_some(node);  // Equivalent to ros::spinOnce()
+        rclcpp::spin_some(node);  
 
         // Wait until all required data has been received
         if (robot_state_msg_ == nullptr) {
@@ -126,7 +131,6 @@ void LocalPlanner::spin() {
         // otherwise just sleep
         if (computeLocalPlan()) {
             publishLocalPlan();
-            // RCLCPP_INFO(node->get_logger(), "publishLocalPlan successfully.");
         }
 
         r.sleep();  // Sleep for the rate defined
@@ -136,9 +140,9 @@ void LocalPlanner::spin() {
 // TODO: 撰写NMPC控制器部分
 void LocalPlanner::initLocalBodyPlanner() {
     // Create nmpc wrapper class
-    local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
+    // local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
     // local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
-    // local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+    local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
 }
 
 void LocalPlanner::initLocalFootstepPlanner() {
@@ -149,7 +153,6 @@ void LocalPlanner::initLocalFootstepPlanner() {
     std::string obj_fun_layer;
     int period;
     std::vector<double> duty_cycles, phase_offsets;
-
 
     quad_utils::loadROS2Param(node, "local_footstep_planner.grf_weight", grf_weight);
     quad_utils::loadROS2Param(node, "local_footstep_planner.ground_clearance", ground_clearance);
@@ -180,35 +183,7 @@ void LocalPlanner::initLocalFootstepPlanner() {
 
     past_footholds_msg_.feet.resize(num_feet_);
 
-    // // 下面没用到，地形才需要
-    // // 初始化terrain_grid_为35x30,高度为0的平面
-    // double length_x = 70.0;  // 35 meters
-    // double length_y = 60.0;  // 30 meters
-    // double resolution = 0.2; // 0.2 meters per grid cell
-    // // Set the grid map's geometry
-    // terrain_grid_.setFrameId("map");
-    // rclcpp::Time terrain_grid_timestamp = clock.now();
-    // terrain_grid_.add("z_inpainted");
-    // terrain_grid_["z_inpainted"].setZero();  // 初始化为0，或者根据需求初始化为其他值
-    // terrain_grid_.add(obj_fun_layer);
-    // terrain_grid_[obj_fun_layer].setZero();  // 初始化为0，或者根据需求初始化为其他值
-    // terrain_grid_.setBasicLayers({"z", "nx", "ny", "nz", obj_fun_layer});
-    // // terrain_grid_.setTimestamp(terrain_grid_timestamp.toNSec());
-    // terrain_grid_.setGeometry(grid_map::Length(length_x, length_y), resolution,
-    //                             grid_map::Position(-length_x / 2.0, -length_y / 2.0));
-    // for (grid_map::GridMapIterator it(terrain_grid_); !it.isPastEnd(); ++it) {
-    //     grid_map::Position position;
-    //     terrain_grid_.getPosition(*it, position);
-        
-    //     // 计算traversability值，这里只是一个示例，具体计算方式可以根据需求定制
-    //     terrain_grid_.at(obj_fun_layer, *it) = 1.0;  // 将通行性值存入网格图
-    // }
-    
-    // local_footstep_planner_->updateMap(terrain_grid_); // 更新规划器中的地形信息
-
 }
-
-
 
 void LocalPlanner::robotStateCallback(std::shared_ptr<const quad_msgs::msg::RobotState> msg) 
 {
@@ -234,8 +209,9 @@ void LocalPlanner::cmdVelCallback(
     // roll角速度, 滚动
     cmd_vel_[3] = 0.0; // 不处理roll角速度
     // pitch角速度，俯仰
-    cmd_vel_[4] = (1 - cmd_vel_filter_const_) * cmd_vel_[4] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ry;
+    // cmd_vel_[4] = (1 - cmd_vel_filter_const_) * cmd_vel_[4] +
+    //               cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ry;
+    cmd_vel_[4] = 0.0;
     // yaw角速度，偏航
     cmd_vel_[5] = (1 - cmd_vel_filter_const_) * cmd_vel_[5] +
                   cmd_vel_filter_const_ * cmd_vel_scale_ * msg->rx;
@@ -268,7 +244,7 @@ void LocalPlanner::getReference()
     // }
 
     // Tracking trajectory so enter run mode
-    control_mode_ = static_cast<int>(LocalPlannerMode::STAND);
+    control_mode_ = LocalPlannerMode::STEP;
 
     // Get plan index, 与前一个进行比较，检查是否重复求解
     int previous_plan_index = current_plan_index_;
@@ -276,7 +252,9 @@ void LocalPlanner::getReference()
     quad_utils::getPlanIndex(initial_timestamp_, dt_, current_plan_index_,
                              first_element_duration_);
     plan_index_diff_ = current_plan_index_ - previous_plan_index; // 前一次规划到本次规划索引的差值
-    // RCLCPP_INFO(node->get_logger(), "plan_index_diff_: %d", plan_index_diff_);
+    if (plan_index_diff_ > 1) {
+        RCLCPP_INFO(node->get_logger(), "Localplan update slow, plan_index_diff_: %d", plan_index_diff_);
+    }
 
     // Get the current body and foot positions into Eigen
     current_state_ = quad_utils::bodyStateMsgToEigen(robot_state_msg_->body);
@@ -289,7 +267,6 @@ void LocalPlanner::getReference()
         current_state_, current_foot_positions_world_,
         current_foot_positions_body_);
 
-    // RCLCPP_INFO(node->get_logger(), "Waiting for full period to start3");
     // 从 body plan 中获取相应的状态 and convert to an Eigen matrix
     ref_body_plan_.setZero();      // 局部参考body plan
     ref_primitive_plan_.setZero(); // 用于全局规划，包含飞行等阶段的枚举
@@ -338,101 +315,18 @@ void LocalPlanner::getReference()
                  stand_pos_error_threshold_);
         
         if (is_stepping) {
-            control_mode_ = static_cast<int>(LocalPlannerMode::STEP); // 进入步态模式
+            control_mode_ = LocalPlannerMode::STEP; // 进入步态模式
             stand_pose_ << current_state_[0], current_state_[1], 0,
                 current_state_[5];
         } else {
              // 如果是站立，尽量稳定摇摆
-            control_mode_ = static_cast<int>(LocalPlannerMode::STAND); // 进入站立模式
+            control_mode_ = LocalPlannerMode::STAND; // 进入站立模式
             VecM<double, 4> current_stand_pose;
             current_stand_pose << support_center[0], support_center[1], 0,
                 current_state_[5];
             stand_pose_ = stand_pose_ * (1 - 1 / update_rate_) +
                           current_stand_pose * 1 / update_rate_;
         }
-
-        // // ========== 参数（按需调小/调大即可）==========
-        // // 1) 指令阈值
-        // const double v_enter = 0.05;                // m/s 进入步态速度阈值
-        // const double v_exit  = 0.02;                // m/s 退出步态速度阈值
-        // const double yawrate_enter = 0.15;          // rad/s 进入步态偏航角速度阈值
-        // const double yawrate_exit  = 0.05;          // rad/s 退出步态偏航角速度阈值
-        // // 2) 速度误差阈值（希望动却没动，或动得不对）
-        // const double v_err_enter = 0.08;            // m/s
-        // const double v_err_exit  = 0.04;            // m/s
-        // // 3) IMU 恢复步阈值（可选：把你的 IMU 摔倒检测里的一部分拿来用）
-        // const double tilt_deg_enter = 10.0;         // 俯仰/横滚总倾角>10°触发恢复小步
-        // const double gyro_dps_enter = 60.0;         // 角速度较大也触发
-        // const double imu_recover_hold = 0.10;       // s 满足以上任一持续这么久就触发
-        // // 4) 模式切换驻留时间，避免抖动
-        // const double min_mode_dwell = 0.30;         // s
-
-        // // ========== 取信号 ==========
-        // double v_cmd_xy = cmd_vel_.segment(0,2).norm();
-        // double yawrate_cmd = std::abs(cmd_vel_[2]);
-
-        // double v_meas_xy = current_state_.segment(6,2).norm();     // 你原代码里[6:8]是机体速度
-        // double v_err = std::abs(v_cmd_xy - v_meas_xy);             // 也可用向量误差范数
-
-        // // 可选：如果你有 IMU 滤波后的姿态与角速度（度/秒）
-        // double tilt_deg = std::hypot(current_state_[3], current_state_[4]); // roll/pitch合成倾角（自己替换）
-        // double gyro_dps = current_state_.segment<3>(9).norm() * 180.0 / M_PI;   // 自己替换为陀螺均方根（度/秒）
-
-        // // ========== 简单计时器 ==========
-        // static double dwell_t = 0.0;             // 当前模式已持续时间
-        // static double imu_bad_t = 0.0;           // IMU异常累计
-        // static bool is_stepping = false;
-        // dwell_t += dt_;
-
-        // // 统计 IMU 异常时间（满足任一条件则累计，否则清零）
-        // bool imu_unstable = (tilt_deg > tilt_deg_enter) || (gyro_dps > gyro_dps_enter);
-        // imu_bad_t = imu_unstable ? (imu_bad_t + dt_) : 0.0;
-        // bool need_recovery = (imu_bad_t >= imu_recover_hold);
-
-        // // ========== 是否迈步（不看支撑中心）==========
-        // // 进入条件：指令强、或速度误差大、或需要IMU恢复
-        // bool want_step_enter =
-        //     (v_cmd_xy > v_enter) ||
-        //     (yawrate_cmd > yawrate_enter) ||
-        //     (v_err > v_err_enter) ||
-        //     need_recovery;
-
-        // // 退出条件：指令弱、速度误差小、IMU稳定
-        // bool want_step_exit =
-        //     (v_cmd_xy < v_exit) &&
-        //     (yawrate_cmd < yawrate_exit) &&
-        //     (v_err < v_err_exit) &&
-        //     !need_recovery;
-
-        // // 驻留时间 + 迟滞
-        // if (!is_stepping) {
-        //     if (want_step_enter && dwell_t >= min_mode_dwell) {
-        //         is_stepping = true;
-        //         dwell_t = 0.0;
-        //         // 进入步态时把站立锚点对齐当前，避免参考突跳
-        //         stand_pose_ << current_state_[0], current_state_[1], current_state_[5];
-        //     }
-        // } else {
-        //     if (want_step_exit && dwell_t >= min_mode_dwell) {
-        //         is_stepping = false;
-        //         dwell_t = 0.0;
-        //         // 退出步态时，同理重置站立锚点
-        //         stand_pose_ << current_state_[0], current_state_[1], current_state_[5];
-        //     }
-        // }
-
-        // // ========== 应用到你的模式 ==========
-        // control_mode_ = is_stepping
-        //     ? static_cast<int>(LocalPlannerMode::STEP)
-        //     : static_cast<int>(LocalPlannerMode::STAND);
-
-        // // 站立模式下，让参考位姿轻微低通到“进入站立那一刻的锚点”，而不是去追任何“支撑中心”
-        // if (control_mode_ == static_cast<int>(LocalPlannerMode::STAND)) {
-        //     const double tau = 0.5;              // 站立参考的慢滤波，越大越稳
-        //     double alpha = std::clamp(dt_/(tau+1e-9), 0.0, 1.0);
-        //     Eigen::Vector3d target_stand(current_state_[0], current_state_[1], current_state_[5]);
-        //     stand_pose_ = (1.0 - alpha) * stand_pose_ + alpha * target_stand;
-        // }
 
 
         // 初始 body参考轨迹
@@ -450,6 +344,11 @@ void LocalPlanner::getReference()
         ref_body_plan_(0, 9) = cmd_vel_[3];
         ref_body_plan_(0, 10) = cmd_vel_[4];
         ref_body_plan_(0, 11) = cmd_vel_[5];
+
+        // // Adaptive roll and pitch
+        // local_footstep_planner_->getTerrainSlope(
+        //     ref_body_plan_(0, 0), ref_body_plan_(0, 1), ref_body_plan_(0, 5),
+        //     ref_body_plan_(0, 3), ref_body_plan_(0, 4));
 
         // 前向欧拉，获得全部的body plan
         for (int i = 1; i < N_; i++) {
@@ -477,8 +376,44 @@ void LocalPlanner::getReference()
             ref_ground_height_(i) = 0.0;
             ref_body_plan_(i, 2) = z_des_ + ref_ground_height_(i);
         }
+        // // Adaptive roll and pitch
+        //     local_footstep_planner_->getTerrainSlope(
+        //         ref_body_plan_(i, 0), ref_body_plan_(i, 1),
+        //         ref_body_plan_(i, 5), ref_body_plan_(i, 3),
+        //         ref_body_plan_(i, 4));
 
+    } else {
+        // Use global plan
+        for (int i = 0; i < N_; i++) {
+            // If the horizon extends past the reference trajectory, just hold the last state
+            if (i + current_plan_index_ > body_plan_msg_->plan_indices.back()) {
+                ref_body_plan_.row(i) = quad_utils::bodyStateMsgToEigen(
+                    body_plan_msg_->states.back().body);
+                if (i < N_) {
+                    ref_primitive_plan_(i) =
+                        body_plan_msg_->primitive_ids.back();
+                }
+            } else {
+                ref_body_plan_.row(i) = quad_utils::bodyStateMsgToEigen(
+                    body_plan_msg_->states[i + current_plan_index_].body);
+                if (i < N_) {
+                    ref_primitive_plan_(i) =
+                        body_plan_msg_->primitive_ids[i + current_plan_index_];
+                }
+            }
+            // ref_ground_height_(i) = local_footstep_planner_->getTerrainHeight(
+            //     ref_body_plan_(i, 0), ref_body_plan_(i, 1));
+            ref_ground_height_(i) = 0.0;
+        }
+        // ref_ground_height_(0) = local_footstep_planner_->getTerrainHeight(
+        //     current_state_(0), current_state_(1));
+        ref_ground_height_(0) = 0.0;
 
+        // Stand if the plan has been tracked
+        if ((current_state_ - ref_body_plan_.bottomRows(1).transpose())
+                .norm() <= stand_pos_error_threshold_) {
+            control_mode_ = LocalPlannerMode::STAND;
+        }
     } // endif
 
     //--------------------------------------------------------------------
@@ -540,7 +475,7 @@ void LocalPlanner::unwrapYawReference(){
 
 bool LocalPlanner::computeLocalPlan()
 {
-    if ((body_plan_msg_ == NULL && !use_twist_input_) || robot_state_msg_ == NULL)
+    if (body_plan_msg_ == NULL && !use_twist_input_ || robot_state_msg_ == NULL)
     {
         RCLCPP_WARN_STREAM(node->get_logger(),
                            "No body plan or robot state message received yet, "
@@ -549,7 +484,7 @@ bool LocalPlanner::computeLocalPlan()
     }
 
     // Start the timer 开始计时
-    // quad_utils::FunctionTimer timer(__FUNCTION__);
+    quad_utils::FunctionTimer timer(__FUNCTION__);
 
     // Compute the contact schedule，没用到ref_primitive_plan_，计算contact_schedule_
     local_footstep_planner_->computeContactSchedule(
@@ -607,15 +542,15 @@ bool LocalPlanner::computeLocalPlan()
 
 
 
-    // // Record computation time and update exponential filter
-    // compute_time_ = 1000.0 * timer.reportSilent();
-    // mean_compute_time_ = (filter_smoothing_constant_)*mean_compute_time_ +
-    //                      (1 - filter_smoothing_constant_) * compute_time_;
+    // Record computation time and update exponential filter
+    compute_time_ = 1000.0 * timer.reportSilent();
+    mean_compute_time_ = (filter_smoothing_constant_)*mean_compute_time_ +
+                         (1 - filter_smoothing_constant_) * compute_time_;
 
-    // // 使用RCLCPP_INFO_THROTTLE来输出节流日志
-    // RCLCPP_INFO_THROTTLE(
-    //     node->get_logger(), *node->get_clock(), 1.0,
-    //     "Local planner computed local plan took %5.3f ms", compute_time_);
+    // 使用RCLCPP_INFO_THROTTLE来输出节流日志
+    RCLCPP_INFO_THROTTLE(
+        node->get_logger(), *node->get_clock(), 1.0,
+        "Local planner computed local plan took %5.3f ms", compute_time_);
 
 
     return true;
@@ -654,12 +589,9 @@ void LocalPlanner::publishLocalPlan() {
         robot_state_msg.body =
             quad_utils::eigenToBodyStateMsg(body_plan_.row(i));
         robot_state_msg.feet = foot_plan_msg.states[i];
-
-        // RCLCPP_INFO(node->get_logger(), "robot_state_msg.body");
-        // --------------逆运动学更新robot_state_msg的关节joint消息------------
+        // 逆运动学更新robot_state_msg的关节joint消息
         quad_utils::ikRobotState(*quadKD_, robot_state_msg);
-        // ------------------------------------------------------------------
-        // RCLCPP_INFO(node->get_logger(), "Publishing robot state");
+
         // Add the GRF information
         quad_msgs::msg::GRFArray grf_array_msg;
         quad_utils::eigenToGRFArrayMsg(grf_plan_.row(i),

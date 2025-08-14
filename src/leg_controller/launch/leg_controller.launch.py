@@ -19,25 +19,25 @@ def launch_setup(context, *args, **kwargs):
     xacro_file = os.path.join(pkg_path, 'xacro', 'robot.xacro')
     # 将机器人的描述文件转换为.xml格式
     robot_description = xacro.process_file(xacro_file).toxml()
-    # 获取rviz配置文件的路径
-    rviz_config_file = os.path.join(get_package_share_directory(package_description), "rviz", "quad.rviz")
+    # # 获取rviz配置文件的路径
+    # rviz_config_file = os.path.join(get_package_share_directory(package_description), "rviz", "quad.rviz")
 
     
-    # 创建rviz节点
-    rviz = Node(
-        package='rviz2',
-        executable='rviz2',
-        name='rviz_ocs2',
-        output='screen', # 输出到屏幕
-        arguments=["-d", rviz_config_file] # RVIZ的命令行参数，表示加载配置文件，等价于在终端运行：rviz2 -d <rviz_config_file>
-    )
+    # # 创建rviz节点
+    # rviz = Node(
+    #     package='rviz2',
+    #     executable='rviz2',
+    #     name='rviz_ocs2',
+    #     output='screen', # 输出到屏幕
+    #     arguments=["-d", rviz_config_file] # RVIZ的命令行参数，表示加载配置文件，等价于在终端运行：rviz2 -d <rviz_config_file>
+    # )
 
-    rivz_interface = Node(
-        package='rviz_interface',
-        executable='rviz_interface_node',
-        name='rviz_interface_node',
-        output='screen',
-    )
+    # rivz_interface = Node(
+    #     package='rviz_interface',
+    #     executable='rviz_interface_node',
+    #     name='rviz_interface_node',
+    #     output='screen',
+    # )
 
     # 创建robot_state_publisher节点
     # Robot state publisher node for trajectory and ground truth
@@ -147,8 +147,8 @@ def launch_setup(context, *args, **kwargs):
 
     # 返回节点列表
     return [
-        rviz,
-        rivz_interface,
+        # rviz,
+        # rivz_interface,
         robot_state_publisher_trajectory, # robot_state_publisher_trajectory,
         robot_state_publisher, # robot_state_publisher_ground_truth,
         controller_manager,

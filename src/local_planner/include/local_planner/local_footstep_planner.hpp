@@ -96,7 +96,7 @@ public:
     void computeContactSchedule(int current_plan_index,
                                 const Eigen::MatrixXd &body_plan,
                                 const Eigen::VectorXi &ref_primitive_plan_,
-                                int control_mode,
+                                LocalPlannerMode control_mode,
                                 std::vector<std::vector<bool>> &contact_schedule);
 
     /** 最关键的函数：

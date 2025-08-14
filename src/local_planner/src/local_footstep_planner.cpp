@@ -82,7 +82,7 @@ void LocalFootstepPlanner::getFootPositionsBodyFrame(
 
 void LocalFootstepPlanner::computeContactSchedule(
     int current_plan_index, const Eigen::MatrixXd &body_plan,
-    const Eigen::VectorXi &ref_primitive_plan, int control_mode,
+    const Eigen::VectorXi &ref_primitive_plan, LocalPlannerMode control_mode,
     std::vector<std::vector<bool>> &contact_schedule) {
   // Compute the current phase in the nominal contact schedule
   int phase = current_plan_index % period_;
@@ -93,7 +93,7 @@ void LocalFootstepPlanner::computeContactSchedule(
   for (int i = 0; i < horizon_length_; i++) {
     contact_schedule[i].resize(num_feet_);
     // 站立阶段
-    if (control_mode == static_cast<int>(LocalPlannerMode::STAND)) {
+    if (control_mode == LocalPlannerMode::STAND) {
       for (int j = 0; j < contact_schedule[i].size(); j++) {
         contact_schedule[i][j] = true;
       }
@@ -284,7 +284,7 @@ void LocalFootstepPlanner::computeFootPlan(
             foot_positions.block<1, 3>(i, 3 * j);
         // // 删除优化落脚点搜索，只有网格地图需要
         // foot_position = getNearestValidFoothold(foot_position_nominal,
-        //                                         foot_position_previous); // ????????
+        //                                         foot_position_previous);
         foot_position = foot_position_nominal;
 
         // Store foot position in the Eigen matrix
@@ -377,7 +377,9 @@ void LocalFootstepPlanner::computeFootPlan(
 
             // Apply basic footstep heuristic, no searching 应用基本的脚步启发式，无需搜索
             // 计算启发式的身体位置
-            Eigen::VectorXd body_plan_midstance = computeFutureBodyPlan((i_liftoff + swing_duration + 0.5 * stance_duration) -(horizon_length_ - 1), body_plan.row(horizon_length_ - 1));
+            Eigen::VectorXd body_plan_midstance = computeFutureBodyPlan(
+                  (i_liftoff + swing_duration + 0.5 * stance_duration) -(horizon_length_ - 1), 
+                  body_plan.row(horizon_length_ - 1));
             Eigen::Vector3d body_pos_midstance = body_plan_midstance.segment(0, 3);
             Eigen::Vector3d body_rpy_midstance = body_plan_midstance.segment(3, 3);
             quadKD_->worldToNominalHipFKWorldFrame(

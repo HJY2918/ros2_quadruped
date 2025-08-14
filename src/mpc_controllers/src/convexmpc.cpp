@@ -21,13 +21,16 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
     friction_mat_ << 1, 0, friction_ratio_, -1, 0, friction_ratio_, 0, 1, friction_ratio_, 0, -1, friction_ratio_, 0, 0,
         1;  // 摩擦系数矩阵
 
-    pcb_ = Vec3<double>(0.0, 0.0, 0.0);
     Ib_ = Vec3<double>(0.0792, 0.2085, 0.2265).asDiagonal();  // 机器人惯性矩阵,数值哪来的？
 
     // Qi_ << 80.0, 80.0, 1.0, 0.0, 0.0, 270.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
     // Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
-    Qi_ << 300.0, 300.0, 80.0, 40.0, 40.0, 500.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
+    // Qi_ << 0.25, 0.25, 10.0, 2.0, 2.0, 50.0, 0.1, 0.1, 0.3, 0.2, 0.2, 0.1, 0.0;
+    // Ri_ << 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3;
+    Qi_ << 80.0, 80.0, 10.0, 5.0, 5.0, 270.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
     Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
+    // Qi_ << 300.0, 300.0, 80.0, 40.0, 40.0, 500.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
+    // Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
     
     Qi_ = Qi_*alpha_;  // 权重矩阵
     Ri_ = Ri_*beta_;
@@ -78,7 +81,7 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     Eigen::MatrixXd &foot_positions, Eigen::MatrixXd &foot_velocities, 
     Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
 {
-    state_traj = Eigen::MatrixXd::Zero(N_, 12);
+    // state_traj = Eigen::MatrixXd::Zero(N_, 12);
     control_traj = Eigen::MatrixXd::Zero(N_ - 1, 12);
 
     state_traj.row(0) = initial_state.segment(0, 12).transpose();
@@ -90,21 +93,28 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     x_next.segment<3>(9) = initial_state.segment<3>(6);
     x_next[12] = -9.81;
     for (int i = 0; i < N_ - 1; ++i) {
-      // state_traj.row(i + 1) = state_traj.row(i);
-      // state_traj.row(i + 1) = state_traj.row(i + 1);
       x_next = Ad_ * x_next + Bd_ * F_;
-      // state_traj.block(i + 1, 0, 1, 3) = x_next.segment<3>(3).transpose(); 
       // 期望rpy = 0
-      state_traj.block(i + 1, 0, 1, 2) = Vec2<double>(0, 0).transpose(); 
-      state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose(); // 期望xyz = 期望轨迹
-      state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose(); // 期望角速度
-      state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose(); // 期望线速度
+      state_traj.block(i + 1, 0, 1, 3) = x_next.segment<3>(3).transpose(); // xyz
+      state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose(); // rpy
+      state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose(); // 线速度
+      state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose(); // 角速度
       control_traj.block(i, 0, 1, 12) = F_.transpose();
       for (int j = 0; j < 12; ++j) {
         F_[j] = x[12 * (i+1) + j]; 
       }
     }
-    
+
+    // 逐行输出 state_traj
+        for (int i = 0; i < state_traj.rows(); ++i)
+        {
+            std::string row_str = "Row " + std::to_string(i) + ": ";
+            for (int j = 0; j < state_traj.cols(); ++j)
+            {
+                row_str += std::to_string(state_traj(i, j)) + " ";
+            }
+            RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+        }
     return true;
 }
 
@@ -125,8 +135,8 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
 
     if (plan_index_diff > 0) // 新的规划才需要计算MPC， 更新F
     {
-        VecM<double,12> initial_state_vec = initial_state.segment(0, 12);
-        initial_state_vec.segment<2>(0) = initial_state_vec.segment<2>(0) - initial_state_vec.segment<2>(5) * (dt_ -  first_element_duration);
+        VecM<double,12> initial_state_vec = initial_state.segment<12>(0);
+        // initial_state_vec.segment<2>(0) = initial_state_vec.segment<2>(0) - initial_state_vec.segment<2>(5) * (dt_ -  first_element_duration);
 
         // TODO  : 求解
         MatMN<double,3,4> feet_pos_2_body;
@@ -146,11 +156,11 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
         X_ref.resize(13 * N_);
         X_ref.setZero();
         for (int i = 0; i < N_; ++i) {
-            X_ref.segment<3>(0) = ref_traj.block(i, 3, 1, 3).transpose(); // 期望的rpy
-            X_ref.segment<3>(3) = ref_traj.block(i, 0, 1, 3).transpose(); // 期望的xyz
-            X_ref.segment<3>(6) = ref_traj.block(i, 9, 1, 3).transpose(); // 期望角速度
-            X_ref.segment<3>(9) = ref_traj.block(i, 6, 1, 3).transpose(); // 期望线速度
-            X_ref[12] = -9.81;
+            X_ref.segment<3>(i*13) = ref_traj.block(i, 3, 1, 3).transpose(); // 期望的rpy
+            X_ref.segment<3>(i*13 + 3) = ref_traj.block(i, 0, 1, 3).transpose(); // 期望的xyz
+            X_ref.segment<3>(i*13 + 6) = ref_traj.block(i, 9, 1, 3).transpose(); // 期望角速度
+            X_ref.segment<3>(i*13 + 9) = ref_traj.block(i, 6, 1, 3).transpose(); // 期望线速度
+            X_ref[i*13 + 12] = -9.81;
         }
         calConstraints(contact_schedule); 
 
@@ -200,7 +210,7 @@ void ConvexMPC::calMatrixAcBc(const MatMN<double, 3, 4>& feet_pos_2_body, const 
   Bc_.setZero();
   for (int16_t i = 0; i < 4; ++i)
   {
-    Bc_.block(6, 3 * i, 3, 3) = Ibg_inv * math::skew(Vec3<double>(feet_pos_2_body.col(i)) - rot_matrix * pcb_);
+    Bc_.block(6, 3 * i, 3, 3) = Ibg_inv * math::skew(Vec3<double>(feet_pos_2_body.col(i)));
     Bc_.block(9, 3 * i, 3, 3) = I3 / mass_;
   }
 }

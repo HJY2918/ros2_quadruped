@@ -44,6 +44,7 @@
 #include <quad_utils/quadrobot/quad_kd.hpp>
 #include "leg_controller/legcontrollers/legcontroller_base.hpp" // 引入腿部控制器基类
 #include "leg_controller/legcontrollers/inverse_dynamics_controller.hpp" // 引入逆动力学控制器
+#include "leg_controller/legcontrollers/grf_pd_controller.hpp" // 引入地面反作用力控制器
 // #include <xacro/xacro.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <mutex>

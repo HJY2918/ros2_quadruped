@@ -76,7 +76,7 @@ ros2 launch leg_controller leg_controller.launch.py
 ```bash
 ros2 run keyboard_input keyboard_input
 ```
-启动遥控器之后，输入1：阻尼模式；输入2：站立模式，输入3：坐下；
+启动遥控器之后，输入1：阻尼模式；输入2：坐下，再输入2：站立，站立状态下接收到上层规划消息后，进入READY行走状态。
 
 6. 启动局部规划器节点（launch文件包含了遥控器节点的启动，后续打算分开）
 ```bash

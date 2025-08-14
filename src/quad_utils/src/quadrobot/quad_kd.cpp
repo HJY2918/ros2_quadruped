@@ -445,6 +445,30 @@ void QUADKD::computeInverseDynamics(const StateType &x,
 }
 
 
+void QUADKD::computeTorque(const StateType &x, const Eigen::VectorXd &grf, Eigen::VectorXd &tau)
+{
+    std::vector<std::shared_ptr<KDL::ChainJntToJacSolver>> jac_solvers_;
+    std::vector<KDL::Chain> chains_ = {fl_chain_, fr_chain_, rl_chain_, rr_chain_};
+    for (int i = 0; i < 4; i++) {
+        jac_solvers_.push_back(std::make_shared<KDL::ChainJntToJacSolver>(chains_[i]));
+    }
+    
+
+    for (int i = 0; i < 4; i++) {
+        // Compute the Jacobian
+        KDL::Jacobian jacobian(chains_[i].getNrOfJoints());
+        KDL::JntArray joint_positions(chains_[i].getNrOfJoints());
+        for (int j = 0; j < chains_[i].getNrOfJoints(); j++) {
+            joint_positions(j) = x(7+ 3 * i + j);
+        }
+        jac_solvers_[i]->JntToJac(joint_positions, jacobian);
+        // Compute the torque
+        Vec3<double> grfi = grf.segment<3>(3 * i);
+        tau.segment<3>(3 * i) = - jacobian.data.topRows(3).transpose() * grfi;
+    }
+
+}
+
 
 bool QUADKD::convertCentroidalToFullBody(const StateType &x,
                                          const DVec<double> &foot_positions,
