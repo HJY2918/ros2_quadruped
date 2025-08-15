@@ -133,9 +133,9 @@ controller_interface::CallbackReturn LegController::on_configure(
   // filter_estimator_ = std::make_shared<FilterEstimator>(get_node());         // 初始化滤波器
   filter_estimator_ = std::make_shared<Go2BasicKF>(get_node());         // 初始化滤波器
 
-  // leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
+  leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
 
-  leg_controller_ = std::make_shared<GrfPdController>(get_node()); // 初始化腿控制器
+  // leg_controller_ = std::make_shared<GrfPdController>(get_node()); // 初始化腿控制器
 
   // topics QoS 实时性要求高的消息用这个QoS
   auto qos = rclcpp::QoS(10)

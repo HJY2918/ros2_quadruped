@@ -48,6 +48,8 @@ private:
 
     Eigen::Matrix<double, -1, -1> H_qpoases;
     Eigen::VectorXd fT_qpoases;
+    std::vector<double> Q_weights_;
+    std::vector<double> R_weights_;
     Eigen::Matrix<double, 13, 1> Qi_;
     Eigen::Matrix<double, 12, 1> Ri_;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> Q_;

@@ -5,11 +5,13 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
 
     mass_ = quadKD_->mass_;  // 机器人质量
 
-    alpha_ = 1;
-    beta_ = 1e-6;
+    quad_utils::loadROS2Param(node_, "convexmpc.alpha", alpha_);
+    quad_utils::loadROS2Param(node_, "convexmpc.beta", beta_);
     g_ << 0, 0, -9.81;
 
-    friction_ratio_ = 0.4;  // 摩擦系数mu
+    // Load system parameters
+    quad_utils::loadROS2Param(node_, "convexmpc.friction_ratio", friction_ratio_);
+
     /*
     对于每只接触足，约束条件为：
     [ 1   0   mu]       [0]
@@ -23,15 +25,20 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
 
     Ib_ = Vec3<double>(0.0792, 0.2085, 0.2265).asDiagonal();  // 机器人惯性矩阵,数值哪来的？
 
+
+    quad_utils::loadROS2Param(node_, "convexmpc.Q_weight", Q_weights_);
+    quad_utils::loadROS2Param(node_, "convexmpc.R_weight", R_weights_);
     // Qi_ << 80.0, 80.0, 1.0, 0.0, 0.0, 270.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
     // Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
     // Qi_ << 0.25, 0.25, 10.0, 2.0, 2.0, 50.0, 0.1, 0.1, 0.3, 0.2, 0.2, 0.1, 0.0;
     // Ri_ << 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3;
-    Qi_ << 80.0, 80.0, 10.0, 5.0, 5.0, 270.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
-    Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
+    // Qi_ << 800.0, 800.0, 10.0, 5.0, 5.0, 500.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
+    // Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
     // Qi_ << 300.0, 300.0, 80.0, 40.0, 40.0, 500.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
     // Ri_ << 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0;
-    
+    Qi_ = Eigen::Map<const Eigen::VectorXd>(Q_weights_.data(), Q_weights_.size());
+    Ri_ = Eigen::Map<const Eigen::VectorXd>(R_weights_.data(), R_weights_.size());
+
     Qi_ = Qi_*alpha_;  // 权重矩阵
     Ri_ = Ri_*beta_;
 
@@ -42,7 +49,7 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
     Q_.diagonal() = Qi_.replicate(N_,1); // A.replicate(p, q) 会将 A 复制 p 次行和 q 次列，生成一个新的大矩阵,赋值给Q的对角阵
     R_.diagonal() = Ri_.replicate(N_,1);
 
-    F_prev_ << 0, 0, mass_/4, 0, 0, mass_/4, 0, 0, mass_/4, 0, 0, mass_/4;
+    F_prev_ << 0, 0, mass_*9.81/4, 0, 0, mass_*9.81/4, 0, 0, mass_*9.81/4, 0, 0, mass_*9.81/4;
 
     RCLCPP_INFO(node_->get_logger(), "Blance Controller initialized");
 }
@@ -64,6 +71,25 @@ bool ConvexMPC::computeLegPlan(
     // 求解MPC
     bool success;
     success = calF(initial_state, ref_traj, foot_positions_body, contact_schedule, first_element_duration, plan_index_diff); // 求解得到的接触力为F_
+    if (!success)
+    {
+        return false;
+    }
+
+    // 输出接触状态和计算的力F_
+    std::string row_str = "Contact :";
+    for (int j = 0; j < contact_schedule[0].size(); ++j)
+    {
+        row_str += (contact_schedule[0][j] ? "1 " : "0 ");
+    }
+    RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+
+    row_str = "F[" + std::to_string(0) + "]: ";
+    for (int i = 0; i < F_.size(); ++i)
+    {
+        row_str += std::to_string(F_[i]) + " ";
+    }
+    RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
 
     // 更新body_plan_(state_traj)和grf_plan_(control_traj)
     if (success)
@@ -81,6 +107,7 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     Eigen::MatrixXd &foot_positions, Eigen::MatrixXd &foot_velocities, 
     Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
 {
+  std::string row_str;
     // state_traj = Eigen::MatrixXd::Zero(N_, 12);
     control_traj = Eigen::MatrixXd::Zero(N_ - 1, 12);
 
@@ -103,12 +130,28 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
       for (int j = 0; j < 12; ++j) {
         F_[j] = x[12 * (i+1) + j]; 
       }
+      // 输出F_
+      row_str = "F[" + std::to_string(i+1) + "]: ";
+      for (int j = 0; j < 12; ++j) {
+          row_str += std::to_string(F_[j]) + " ";
+      }
+      RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
     }
 
+    // 逐行输出ref_traj
+    for (int i = 0; i < ref_traj.rows(); ++i)
+    {
+        row_str = "refRow " + std::to_string(i) + ": ";
+        for (int j = 0; j < ref_traj.cols(); ++j)
+        {
+            row_str += std::to_string(ref_traj(i, j)) + " ";
+        }
+        RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+    }
     // 逐行输出 state_traj
         for (int i = 0; i < state_traj.rows(); ++i)
         {
-            std::string row_str = "Row " + std::to_string(i) + ": ";
+            row_str = "mpcRow " + std::to_string(i) + ": ";
             for (int j = 0; j < state_traj.cols(); ++j)
             {
                 row_str += std::to_string(state_traj(i, j)) + " ";
@@ -135,8 +178,13 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
 
     if (plan_index_diff > 0) // 新的规划才需要计算MPC， 更新F
     {
-        VecM<double,12> initial_state_vec = initial_state.segment<12>(0);
+        VecM<double,13> initial_state_vec;
         // initial_state_vec.segment<2>(0) = initial_state_vec.segment<2>(0) - initial_state_vec.segment<2>(5) * (dt_ -  first_element_duration);
+        initial_state_vec.segment<3>(0) = initial_state.segment<3>(3); // rpy
+        initial_state_vec.segment<3>(3) = initial_state.segment<3>(0); // xyz
+        initial_state_vec.segment<3>(6) = initial_state.segment<3>(9); // ang vel
+        initial_state_vec.segment<3>(9) = initial_state.segment<3>(6); // lin vel
+        initial_state_vec[12] = -9.81;
 
         // TODO  : 求解
         MatMN<double,3,4> feet_pos_2_body;
@@ -146,7 +194,7 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
         for (int i = 0; i < 4; ++i) {
             feet_pos_2_body.col(i) = foot_positions_body.block(0, 3*i, 1, 3).transpose();
         }
-        Vec3<double> rpy = initial_state_vec.segment<3>(3);
+        Vec3<double> rpy = initial_state_vec.segment<3>(0);
         rot_matrix = math::rpyToRotMat(rpy);
         R_yaw = math::rpyToRotMat(Vec3<double>(0, 0, rpy(2)));
         calMatrixAcBc(feet_pos_2_body, R_yaw, rot_matrix);  // 计算矩阵Ac,Bc
@@ -162,6 +210,7 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
             X_ref.segment<3>(i*13 + 9) = ref_traj.block(i, 6, 1, 3).transpose(); // 期望线速度
             X_ref[i*13 + 12] = -9.81;
         }
+
         calConstraints(contact_schedule); 
 
         H_qpoases.resize(12 * N_, 12 * N_);
@@ -170,13 +219,14 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
         fT_qpoases.setZero();
 
         H_qpoases = 2*(Bqp_.transpose()*Q_*Bqp_ + R_);
-        fT_qpoases = 2*(Aqp_*X_ref.segment<13>(0) - X_ref).transpose()*Q_*Bqp_;
+        fT_qpoases = 2*(Aqp_*initial_state_vec - X_ref).transpose()*Q_*Bqp_;
         solveQP();  //  求解二次规划问题
 
         F_prev_ = F_; // 保存上一次的接触力
 
         return true;
-    } else
+    } 
+    else
     {
         return false;
     }
@@ -268,6 +318,7 @@ void ConvexMPC::calConstraints(const std::vector<std::vector<bool>> &contact_sch
       contactLegNum += 1;
     }
   }
+  RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "contactLegNum: %d", contactLegNum);
 
   // 触地足摩擦约束， 每个触地足有5个约束， 12为接触力的维度
   Eigen::MatrixXd CE, CI; // QP约束矩阵
