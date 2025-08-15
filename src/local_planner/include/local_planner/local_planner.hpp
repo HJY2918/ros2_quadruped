@@ -8,6 +8,7 @@
 #include <mpc_controllers/balance_controller.hpp>
 
 #include <mpc_controllers/convexmpc.hpp>
+#include <mpc_controllers/RFMPCCtrl.hpp>
 
 //! Local Body Planner library
 /*!

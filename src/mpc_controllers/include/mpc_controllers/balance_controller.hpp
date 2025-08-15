@@ -53,11 +53,9 @@ private:
 
     MatMN<double,12,12> G_, W_, U_;
     MatMN<double,6,6> S_;
-    Mat3<double> Ib_;
     VecM<double,6> bd_;
-    Vec3<double> g_, pcb_;
     VecM<double,12> F_, F_prev_, g0T_;
-    double mass_, alpha_, beta_, friction_ratio_;
+    double alpha_, beta_, friction_ratio_;
     Eigen::MatrixXd CE_, CI_;
     Eigen::VectorXd ce0_, ci0_;
     Eigen::Matrix<double, 6, 12> A_;

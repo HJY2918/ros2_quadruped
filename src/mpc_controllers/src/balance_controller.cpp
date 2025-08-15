@@ -11,18 +11,14 @@ BalanceController::BalanceController(rclcpp::Node::SharedPtr node): MPCBase(node
     // quad_utils::loadROS2Param(node_, "timestep", dt_);      // 默认值 0.03
     // quadKD_ = std::make_shared<quad_utils::QUADKD>();
 
-    mass_ = quadKD_->mass_;
     
     alpha_ = 0.001;     
     beta_ = 0.1;
-    g_ << 0, 0, -9.81;
     friction_ratio_ = 0.4; // 摩擦系数mu
 
     friction_mat_ << 1, 0, friction_ratio_, -1, 0, friction_ratio_, 0, 1, friction_ratio_, 0, -1,
             friction_ratio_, 0, 0, 1;   // 摩擦系数矩阵
 
-    pcb_ = Vec3<double>(0.0, 0.0, 0.0);
-    Ib_ = Vec3<double>(0.0792, 0.2085, 0.2265).asDiagonal(); // 机器人惯性矩阵,数值哪来的？
 
     VecM<double,6> s;
     VecM<double,12> w, u;
@@ -181,7 +177,7 @@ void BalanceController::calMatrixA(const MatMN<double,3,4> &feet_pos_2_body, con
     */
     for (int i = 0; i < 4; ++i) {
         A_.block(0, 3 * i, 3, 3) = I3;
-        A_.block(3, 3 * i, 3, 3) = math::skew(Vec3<double>(feet_pos_2_body.col(i)) - rotM * pcb_);
+        A_.block(3, 3 * i, 3, 3) = math::skew(Vec3<double>(feet_pos_2_body.col(i)));
     }
 }
 

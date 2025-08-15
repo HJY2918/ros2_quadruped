@@ -2,7 +2,7 @@ local_planner: #包名
   ros__parameters:
     update_rate: 333.0 # Hz
     timestep: 0.03 # s 和MPC计算时间一致
-    horizon_length: 10 # timesteps
+    horizon_length: 28 # timesteps
     desired_height: 0.27 # m  期望身体站立的高度
     toe_radius: 0.02 # m 参考urdf文件
     cmd_vel_filter_const: 0.10
@@ -31,6 +31,13 @@ local_planner: #包名
       beta: 1e-6
       Q_weight: [800.0, 800.0, 10.0, 5.0, 5.0, 500.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0]
       R_weight: [10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0, 10.0, 10.0, 1.0]
+
+    rfmpc:
+      mu: 0.4
+      Q_weight: [10.0, 10.0, 10.0, 2.0, 2.0, 10.0, 8.0, 8.0, 10.0, 4.0, 4.0, 10.0]
+      Qf_weight: [10.0, 10.0, 10.0, 2.0, 2.0, 10.0, 8.0, 8.0, 10.0, 4.0, 4.0, 10.0]
+      R_weight: [0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0]
+
 
     nmpc_controller:
       panic_weights: 200.0

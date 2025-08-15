@@ -36,6 +36,11 @@ public:
         quad_utils::loadROS2Param(node_, "horizon_length", N_);  // 默认值 26
         quad_utils::loadROS2Param(node_, "timestep", dt_);      // 默认值 0.03
         quadKD_ = std::make_shared<quad_utils::QUADKD>();
+
+        mass_ = quadKD_->mass_;
+        g_ << 0, 0, -9.81;
+        Ib_ = Vec3<double>(0.0792, 0.2085, 0.2265).asDiagonal(); // 机器人惯性矩阵
+
     };
 
     virtual ~MPCBase() = default;
@@ -115,6 +120,10 @@ protected:
 
     /// Horizon length, maximal horizon length, minimal horizon length
     int N_;
+
+    Mat3<double> Ib_;
+    Vec3<double> g_;
+    double mass_;
 
 
 

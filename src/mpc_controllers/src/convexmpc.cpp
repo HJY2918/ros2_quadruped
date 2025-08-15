@@ -2,12 +2,8 @@
 
 ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
 {
-
-    mass_ = quadKD_->mass_;  // 机器人质量
-
     quad_utils::loadROS2Param(node_, "convexmpc.alpha", alpha_);
     quad_utils::loadROS2Param(node_, "convexmpc.beta", beta_);
-    g_ << 0, 0, -9.81;
 
     // Load system parameters
     quad_utils::loadROS2Param(node_, "convexmpc.friction_ratio", friction_ratio_);
@@ -23,7 +19,6 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
     friction_mat_ << 1, 0, friction_ratio_, -1, 0, friction_ratio_, 0, 1, friction_ratio_, 0, -1, friction_ratio_, 0, 0,
         1;  // 摩擦系数矩阵
 
-    Ib_ = Vec3<double>(0.0792, 0.2085, 0.2265).asDiagonal();  // 机器人惯性矩阵,数值哪来的？
 
 
     quad_utils::loadROS2Param(node_, "convexmpc.Q_weight", Q_weights_);
@@ -107,7 +102,7 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     Eigen::MatrixXd &foot_positions, Eigen::MatrixXd &foot_velocities, 
     Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
 {
-  std::string row_str;
+    std::string row_str;
     // state_traj = Eigen::MatrixXd::Zero(N_, 12);
     control_traj = Eigen::MatrixXd::Zero(N_ - 1, 12);
 

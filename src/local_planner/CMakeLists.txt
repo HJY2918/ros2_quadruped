@@ -29,6 +29,9 @@ foreach(Dependency IN ITEMS ${THIS_PACKAGE_INCLUDE_DEPENDS})
   find_package(${Dependency} REQUIRED)
 endforeach()
 
+find_package(qpSWIFT REQUIRED) # Ensure qpSWIFT is found
+include_directories(/usr/local/include/qpSWIFT) # Add qpSWIFT include directory, if not found by cmake
+
 # 2、配置头文件路径，核心配置，同时覆盖源码和构建生成的头文件
 include_directories(
   include
@@ -49,10 +52,16 @@ target_include_directories(${PROJECT_NAME} PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>"
 )
+
+
 # 5、添加链接库，绑定ROS2依赖
 ament_target_dependencies(${PROJECT_NAME} PUBLIC 
   ${THIS_PACKAGE_INCLUDE_DEPENDS}
 )
+# 添加链接库
+target_link_libraries(${PROJECT_NAME} PRIVATE qpSWIFT::qpSWIFT-static)  # Link to qpSWIFT library
+# Or use the shared library
+# target_link_libraries(${PROJECT_NAME} PRIVATE qpSWIFT::qpSWIFT-shared)
 
 # 6、创建node的可执行文件
 add_executable(local_planner_node 

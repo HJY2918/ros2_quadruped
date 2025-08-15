@@ -142,7 +142,9 @@ void LocalPlanner::initLocalBodyPlanner() {
     // Create nmpc wrapper class
     // local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
     // local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
-    local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+    // local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+    local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
+
 }
 
 void LocalPlanner::initLocalFootstepPlanner() {

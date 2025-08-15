@@ -23,9 +23,13 @@ foreach(Dependency IN ITEMS ${THIS_PACKAGE_INCLUDE_DEPENDS})
   find_package(${Dependency} REQUIRED)
 endforeach()
 
+find_package(qpSWIFT REQUIRED) # Ensure qpSWIFT is found
+include_directories(/usr/local/include/qpSWIFT) # Add qpSWIFT include directory, if not found by cmake
+
 add_library(${PROJECT_NAME} SHARED
   src/balance_controller.cpp
   src/convexmpc.cpp
+  src/RFMPCCtrl.cpp
   src/quadProgpp/Array.cc
   src/quadProgpp/QuadProg++.cc
 )
@@ -38,6 +42,10 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
 # 添加链接库
 ament_target_dependencies(${PROJECT_NAME} PUBLIC ${THIS_PACKAGE_INCLUDE_DEPENDS})
+target_link_libraries(${PROJECT_NAME} PRIVATE qpSWIFT::qpSWIFT-static)  # Link to qpSWIFT library
+# Or use the shared library
+# target_link_libraries(${PROJECT_NAME} PRIVATE qpSWIFT::qpSWIFT-shared)
+
 # 导出头文件目录（其他包编译时会包含该目录）
 ament_export_include_directories(
   include/${PROJECT_NAME} # 你想导出的头文件目录
