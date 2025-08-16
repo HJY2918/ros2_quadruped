@@ -182,8 +182,14 @@ void LocalFootstepPlanner::computeFootPlan(
           quadKD_->worldToNominalHipFKWorldFrame(
               j, body_plan_stance.row(k).segment(0, 3),
               body_plan_stance.row(k).segment(3, 3), hip_position_midstance);
+          // // 输出body_plan_stance.row(k).segment(0, 3) 和 body_plan_stance.row(k).segment(3, 3)
+          // RCLCPP_INFO(rclcpp::get_logger("local_planner"), "Foot %d, Stance %d, Body: %f, %f, %f, %f, %f, %f",
+          //              j, k, body_plan_stance.row(k).segment(0, 3).x(), body_plan_stance.row(k).segment(0, 3).y(),
+          //              body_plan_stance.row(k).segment(0, 3).z(), body_plan_stance.row(k).segment(3, 3).x(),
+          //              body_plan_stance.row(k).segment(3, 3).y(), body_plan_stance.row(k).segment(3, 3).z());
 
-          // RCLCPP_INFO(rclcpp::get_logger("LOCAL_PLANNER"), "hip_position_midstance: %f, %f, %f", hip_position_midstance.x(), hip_position_midstance.y(), hip_position_midstance.z());
+          // RCLCPP_INFO(rclcpp::get_logger("local_planner"), "Foot %d, Stance %d, Hip: %f, %f, %f",
+          //              j, k, hip_position_midstance.x(), hip_position_midstance.y(), hip_position_midstance.z());
 
           Eigen::Vector2d p;
           p << hip_position_midstance.x(), hip_position_midstance.y();

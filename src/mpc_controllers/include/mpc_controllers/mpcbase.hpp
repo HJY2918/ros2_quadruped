@@ -16,8 +16,8 @@
 #include <quad_msgs/msg/robot_plan.hpp>
 #include <quad_msgs/msg/robot_state.hpp>
 #include <quad_msgs/msg/multi_foot_plan_discrete.hpp>
-#include "quad_msgs/msg/robot_plan_diagnostics.hpp" // 存储诊断diagnostics信息
-#include "mpc_controllers/quadProgpp/QuadProg++.hh"
+#include <quad_msgs/msg/robot_plan_diagnostics.hpp> // 存储诊断diagnostics信息
+
 
 
 // 存储robotplan_diagnostics诊断信息的结构体

@@ -2,7 +2,7 @@
 #define BALANCE_CONTROLLER_HPP_
 
 #include "mpc_controllers/mpcbase.hpp"
-
+#include "mpc_controllers/quadProgpp/QuadProg++.hh"
 class BalanceController: public MPCBase
 {
 public:

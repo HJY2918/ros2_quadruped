@@ -87,5 +87,6 @@
         "span": "cpp",
         "valarray": "cpp",
         "charconv": "cpp"
-    }
+    },
+    "cmake.sourceDirectory": "/home/hjy/quadruped_ws/src/leg_controller"
 }

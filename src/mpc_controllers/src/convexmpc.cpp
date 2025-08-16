@@ -84,7 +84,10 @@ bool ConvexMPC::computeLegPlan(
     {
         return false;
     }
+    // RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "mass: %f", mass_);
 
+    
+    
     // 输出接触状态和计算的力F_
     std::string row_str = "Contact :";
     for (int j = 0; j < contact_schedule[0].size(); ++j)
@@ -196,6 +199,22 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
         initial_state_vec.segment<3>(9) = initial_state.segment<3>(6); // lin vel
         initial_state_vec[12] = -9.81;
 
+
+        Eigen::Vector3d hip_position_midstance;
+        for (int j=0;j<4;j++)
+        {
+            quadKD_->worldToNominalHipFKWorldFrame(
+                    j, initial_state_vec.segment(3, 3),
+                    initial_state_vec.segment(0, 3), hip_position_midstance);
+            RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "Hip[%d]: %f,%f,%f", j, hip_position_midstance(0), hip_position_midstance(1), hip_position_midstance(2));
+        }
+        // [0.1934, 0.142, 0]
+        // 输出initial_state_vec.segment(0, 3) 和 initial_state_vec.segment(3, 3)
+        RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "Initial state: rpy: %f, %f, %f, xyz: %f, %f, %f", 
+            initial_state_vec(0), initial_state_vec(1), initial_state_vec(2), 
+            initial_state_vec(3), initial_state_vec(4), initial_state_vec(5));
+        
+
         // TODO  : 求解
         MatMN<double,3,4> feet_pos_2_body;
         RotMat<double> rot_matrix;
@@ -230,8 +249,15 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
 
         H_qpoases = 2*(Bqp_.transpose()*Q_*Bqp_ + R_);
         fT_qpoases = 2*(Aqp_*initial_state_vec - X_ref).transpose()*Q_*Bqp_;
+        // std::stringstream Aqpss,Bqpss;
+        // Aqpss << Aqp_;
+        // Bqpss << Bqp_;
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Aqp: \n%s", Aqpss.str().c_str());
+        // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Bqp: \n%s", Bqpss.str().c_str());
+        // std::exit(0);
+
         // 输出H和f
-        std::string row_str;
+        // std::string row_str;
         // for (int i = 0; i < H_qpoases.rows(); ++i) {
         //     row_str = "H_qpoases Row " + std::to_string(i) + ": ";
         //     for (int j = 0; j < H_qpoases.cols(); ++j) {
@@ -241,11 +267,11 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
         // }
 
         // 输出 fT_qpoases 向量
-        row_str = "fT_qpoases: ";
-        for (int i = 0; i < fT_qpoases.size(); ++i) {
-            row_str += std::to_string(fT_qpoases(i)) + " ";
-        }
-        RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+        // row_str = "fT_qpoases: ";
+        // for (int i = 0; i < fT_qpoases.size(); ++i) {
+        //     row_str += std::to_string(fT_qpoases(i)) + " ";
+        // }
+        // RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
        
 
         // 输出 initial_state_vec, 逐行输出X_ref
@@ -308,7 +334,7 @@ void ConvexMPC::calMatrixAcBc(const MatMN<double, 3, 4>& feet_pos_2_body, const 
   for (int16_t i = 0; i < 4; ++i)
   {
     Bc_.block(6, 3 * i, 3, 3) = Ibg_inv * math::skew(Vec3<double>(feet_pos_2_body.col(i)));
-    Bc_.block(9, 3 * i, 3, 3) = I3 / mass_;
+    Bc_.block(9, 3 * i, 3, 3) = (1 / mass_) * I3;
   }
 }
 
@@ -317,6 +343,12 @@ void ConvexMPC::Continuous2Discrete()
   // 设置离散系统的 A 和 B 矩阵
   Ad_ =  Eigen::Matrix<double, 13, 13>::Identity() + dt_ * Ac_;
   Bd_ = dt_ * Bc_;
+  // 输出Ad_,Bd_;
+  // std::stringstream Ads,Bds;
+  // Ads << Ad_;
+  // Bds << Bd_;
+  // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Ad: \n%s", Ads.str().c_str());
+  // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Bd: \n%s", Bds.str().c_str());
 }
 
 void ConvexMPC::calAqpBqp()
@@ -485,12 +517,4 @@ void ConvexMPC::solveQP()
   {
     F_[i] = x[i];
   }
-  // // 输出x0-x11
-  // std::string row_str = "x0: ";
-  // for (int i = 0; i < 12; ++i)
-  // {
-  //   row_str += std::to_string(x[i]) + " ";
-  // }
-  // RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "%s", row_str.c_str());
-
 }

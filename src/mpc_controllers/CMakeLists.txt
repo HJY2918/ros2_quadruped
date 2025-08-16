@@ -26,10 +26,27 @@ endforeach()
 find_package(qpSWIFT REQUIRED) # Ensure qpSWIFT is found
 include_directories(/usr/local/include/qpSWIFT) # Add qpSWIFT include directory, if not found by cmake
 
+# ----------------------------
+# qpOASES
+# ----------------------------
+# 手动指定头文件和库路径
+include_directories(/usr/local/include)
+link_directories(/usr/local/lib)
+
+# 如果你愿意，也可以创建一个 IMPORTED 目标，更干净：
+add_library(qpOASES STATIC IMPORTED)
+set_target_properties(qpOASES PROPERTIES
+  IMPORTED_LOCATION /usr/local/lib/libqpOASES.so
+  INTERFACE_INCLUDE_DIRECTORIES /usr/local/include
+)
+
+
+
 add_library(${PROJECT_NAME} SHARED
   src/balance_controller.cpp
   src/convexmpc.cpp
   src/RFMPCCtrl.cpp
+  src/cmpc.cpp
   src/quadProgpp/Array.cc
   src/quadProgpp/QuadProg++.cc
 )
@@ -42,7 +59,10 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
 # 添加链接库
 ament_target_dependencies(${PROJECT_NAME} PUBLIC ${THIS_PACKAGE_INCLUDE_DEPENDS})
-target_link_libraries(${PROJECT_NAME} PRIVATE qpSWIFT::qpSWIFT-static)  # Link to qpSWIFT library
+target_link_libraries(${PROJECT_NAME} PRIVATE 
+  qpSWIFT::qpSWIFT-static
+  qpOASES
+  )  # Link to qpSWIFT library
 # Or use the shared library
 # target_link_libraries(${PROJECT_NAME} PRIVATE qpSWIFT::qpSWIFT-shared)
 

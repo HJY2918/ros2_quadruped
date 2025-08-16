@@ -136,17 +136,12 @@ public:
         ik_pose_solvers_[2] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rr_chain_);
         ik_pose_solvers_[3] = std::make_shared<KDL::ChainIkSolverPos_LMA>(rl_chain_);
 
-        //准备默认的广义坐标 q
-        //    自由基是7维 [x,y,z, qx,qy,qz,qw]，关节数量是 model.nq - 7
-        Eigen::VectorXd q = Eigen::VectorXd::Zero(pin_model.nq);
-        q[6] = 1.0; // 四元数单位姿态
-        // 前向运动学
-        pinocchio::forwardKinematics(pin_model, pin_data, q);
-        pinocchio::updateFramePlacements(pin_model, pin_data);
+    
         legbase_offsets_.resize(4);
-        for (int i = 0; i < 4; ++i) {
-            legbase_offsets_[i] = pin_data.oMf[thighFrameIds[i]].translation();  // 获取该关节的位置
-        }
+        legbase_offsets_[0]  << 0.1934, 0.142, 0;
+        legbase_offsets_[1]  << 0.1934, -0.142, 0;
+        legbase_offsets_[2]  << -0.1934, 0.142, 0;
+        legbase_offsets_[3]  << -0.1934, -0.142, 0;
 
         contactFrameIds_cur.clear();
         N_contacts = 0;

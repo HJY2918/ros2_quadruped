@@ -136,17 +136,8 @@ controller_interface::CallbackReturn LegController::on_configure(
   leg_controller_ = std::make_shared<InverseDynamicsController>(get_node()); // 初始化腿控制器
 
   // leg_controller_ = std::make_shared<GrfPdController>(get_node()); // 初始化腿控制器
-
-  // topics QoS 实时性要求高的消息用这个QoS
-  auto qos = rclcpp::QoS(10)
-  .best_effort()
-  .keep_last(10)
-  .deadline(std::chrono::milliseconds(10))
-  .liveliness(rclcpp::LivelinessPolicy::Automatic)
-  .liveliness_lease_duration(std::chrono::milliseconds(100));
-
   robot_plan_subscription_ = get_node()->create_subscription<quad_msgs::msg::RobotPlan>(
-    "/local_planner/robot_plan", qos,
+    "/local_planner/robot_plan", 1,
     [this](const quad_msgs::msg::RobotPlan::SharedPtr msg) {
       last_local_plan_msg_ = msg;
       leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, clock.now());
@@ -154,7 +145,7 @@ controller_interface::CallbackReturn LegController::on_configure(
       
     });
   // 创建一个发布者
-  robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", qos);
+  robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", 1);
 
   // // ------------------------------------------------------------------------------------------------
   // 发布者用于发布参考轨迹进行绘图

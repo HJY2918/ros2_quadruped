@@ -20,12 +20,12 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
   double period = 0.54, dt = 0.03;
   orientation_subsample_interval_ = int(period / dt);
   
-  auto qos = rclcpp::QoS(10)
-  .best_effort()
-  .keep_last(10)
-  .deadline(std::chrono::milliseconds(10))
-  .liveliness(rclcpp::LivelinessPolicy::Automatic)
-  .liveliness_lease_duration(std::chrono::milliseconds(100));
+  // auto qos = rclcpp::QoS(10)
+  // .best_effort()
+  // .keep_last(10)
+  // .deadline(std::chrono::milliseconds(10))
+  // .liveliness(rclcpp::LivelinessPolicy::Automatic)
+  // .liveliness_lease_duration(std::chrono::milliseconds(100));
 
   // 订阅者
   local_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>("/local_planner/robot_plan", 1,
@@ -41,7 +41,7 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
     std::bind(&RVizInterface::footPlanContinuousCallback, this, std::placeholders::_1));
 
   // 订阅
-  state_estimate_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/robot_state_topic", qos, 
+  state_estimate_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/robot_state_topic", 1, 
     std::bind(&RVizInterface::robotStateEstimateCallback, this, std::placeholders::_1)); // 估计的机器人状态，看成是真值
 
   trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/trajectry_robot_state", 1, 

@@ -33,16 +33,16 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     //     std::bind(&LocalPlanner::robotPlanCallback, this, std::placeholders::_1));
 
     // topics QoS
-    auto qos = rclcpp::QoS(10)
-    .best_effort()
-    .keep_last(10)
-    .deadline(std::chrono::milliseconds(10))
-    .liveliness(rclcpp::LivelinessPolicy::Automatic)
-    .liveliness_lease_duration(std::chrono::milliseconds(100));
+    // auto qos = rclcpp::QoS(10)
+    // .best_effort()
+    // .keep_last(10)
+    // .deadline(std::chrono::milliseconds(10))
+    // .liveliness(rclcpp::LivelinessPolicy::Automatic)
+    // .liveliness_lease_duration(std::chrono::milliseconds(100));
 
     // 订阅机器人状态
     robot_state_sub_ = node->create_subscription<quad_msgs::msg::RobotState>(
-        "/leg_controller/robot_state_topic", qos,
+        "/leg_controller/robot_state_topic", 1,
         std::bind(&LocalPlanner::robotStateCallback, this, std::placeholders::_1));
 
     // 遥控器输入
@@ -50,13 +50,13 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
       "/control_input", 1, std::bind(&LocalPlanner::cmdVelCallback, this, std::placeholders::_1));
 
     local_plan_pub_ = node->create_publisher<quad_msgs::msg::RobotPlan>(
-        "/local_planner/robot_plan", qos);
+        "/local_planner/robot_plan", 1);
 
     foot_plan_continuous_pub_ = node->create_publisher<quad_msgs::msg::MultiFootPlanContinuous>(
-        "/local_planner/foot_plan_continuous", rclcpp::QoS(1));
-    
+        "/local_planner/foot_plan_continuous", 1);
+
     foot_plan_discrete_pub_ = node->create_publisher<quad_msgs::msg::MultiFootPlanDiscrete>(
-        "/local_planner/foot_plan_discrete", rclcpp::QoS(1));
+        "/local_planner/foot_plan_discrete", 1);
 
     // Convert kinematics
     quadKD_ = std::make_shared<quad_utils::QUADKD>();
@@ -141,7 +141,7 @@ void LocalPlanner::spin() {
 // TODO: 撰写NMPC控制器部分
 void LocalPlanner::initLocalBodyPlanner() {
     // Create nmpc wrapper class
-    // local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
+    
     switch (controller_choose_)  // 根据配置文件选择控制器
     {
     case 1:
@@ -151,16 +151,19 @@ void LocalPlanner::initLocalBodyPlanner() {
         local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
         break;
     case 3:
+        local_body_planner_nonlinear_ = std::make_shared<CMPC>(node);
+        break; 
+    case 4:
         local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
+        break;
+    case 0:
+        local_body_planner_nmpc_ = std::make_shared<NMPCController>(node);
         break;
     default:
         RCLCPP_INFO(node->get_logger(), "Invalid controller choice, defaulting to ConvexMPC");
         local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
         break;
     }
-    // local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
-    // local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
-    // local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
 }
 
 void LocalPlanner::initLocalFootstepPlanner() {
@@ -544,12 +547,26 @@ bool LocalPlanner::computeLocalPlan()
     // Compute leg plan with MPC, return if solve fails
     // 输入： 
     // 输出：更新body_plan_, grf_plan_，这一部分一定要注意！！！！！！
-    if (!local_body_planner_nonlinear_->computeLegPlan(
+    if (controller_choose_ == 0)
+    {
+        if (!local_body_planner_nmpc_->computeLegPlan(
             current_full_state, ref_body_plan_, grf_positions_body,
             grf_positions_world, foot_velocities_world_, contact_schedule_,
             ref_ground_height_, first_element_duration_, plan_index_diff_,
             terrain_grid_, body_plan_, grf_plan_))
         return false;
+    }
+    else
+    {
+        if (!local_body_planner_nonlinear_->computeLegPlan(
+            current_full_state, ref_body_plan_, grf_positions_body,
+            grf_positions_world, foot_velocities_world_, contact_schedule_,
+            ref_ground_height_, first_element_duration_, plan_index_diff_,
+            terrain_grid_, body_plan_, grf_plan_))
+        return false;
+    }
+
+    
     
     N_current_ = body_plan_.rows();
     foot_positions_world_ = grf_positions_world;
@@ -591,8 +608,17 @@ void LocalPlanner::publishLocalPlan() {
 
     // TODO: 
     // Add NLP diagnostic information
-    local_body_planner_nonlinear_->getNLPDiagnostics().loadDiagnosticsMsg(
+    if (controller_choose_ == 0)
+    {
+        local_body_planner_nmpc_->getNLPDiagnostics().loadDiagnosticsMsg(
+            local_plan_msg.diagnostics);
+    } 
+    else
+    {
+        local_body_planner_nonlinear_->getNLPDiagnostics().loadDiagnosticsMsg(
         local_plan_msg.diagnostics);
+    }
+    
 
     // Compute the discrete and continuous foot plan messages
     local_footstep_planner_->loadFootPlanMsgs(
@@ -624,9 +650,13 @@ void LocalPlanner::publishLocalPlan() {
 
         // The first duration will vary
         rclcpp::Duration d1 = rclcpp::Duration::from_seconds(first_element_duration_);
+        // RCLCPP_INFO(node->get_logger(), "d1: %.6f", d1.seconds());
         rclcpp::Duration d2 = rclcpp::Duration::from_seconds((i - 1) * dt_);
+        // RCLCPP_INFO(node->get_logger(), "d2: %.6f", d2.seconds());
         rclcpp::Time base_time(current_state_timestamp_);
+        // RCLCPP_INFO(node->get_logger(), "base_time: %.6f", base_time.seconds());
         rclcpp::Time new_time = base_time + d1 + d2;
+        // RCLCPP_INFO(node->get_logger(), "new_time: %.6f", new_time.seconds());
         state_timestamp = (i == 0)
                               ? current_state_timestamp_
                               : new_time;

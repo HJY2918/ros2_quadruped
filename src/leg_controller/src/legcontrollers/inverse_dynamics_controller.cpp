@@ -41,7 +41,8 @@ bool InverseDynamicsController::computeLegCommandArray(
         if ((t_now < 0.0) ||
             (t_now > time_diff.seconds())) 
         {
-            RCLCPP_ERROR(rclcpp::get_logger("leg_command_compute"), "ID node couldn't find the correct ref state!");  
+            RCLCPP_ERROR(rclcpp::get_logger("leg_command_compute"), "ID node couldn't find the correct ref state!"); 
+            RCLCPP_ERROR(rclcpp::get_logger("leg_command_compute"), "t_now: %f, time_diff: %f", t_now, time_diff.seconds());
             // return false; // 没找到合适的状态
         }
 
