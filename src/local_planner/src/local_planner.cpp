@@ -19,6 +19,7 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     quad_utils::loadROS2Param(node, "stand_cmd_vel_threshold", stand_cmd_vel_threshold_); // 默认值 0.1
     quad_utils::loadROS2Param(node, "stand_pos_error_threshold", stand_pos_error_threshold_); // 默认值 0.05
     quad_utils::loadROS2Param(node, "use_twist_input", use_twist_input_); // 默认值 true
+    quad_utils::loadROS2Param(node, "controller_choose", controller_choose_); 
 
     // 设置订阅者和发布者
     // 订阅：地形消息
@@ -141,10 +142,25 @@ void LocalPlanner::spin() {
 void LocalPlanner::initLocalBodyPlanner() {
     // Create nmpc wrapper class
     // local_body_planner_nonlinear_ = std::make_shared<NMPCController>(node);
+    switch (controller_choose_)  // 根据配置文件选择控制器
+    {
+    case 1:
+        local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
+        break;
+    case 2:
+        local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+        break;
+    case 3:
+        local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
+        break;
+    default:
+        RCLCPP_INFO(node->get_logger(), "Invalid controller choice, defaulting to ConvexMPC");
+        local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+        break;
+    }
     // local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
     // local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
-    local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
-
+    // local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
 }
 
 void LocalPlanner::initLocalFootstepPlanner() {
@@ -241,9 +257,9 @@ void LocalPlanner::getReference()
         }
     }
     // // Make sure we use the most recent global plan timestamp for reference
-    // if (!use_twist_input_) {
-    //     initial_timestamp_ = body_plan_msg_->global_plan_timestamp;
-    // }
+    if (!use_twist_input_) {
+        initial_timestamp_ = body_plan_msg_->global_plan_timestamp;
+    }
 
     // Tracking trajectory so enter run mode
     control_mode_ = LocalPlannerMode::STEP;

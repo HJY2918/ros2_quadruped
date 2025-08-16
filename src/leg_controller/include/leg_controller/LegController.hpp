@@ -150,11 +150,18 @@ protected:
   // std::string last_robot_description = "";
 
 
+  // double stand_pos[12] = {
+  //   -0.00571868, 0.808813, -1.5, // FL_hip, FL_thigh, FL_calf
+  //   0.00571868, 0.808813, -1.5, // FR_hip, FR_thigh, FR_calf
+  //   -0.00571868, 0.808813, -1.5, // RL_hip, RL_thigh, RL_calf
+  //   0.00571868, 0.808813, -1.5  // RR_hip, RR_thigh, RR_calf
+  // }; // 起立位置
+
   double stand_pos[12] = {
-    -0.00571868, 0.608813, -1.21763, // FL_hip, FL_thigh, FL_calf
-    0.00571868, 0.608813, -1.21763, // FR_hip, FR_thigh, FR_calf
-    -0.00571868, 0.608813, -1.21763, // RL_hip, RL_thigh, RL_calf
-    0.00571868, 0.608813, -1.21763  // RR_hip, RR_thigh, RR_calf
+    -0.00571868, 0.608813, -1.2, // FL_hip, FL_thigh, FL_calf
+    0.00571868, 0.608813, -1.2, // FR_hip, FR_thigh, FR_calf
+    -0.00571868, 0.608813, -1.2, // RL_hip, RL_thigh, RL_calf
+    0.00571868, 0.608813, -1.2  // RR_hip, RR_thigh, RR_calf
   }; // 起立位置
 
   double down_pos[12] = {

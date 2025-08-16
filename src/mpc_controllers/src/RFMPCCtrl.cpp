@@ -206,14 +206,6 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
         F_(0), F_(1), F_(2), F_(3), F_(4), F_(5), F_(6), F_(7), F_(8), F_(9), F_(10), F_(11));
     F_prev_ = F_; // 保存上一次的F
 
-    // 更新state_traj 和 control_traj
-    control_traj = Eigen::MatrixXd::Zero(N_ - 1, 12);
-    for (int i = 0; i < N_ - 1; ++i) {
-        control_traj.block(i, 0, 1, 12) = F_.transpose();
-    }
-
-   
-
 	QP_CLEANUP_dense(myQP);
 
     return true;

@@ -593,13 +593,13 @@ inline T dot_prod(const Vector<T>& a, const Vector<T>& b) {
    Single element mathematical functions
 */
 
-// template <typename T>
-// inline Vector<T> exp(const Vector<T>& v) {
-//   Vector<T> tmp(v.size());
-//   for (unsigned int i = 0; i < v.size(); i++) tmp[i] = exp(v[i]);
+template <typename T>
+inline Vector<T> exp(const Vector<T>& v) {
+  Vector<T> tmp(v.size());
+  for (unsigned int i = 0; i < v.size(); i++) tmp[i] = exp(v[i]);
 
-//   return tmp;
-// }
+  return tmp;
+}
 
 template <typename T>
 inline Vector<T> log(const Vector<T>& v) {
@@ -2103,15 +2103,15 @@ Vector<T> r_min(const Matrix<T>& m) {
    Single element mathematical functions
 */
 
-// template <typename T>
-// Matrix<T> exp(const Matrix<T>& m) {
-//   Matrix<T> tmp(m.nrows(), m.ncols());
+template <typename T>
+Matrix<T> exp(const Matrix<T>& m) {
+  Matrix<T> tmp(m.nrows(), m.ncols());
 
-//   for (unsigned int i = 0; i < m.nrows(); i++)
-//     for (unsigned int j = 0; j < m.ncols(); j++) tmp[i][j] = exp(m[i][j]);
+  for (unsigned int i = 0; i < m.nrows(); i++)
+    for (unsigned int j = 0; j < m.ncols(); j++) tmp[i][j] = exp(m[i][j]);
 
-//   return tmp;
-// }
+  return tmp;
+}
 
 template <typename T>
 Matrix<T> mat_sqrt(const Matrix<T>& m) {

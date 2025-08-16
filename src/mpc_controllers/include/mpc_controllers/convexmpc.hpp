@@ -54,11 +54,9 @@ private:
     Eigen::Matrix<double, 12, 1> Ri_;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> Q_;
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> R_;
-    Mat3<double> Ib_;
     // Vec6 bd_;
-    Vec3<double> g_, pcb_;
     VecM<double, 12> F_, F_prev_;
-    double mass_, alpha_, beta_, friction_ratio_;
+    double alpha_, beta_, friction_ratio_;
     Eigen::MatrixXd CE_, CI_; // QP约束矩阵
     Eigen::VectorXd ce0_, ci0_; // QP约束向量
     // Eigen::Matrix<double, 6, 12> A_;    

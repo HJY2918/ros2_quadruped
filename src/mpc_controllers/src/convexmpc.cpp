@@ -19,8 +19,6 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
     friction_mat_ << 1, 0, friction_ratio_, -1, 0, friction_ratio_, 0, 1, friction_ratio_, 0, -1, friction_ratio_, 0, 0,
         1;  // 摩擦系数矩阵
 
-
-
     quad_utils::loadROS2Param(node_, "convexmpc.Q_weight", Q_weights_);
     quad_utils::loadROS2Param(node_, "convexmpc.R_weight", R_weights_);
     // Qi_ << 80.0, 80.0, 1.0, 0.0, 0.0, 270.0, 1.0, 1.0, 20.0, 20.0, 20.0, 20.0, 0.0;
@@ -43,6 +41,22 @@ ConvexMPC::ConvexMPC(rclcpp::Node::SharedPtr node): MPCBase(node)
     R_.setZero();
     Q_.diagonal() = Qi_.replicate(N_,1); // A.replicate(p, q) 会将 A 复制 p 次行和 q 次列，生成一个新的大矩阵,赋值给Q的对角阵
     R_.diagonal() = Ri_.replicate(N_,1);
+
+    // //输出Q_ ,R_
+    // std::string row_str = "Q_: ";
+    // for (int i = 0; i < Q_.rows(); ++i)
+    // {
+    //     row_str += std::to_string(Q_(i, i)) + " ";
+    // }
+    // RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+
+    // row_str = "R_: ";
+    // for (int i = 0; i < R_.rows(); ++i)
+    // {
+    //     row_str += std::to_string(R_(i, i)) + " ";
+    // }
+    // RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+    // std::exit(0);
 
     F_prev_ << 0, 0, mass_*9.81/4, 0, 0, mass_*9.81/4, 0, 0, mass_*9.81/4, 0, 0, mass_*9.81/4;
 
@@ -121,10 +135,11 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
       state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose(); // rpy
       state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose(); // 线速度
       state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose(); // 角速度
-      control_traj.block(i, 0, 1, 12) = F_.transpose();
+      control_traj.block(i, 0, 1, 12) = F_.transpose(); // 为什么第一个力不正确？？
       for (int j = 0; j < 12; ++j) {
         F_[j] = x[12 * (i+1) + j]; 
       }
+      // control_traj.block(i, 0, 1, 12) = F_.transpose();
       // 输出F_
       row_str = "F[" + std::to_string(i+1) + "]: ";
       for (int j = 0; j < 12; ++j) {
@@ -215,6 +230,43 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
 
         H_qpoases = 2*(Bqp_.transpose()*Q_*Bqp_ + R_);
         fT_qpoases = 2*(Aqp_*initial_state_vec - X_ref).transpose()*Q_*Bqp_;
+        // 输出H和f
+        std::string row_str;
+        // for (int i = 0; i < H_qpoases.rows(); ++i) {
+        //     row_str = "H_qpoases Row " + std::to_string(i) + ": ";
+        //     for (int j = 0; j < H_qpoases.cols(); ++j) {
+        //         row_str += std::to_string(H_qpoases(i, j)) + " ";
+        //     }
+        //     RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+        // }
+
+        // 输出 fT_qpoases 向量
+        row_str = "fT_qpoases: ";
+        for (int i = 0; i < fT_qpoases.size(); ++i) {
+            row_str += std::to_string(fT_qpoases(i)) + " ";
+        }
+        RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+       
+
+        // 输出 initial_state_vec, 逐行输出X_ref
+        std::string str;
+        for (int i = 0; i < initial_state_vec.size(); ++i)
+        {
+            str += std::to_string(initial_state_vec(i)) + " ";
+        }
+        RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "init: %s", str.c_str());
+
+        // 按窗口输出X_ref
+        for (int i = 0; i < N_; ++i)
+        {
+            str = "X_ref " + std::to_string(i) + ": ";
+            for (int j = 0; j < 13; ++j)
+            {
+                str += std::to_string(X_ref(i * 13 + j)) + " ";
+            }
+            RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "%s", str.c_str());
+        }
+
         solveQP();  //  求解二次规划问题
 
         F_prev_ = F_; // 保存上一次的接触力
@@ -303,12 +355,10 @@ void ConvexMPC::calAqpBqp()
 
 void ConvexMPC::calConstraints(const std::vector<std::vector<bool>> &contact_schedule)
 {
-
-
   int contactLegNum = 0;
   for (int i(0); i < 4; ++i)
   {
-    if (contact_schedule.at(0).at(i) == 1)
+    if (contact_schedule[0][i] == 1)
     {
       contactLegNum += 1;
     }
@@ -333,7 +383,7 @@ void ConvexMPC::calConstraints(const std::vector<std::vector<bool>> &contact_sch
   int ciID = 0;
   for (int i(0); i < 4; ++i)
   {
-    if (contact_schedule.at(0).at(i) == 1)
+    if (contact_schedule[0][i] == 1)
     {  // 接触足,不等式约束
       CI.block(5 * ciID, 3 * i, 5, 3) = friction_mat_;
       ++ciID;
@@ -435,4 +485,12 @@ void ConvexMPC::solveQP()
   {
     F_[i] = x[i];
   }
+  // // 输出x0-x11
+  // std::string row_str = "x0: ";
+  // for (int i = 0; i < 12; ++i)
+  // {
+  //   row_str += std::to_string(x[i]) + " ";
+  // }
+  // RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "%s", row_str.c_str());
+
 }

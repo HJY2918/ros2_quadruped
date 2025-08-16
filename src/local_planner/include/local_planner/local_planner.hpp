@@ -159,6 +159,7 @@ private:
     // std::shared_ptr<NMPCController> local_body_planner_nonlinear_;
     std::shared_ptr<MPCBase> local_body_planner_nonlinear_;
 
+    int controller_choose_;
 
     /// Local Footstep Planner object
     std::shared_ptr<LocalFootstepPlanner> local_footstep_planner_;
@@ -204,6 +205,7 @@ private:
 
     /// Standard MPC horizon length
     int N_;
+
 
     /// Current MPC horizon length
     int N_current_;
