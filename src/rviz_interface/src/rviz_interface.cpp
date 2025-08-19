@@ -8,7 +8,7 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
 
   update_rate_ = 100.0;
   map_frame_ = "map";
-  tf_prefix_ = "";
+  // tf_prefix_ = "";
   // Setup rviz_interface parameters
   front_left_color_ = {166,25,46};  // Red, a6192e
   back_left_color_ = {0,45,114};    // Blue, 002e72
@@ -20,12 +20,6 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
   double period = 0.54, dt = 0.03;
   orientation_subsample_interval_ = int(period / dt);
   
-  // auto qos = rclcpp::QoS(10)
-  // .best_effort()
-  // .keep_last(10)
-  // .deadline(std::chrono::milliseconds(10))
-  // .liveliness(rclcpp::LivelinessPolicy::Automatic)
-  // .liveliness_lease_duration(std::chrono::milliseconds(100));
 
   // 订阅者
   local_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>("/local_planner/robot_plan", 1,
@@ -168,7 +162,8 @@ void RVizInterface::robotPlanCallback(const quad_msgs::msg::RobotPlan::SharedPtr
           color.b = static_cast<float>(front_left_color_[2]) / 255.0;
         } else
         {
-          // RCLCPP_WARN(nh_->get_logger(), "Invalid primitive ID received in RViz interface");
+          RCLCPP_WARN_THROTTLE(nh_->get_logger(), *nh_->get_clock(), 1000,
+                             "Invalid primitive ID received in RViz interface");
         }
       }
 

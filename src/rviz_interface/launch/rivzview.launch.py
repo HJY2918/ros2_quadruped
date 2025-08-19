@@ -15,6 +15,13 @@ package_description = "go2_description"
 def launch_setup(context, *args, **kwargs):
     # 获取rviz配置文件的路径
     rviz_config_file = os.path.join(get_package_share_directory(package_description), "rviz", "quad.rviz")
+    local_planner_params = PathJoinSubstitution(
+        [
+            FindPackageShare("local_planner"),  # 包名
+            "config",
+            "local_planner.yaml",
+        ]
+    )
 
     # 创建rviz节点
     rviz = Node(
@@ -30,6 +37,9 @@ def launch_setup(context, *args, **kwargs):
         executable='rviz_interface_node',
         name='rviz_interface_node',
         output='screen',
+        parameters=[  
+                local_planner_params
+            ]
     )
 
     # 返回节点列表

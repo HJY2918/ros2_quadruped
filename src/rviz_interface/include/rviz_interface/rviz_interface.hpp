@@ -127,7 +127,7 @@ class RVizInterface{
   double update_rate_;
   int orientation_subsample_interval_;      /// Interval for showing orientation of plan
   std::string map_frame_;
-  std::string tf_prefix_;
+  // std::string tf_prefix_;
 
   // Color definitions
   std::vector<int> front_left_color_;
