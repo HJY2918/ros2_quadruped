@@ -429,7 +429,7 @@ bool LegController::updateControl()
 
   // 添加leg_command_array_msg_约束
   const int knee_idx = 2;
-  const int knee_soft_ub = 3.0; // 膝关节上限
+  const int knee_soft_ub = -0.84; // 膝关节上限
   const int knee_soft_ub_kd = 50.0;
   // Define vectors for joint positions and velocities
   Eigen::VectorXd joint_positions(12),
@@ -446,6 +446,8 @@ bool LegController::updateControl()
       int joint_idx = 3 * i + j;
       // Add soft joint limit for knees
       if (j == knee_idx && joint_positions(joint_idx) > knee_soft_ub) {
+        RCLCPP_INFO(get_node()->get_logger(), "Leg %d motor %d: position = %5.3f Nm exceeds soft upper limit of %5.3f Nm",
+            i, j, joint_positions(joint_idx), knee_soft_ub);
         leg_command_array_msg_.leg_commands.at(i)
             .motor_commands.at(j)
             .torque_ff = std::max(

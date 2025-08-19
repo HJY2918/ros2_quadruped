@@ -104,27 +104,26 @@ void LocalFootstepPlanner::computeContactSchedule(
   }
 
 
-  // // Check the primitive plan to see if there's standing or flight phase
-  // // 检查原始平面图，看是否有站立或飞行阶段
-  // for (int i = 0; i < horizon_length_; i++) {
-  //   // Leaping and landing
-  //   if (ref_primitive_plan(i) == static_cast<int>(LegPlanMode::LEAP_STANCE)) {
-  //     int leading_leg_liftoff_idx = std::min(i, horizon_length_ - 1);
+  // Check the primitive plan to see if there's standing or flight phase
+  // 检查原始平面图，看是否有站立或飞行阶段
+  for (int i = 0; i < horizon_length_; i++) {
+    // Leaping and landing
+    if (ref_primitive_plan(i) == static_cast<int>(LegPlanMode::LEAP_STANCE)) {
+      int leading_leg_liftoff_idx = std::min(i, horizon_length_ - 1);
 
-  //     if (ref_primitive_plan(leading_leg_liftoff_idx) == static_cast<int>(LegPlanMode::FLIGHT)) {
-  //       contact_schedule.at(i) = {false, true, false, true};
-  //     } else {
-  //       contact_schedule.at(i) = {true, true, true, true};
-  //     }
-  //   } else if (ref_primitive_plan(i) == static_cast<int>(LegPlanMode::FLIGHT)) {
-  //     // Flight
-  //     std::fill(contact_schedule.at(i).begin(), contact_schedule.at(i).end(),
-  //               false);
-  //   } else if (ref_primitive_plan(i) == static_cast<int>(LegPlanMode::LAND_STANCE)) {
-  //     contact_schedule.at(i) = {true, true, true, true};
-  //   }
-  // }
-
+      if (ref_primitive_plan(leading_leg_liftoff_idx) == static_cast<int>(LegPlanMode::FLIGHT)) {
+        contact_schedule.at(i) = {false, true, false, true};
+      } else {
+        contact_schedule.at(i) = {true, true, true, true};
+      }
+    } else if (ref_primitive_plan(i) == static_cast<int>(LegPlanMode::FLIGHT)) {
+      // Flight
+      std::fill(contact_schedule.at(i).begin(), contact_schedule.at(i).end(),
+                false);
+    } else if (ref_primitive_plan(i) == static_cast<int>(LegPlanMode::LAND_STANCE)) {
+      contact_schedule.at(i) = {true, true, true, true};
+    }
+  }
 }
 
 void LocalFootstepPlanner::computeFootPlan(
@@ -713,7 +712,7 @@ double LocalFootstepPlanner::computeSwingApex(
   quadKD_->worldToNominalHipFKWorldFrame(leg_idx, body_plan.segment(0, 3),
                                       body_plan.segment(3, 3), nominal_hip_pos_world);
   double hip_height = nominal_hip_pos_world(2); // 髋关节高度
-  double max_extension = 0.2; 
+  double max_extension = 0.35; // 0.2
 
   // Compute swing apex，摆动顶点，即足底离地面的最大高度
   double swing_apex =

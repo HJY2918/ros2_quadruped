@@ -41,10 +41,10 @@ Go2BasicKF::Go2BasicKF(rclcpp_lifecycle::LifecycleNode::SharedPtr node_) {
 
     quadKD_ = std::make_shared<quad_utils::QUADKD>();
 
-    low_pass_filters_.resize(3);
-    low_pass_filters_[0] = std::make_shared<LowPassFilter>(dt_, 3.0);
-    low_pass_filters_[1] = std::make_shared<LowPassFilter>(dt_, 3.0);
-    low_pass_filters_[2] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    // low_pass_filters_.resize(3);
+    // low_pass_filters_[0] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    // low_pass_filters_[1] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    // low_pass_filters_[2] = std::make_shared<LowPassFilter>(dt_, 3.0);
 
     // // constructor
     // if (ssume_flat_ground == false)
@@ -204,12 +204,12 @@ void Go2BasicKF::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
 
     // ---------------------------------------------low filter--------------------------------
     // // Using low pass filter to smooth the velocity
-    low_pass_filters_[0]->addValue(x(3));
-    low_pass_filters_[1]->addValue(x(4));
-    low_pass_filters_[2]->addValue(x(5));
-    x(3) = low_pass_filters_[0]->getValue();
-    x(4) = low_pass_filters_[1]->getValue();
-    x(5) = low_pass_filters_[2]->getValue();
+    // low_pass_filters_[0]->addValue(x(3));
+    // low_pass_filters_[1]->addValue(x(4));
+    // low_pass_filters_[2]->addValue(x(5));
+    // x(3) = low_pass_filters_[0]->getValue();
+    // x(4) = low_pass_filters_[1]->getValue();
+    // x(5) = low_pass_filters_[2]->getValue();
 
     // final step
     // put estimated values back to Go2 State

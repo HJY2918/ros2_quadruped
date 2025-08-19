@@ -1,7 +1,5 @@
 #include "local_planner/local_planner.hpp"
-#include <chrono>  // 加入这个头文件来使用时间字面量
 
-Eigen::IOFormat CleanFmt(4, 0, ", ", "\n", "[", "]"); // 定义输出格式
 
 LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
 : local_body_planner_nonlinear_(), local_footstep_planner_()
@@ -32,31 +30,24 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     //     "/global_plan", 10,
     //     std::bind(&LocalPlanner::robotPlanCallback, this, std::placeholders::_1));
 
-    // topics QoS
-    // auto qos = rclcpp::QoS(10)
-    // .best_effort()
-    // .keep_last(10)
-    // .deadline(std::chrono::milliseconds(10))
-    // .liveliness(rclcpp::LivelinessPolicy::Automatic)
-    // .liveliness_lease_duration(std::chrono::milliseconds(100));
 
     // 订阅机器人状态
     robot_state_sub_ = node->create_subscription<quad_msgs::msg::RobotState>(
-        "/leg_controller/robot_state_topic", 1,
+        "/leg_controller/robot_state_topic", 10,
         std::bind(&LocalPlanner::robotStateCallback, this, std::placeholders::_1));
 
     // 遥控器输入
     control_input_sub_ = node->create_subscription<quad_msgs::msg::Inputs>(
-      "/control_input", 1, std::bind(&LocalPlanner::cmdVelCallback, this, std::placeholders::_1));
+      "/control_input", 10, std::bind(&LocalPlanner::cmdVelCallback, this, std::placeholders::_1));
 
     local_plan_pub_ = node->create_publisher<quad_msgs::msg::RobotPlan>(
-        "/local_planner/robot_plan", 1);
+        "/local_planner/robot_plan", 10);
 
     foot_plan_continuous_pub_ = node->create_publisher<quad_msgs::msg::MultiFootPlanContinuous>(
-        "/local_planner/foot_plan_continuous", 1);
+        "/local_planner/foot_plan_continuous", 10);
 
     foot_plan_discrete_pub_ = node->create_publisher<quad_msgs::msg::MultiFootPlanDiscrete>(
-        "/local_planner/foot_plan_discrete", 1);
+        "/local_planner/foot_plan_discrete", 10);
 
     // Convert kinematics
     quadKD_ = std::make_shared<quad_utils::QUADKD>();
@@ -106,7 +97,8 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     // Initialize the plan index
     current_plan_index_ = 0;
 
-    last_cmd_vel_msg_time_ = clock.now();
+    // last_cmd_vel_msg_time_ = clock.now();
+    last_cmd_vel_msg_time_ = rclcpp::Time(0, 0, clock.get_clock_type());
 
     RCLCPP_INFO(node->get_logger(), "Local planner initialized successfully.");
 
@@ -234,7 +226,7 @@ void LocalPlanner::cmdVelCallback(
     //               cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ry;
     cmd_vel_[4] = 0.0;
     // yaw角速度，偏航
-    cmd_vel_[5] = (1 - cmd_vel_filter_const_) * cmd_vel_[5] +
+    cmd_vel_[5] = (1 - cmd_vel_filter_const_) * cmd_vel_[5] -
                   cmd_vel_filter_const_ * cmd_vel_scale_ * msg->rx;
 
     // Update the last command velocity message time
@@ -258,6 +250,7 @@ void LocalPlanner::getReference()
         if (use_twist_input_) {
             initial_timestamp_ = clock.now() - rclcpp::Duration::from_seconds(1e-6);
         }
+        RCLCPP_INFO(node->get_logger(), "Initial Timestamp =  %f", initial_timestamp_.seconds());
     }
     // // Make sure we use the most recent global plan timestamp for reference
     if (!use_twist_input_) {
@@ -295,8 +288,7 @@ void LocalPlanner::getReference()
     if (use_twist_input_) {
         // Use twist planner
         // Check that we have recent twist data, otherwise set cmd_vel to zero
-        rclcpp::Time time_now = clock.now();
-        rclcpp::Duration time_elapsed_since_msg = time_now  - last_cmd_vel_msg_time_;
+        rclcpp::Duration time_elapsed_since_msg = clock.now()  - last_cmd_vel_msg_time_;
         if (time_elapsed_since_msg.seconds() > last_cmd_vel_msg_time_max_) {
             cmd_vel_.setZero();
             RCLCPP_WARN_THROTTLE(node->get_logger(), *node->get_clock(), 1000,
@@ -324,8 +316,6 @@ void LocalPlanner::getReference()
                 robot_state_msg_->feet.feet[i].position.x / ((double)num_feet_);
             support_center.y() +=
                 robot_state_msg_->feet.feet[i].position.y / ((double)num_feet_);
-            // support_center.x() = current_state_[0];
-            // support_center.y() = current_state_[1];
         }
 
         // 如果 (发出速度指令 || 当前速度超过阈 || 离支撑中心太远)，则迈步
@@ -647,19 +637,11 @@ void LocalPlanner::publishLocalPlan() {
 
         // Update the headers and plan indices of the messages
         rclcpp::Time state_timestamp;
-
-        // The first duration will vary
-        rclcpp::Duration d1 = rclcpp::Duration::from_seconds(first_element_duration_);
-        // RCLCPP_INFO(node->get_logger(), "d1: %.6f", d1.seconds());
-        rclcpp::Duration d2 = rclcpp::Duration::from_seconds((i - 1) * dt_);
-        // RCLCPP_INFO(node->get_logger(), "d2: %.6f", d2.seconds());
-        rclcpp::Time base_time(current_state_timestamp_);
-        // RCLCPP_INFO(node->get_logger(), "base_time: %.6f", base_time.seconds());
-        rclcpp::Time new_time = base_time + d1 + d2;
-        // RCLCPP_INFO(node->get_logger(), "new_time: %.6f", new_time.seconds());
         state_timestamp = (i == 0)
                               ? current_state_timestamp_
-                              : new_time;
+                              : current_state_timestamp_ +
+                                    rclcpp::Duration::from_seconds(first_element_duration_) +
+                                    rclcpp::Duration::from_seconds((i - 1) * dt_);
         
         quad_utils::updateStateHeaders(robot_state_msg, state_timestamp,
                                        "map", current_plan_index_ + i);
