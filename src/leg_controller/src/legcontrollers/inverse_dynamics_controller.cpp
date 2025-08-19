@@ -6,8 +6,9 @@ bool InverseDynamicsController::computeLegCommandArray(
     const quad_msgs::msg::RobotState &robot_state_msg,
     quad_msgs::msg::LegCommandArray &leg_command_array_msg,
     quad_msgs::msg::GRFArray &grf_array_msg) {
-    rclcpp::Duration time_diff =  clock.now() - last_local_plan_msg_->header.stamp;
-    if (last_local_plan_msg_ == NULL || time_diff.seconds() >= 0.1) 
+     if ((last_local_plan_msg_ == NULL) ||
+      ((clock.now() - rclcpp::Time(last_local_plan_msg_->header.stamp)).seconds() >=
+       0.1))
     {
         return false; // 没收到规划消息或者规划消息太久远，都返回false
     } 
@@ -31,19 +32,17 @@ bool InverseDynamicsController::computeLegCommandArray(
         Eigen::VectorXd tau_array(3 * num_feet_),
             tau_swing_leg_array(3 * num_feet_);
 
-        rclcpp::Time state_time(last_local_plan_msg_->state_timestamp);
-        double t_now = clock.now().seconds() - state_time.seconds();  // Use time of state - RECOMMENDED
-        rclcpp::Time t_begin = last_local_plan_msg_->states.front().header.stamp;
-        // RCLCPP_INFO(rclcpp::get_logger("legcontroller"), "t_begin = %f, t_now = %f", t_begin.seconds(), t_now);
-        
-        rclcpp::Time t_end = last_local_plan_msg_->states.back().header.stamp;
-        time_diff =  t_end - t_begin;
-        if ((t_now < 0.0) ||
-            (t_now > time_diff.seconds())) 
-        {
-            RCLCPP_ERROR(rclcpp::get_logger("leg_command_compute"), "ID node couldn't find the correct ref state!"); 
-            RCLCPP_ERROR(rclcpp::get_logger("leg_command_compute"), "t_now: %f, time_diff: %f", t_now, time_diff.seconds());
-            // return false; // 没找到合适的状态
+        rclcpp::Time t_first_state(last_local_plan_msg_->states.front().header.stamp);
+        double t_now = (clock.now() - rclcpp::Time(last_local_plan_msg_->state_timestamp))
+                       .seconds();
+
+        if ((t_now <
+            (rclcpp::Time(last_local_plan_msg_->states.front().header.stamp) - t_first_state)
+                .seconds()) ||
+            (t_now >
+            (rclcpp::Time(last_local_plan_msg_->states.back().header.stamp) - t_first_state)
+                .seconds())) {
+            RCLCPP_ERROR(rclcpp::get_logger("leg_command_compute"), "ID node couldn't find the correct ref state!");
         }
 
         // Interpolate the local plan to get the reference state and ff GRF
@@ -53,10 +52,19 @@ bool InverseDynamicsController::computeLegCommandArray(
             
             t_state1 = last_local_plan_msg_->states[i].header.stamp;
             t_state2 = last_local_plan_msg_->states[i + 1].header.stamp;
-            if ((t_now >= (t_state1.seconds()-t_begin.seconds())) && (t_now < (t_state2.seconds() - t_begin.seconds()))) 
+            if ((t_now >=
+            (rclcpp::Time(last_local_plan_msg_->states[i].header.stamp) - t_first_state)
+                .seconds()) &&
+            (t_now <
+            (rclcpp::Time(last_local_plan_msg_->states[i + 1].header.stamp) - t_first_state)
+                .seconds()))
             {
-                double t_interp = (t_now - (t_state1.seconds()-t_begin.seconds())) / 
-                                  (t_state2.seconds() - t_state1.seconds());
+                double t_interp = (t_now -
+                (rclcpp::Time(last_local_plan_msg_->states[i].header.stamp) - t_first_state)
+                    .seconds()) /
+                (rclcpp::Time(last_local_plan_msg_->states[i + 1].header.stamp).seconds() -
+                rclcpp::Time(last_local_plan_msg_->states[i].header.stamp).seconds());
+
                 // Linearly interpolate between states, ref_state_msg_为插值后的状态
                 quad_utils::interpRobotState(last_local_plan_msg_->states[i],
                                             last_local_plan_msg_->states[i + 1],

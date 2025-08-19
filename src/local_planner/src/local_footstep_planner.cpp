@@ -196,7 +196,7 @@ void LocalFootstepPlanner::computeFootPlan(
 
           bool duplicate = false; // 检查是否重复
           for (size_t l = 0; l < P.size(); l++) {
-            if ((P.at(l) - p).norm() < foothold_obj_threshold_) { // 当位置变化很小时，不需要添加落脚点，原来为1e-3，导致很小的变化就会变动步态，在此增大了
+            if ((P.at(l) - p).norm() < 1e-3) { // 当位置变化很小时，不需要添加落脚点，原来为1e-3，导致很小的变化就会变动步态，在此增大了
               duplicate = true;
               break;
             }

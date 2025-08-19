@@ -175,6 +175,9 @@ protected:
  double percent_ = 0.0;
  double phase = 0.0;
 
+ /// Torque limits
+ std::vector<double> torque_limits_;
+
   //-------------------------------------------------------命令接口------------------------------------------------------------------
   // 命令接口，写入命令
   std::vector<std::reference_wrapper<hardware_interface::LoanedCommandInterface> >
@@ -223,17 +226,16 @@ protected:
                     sensor_msgs::msg::Imu& imu_msg,
                     quad_msgs::msg::ContactMode& contact_msg_);
 
-  void processStateAndFiltering();  // 该线程用于接受传感器并滤波处理       
-  
-  void write_command_msg(quad_msgs::msg::LegCommandArray& leg_command_array_msg_);
-
-  void write_motor_command_msg(double* pos_setpoint, double* vel_setpoint, double* ff,
-                         double* kp, double* kd);
+  void loadMotorCommandMsg(double pos_setpoint, double vel_setpoint, double ff,
+                         double kp, double kd, quad_msgs::msg::MotorCommand &msg);
 
   void controlModeCallback(const quad_msgs::msg::Inputs::SharedPtr msg);
 
   bool safetycheck(sensor_msgs::msg::Imu imu_msg); // 检验机器人是否摔倒
 
+  bool updateControl();
+
+  void sendControl();
 
 };
 

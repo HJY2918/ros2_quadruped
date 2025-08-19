@@ -119,11 +119,19 @@ controller_interface::CallbackReturn LegController::on_configure(
   last_robot_state_msg_.feet.feet.resize(4);
   last_robot_state_msg_.header.stamp = clock.now();
 
+  grf_array_msg_.vectors.resize(4);
+  grf_array_msg_.points.resize(4);
+  grf_array_msg_.contact_states.resize(4);
+  grf_array_msg_.header.frame_id = "map";
+
   leg_command_array_msg_.leg_commands.resize(4);
   leg_command_array_msg_.leg_commands[0].motor_commands.resize(3);
   leg_command_array_msg_.leg_commands[1].motor_commands.resize(3);
   leg_command_array_msg_.leg_commands[2].motor_commands.resize(3);
   leg_command_array_msg_.leg_commands[3].motor_commands.resize(3);
+
+  quad_utils::loadLifecycleParam(get_node(), "torque_limit", torque_limits_);
+  // RCLCPP_INFO(get_node()->get_logger(), "torque_limits: %f, %f, %f", torque_limits_[0], torque_limits_[1], torque_limits_[2]);
 
   // 初始化控制模式
   control_mode_ = ControlMode::INVALID;
@@ -137,12 +145,12 @@ controller_interface::CallbackReturn LegController::on_configure(
 
   // leg_controller_ = std::make_shared<GrfPdController>(get_node()); // 初始化腿控制器
   robot_plan_subscription_ = get_node()->create_subscription<quad_msgs::msg::RobotPlan>(
-    "/local_planner/robot_plan", 1,
+    "/local_planner/robot_plan", rclcpp::QoS(1).best_effort().reliable().keep_last(1),
     [this](const quad_msgs::msg::RobotPlan::SharedPtr msg) {
       last_local_plan_msg_ = msg;
-      leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, clock.now());
+      rclcpp::Time t_now = clock.now();
+      leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, t_now);
       control_mode_ = ControlMode::READY; // 接收到轨迹后，进入READY状态
-      
     });
   // 创建一个发布者
   robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", 1);
@@ -217,91 +225,23 @@ controller_interface::return_type LegController::update(
   // // 接收传感器数据：last_joint_state_msg_, last_imu_msg_, last_contact_msg_
   recv_sensor_msg(last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
 
-  // 安全检验
-  if (!safetycheck(last_imu_msg_))
-  {
-    control_mode_ = ControlMode::INVALID;
-  }
-
   // 更新RobotState消息：last_robot_state_msg_
   // filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
   // state estimation
-    if (!filter_estimator_->is_inited()) {
-        filter_estimator_->init_state(last_joint_state_msg_);
-    } else {
-        filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
-    }
+  if (!filter_estimator_->is_inited()) {
+      filter_estimator_->init_state(last_joint_state_msg_);
+  } else {
+      filter_estimator_->update(last_robot_state_msg_, last_joint_state_msg_, last_imu_msg_, last_contact_msg_);
+  }
+
+  // Compute the leg command and publish if updateControl success
+  if (updateControl())
+  {
+    sendControl();
+  }
 
   // Publish state
   robot_state_publisher_->publish(last_robot_state_msg_);
-
-  // 更新控制量并发布
-  switch (control_mode_)
-  {
-    case ControlMode::INVALID: // 阻尼模式
-    {
-      percent_ = 0;
-      for (int i = 0; i < params_.joints.size(); ++i)
-      {
-        joint_position_command_interface_[i].get().set_value(0);
-        joint_velocity_command_interface_[i].get().set_value(0);
-        joint_torque_command_interface_[i].get().set_value(0);
-        joint_kp_command_interface_[i].get().set_value(0);
-        joint_kd_command_interface_[i].get().set_value(1);
-      }
-      break;
-    }
-    case ControlMode::FIXSTAND: // 固定站立模式
-    {
-      percent_ += 1.0 / 600.0;
-      phase = std::tanh(percent_);
-      for (int i = 0; i < params_.joints.size(); ++i)
-      {
-        joint_position_command_interface_[i].get().set_value(phase * stand_pos[i] + (1 - phase) * down_pos[i]);
-        joint_velocity_command_interface_[i].get().set_value(0);
-        joint_torque_command_interface_[i].get().set_value(0);
-        joint_kp_command_interface_[i].get().set_value(phase * 60.0 + (1 - phase) * 20.0);
-        joint_kd_command_interface_[i].get().set_value(3.5);
-      }
-      break;
-    }
-    case ControlMode::FIXDOWN: // 固定下蹲模式
-    {
-      percent_ = 0;
-      for (int i = 0; i < params_.joints.size(); ++i)
-      {
-        joint_position_command_interface_[i].get().set_value(down_pos[i]);
-        joint_velocity_command_interface_[i].get().set_value(0);
-        joint_torque_command_interface_[i].get().set_value(0);
-        joint_kp_command_interface_[i].get().set_value(5);
-        joint_kd_command_interface_[i].get().set_value(1.5);
-      }
-      break;
-    }
-    case ControlMode::READY:
-    {
-      // legcontroller 更新：leg_command_array_msg_，grf_array_msg_
-      if (leg_controller_->computeLegCommandArray(last_robot_state_msg_, leg_command_array_msg_, grf_array_msg_) == true)
-      {
-        percent_ = 0;
-        if (InverseDynamicsController *p = dynamic_cast<InverseDynamicsController *>(leg_controller_.get())) 
-        {
-          // 发送参考轨迹状态：
-          // 如果消息为空，记录日志或者采取其他错误处理措施
-          ref_state_msg_ = p->getReferenceState();
-          trajectry_robot_state_pub_->publish(ref_state_msg_);
-          grf_array_pub_->publish(grf_array_msg_);
-        }
-        // 写入local_planner的电机指令
-        write_command_msg(leg_command_array_msg_);
-      }
-      break;
-    }
-    default:
-      RCLCPP_ERROR(get_node()->get_logger(), "Invalid control model");
-      break;
-  }
-
   // double compute_time_ = 1000.0 * timer.reportSilent();
   // RCLCPP_WARN(rclcpp::get_logger("estimation"), "Update : %.2f ms", compute_time_);
 
@@ -393,30 +333,189 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
 
 
 
-void LegController::write_motor_command_msg(double* pos_setpoint, double* vel_setpoint, double* ff,
-                         double* kp, double* kd)
+void LegController::loadMotorCommandMsg(double pos_setpoint, double vel_setpoint, double ff,
+                         double kp, double kd, quad_msgs::msg::MotorCommand &msg)
 {
-  for (int i = 0; i < 12; i++)
-  {
-    joint_torque_command_interface_[i].get().set_value(ff[i]);
-    joint_position_command_interface_[i].get().set_value(pos_setpoint[i]);
-    joint_velocity_command_interface_[i].get().set_value(vel_setpoint[i]);
-    joint_kp_command_interface_[i].get().set_value(kp[i]);
-    joint_kd_command_interface_[i].get().set_value(kd[i]);
-  }
+  // Load commands
+  msg.pos_setpoint = pos_setpoint;
+  msg.vel_setpoint = vel_setpoint;
+  msg.torque_ff = ff;
+  msg.kp = kp;
+  msg.kd = kd;
 }
 
-void LegController::write_command_msg(quad_msgs::msg::LegCommandArray& leg_command_array_msg_)
+bool LegController::updateControl()
 {
-    for (int i = 0; i < 4; i++) {
-      for (int j = 0; j < 3; j++) {
-        joint_torque_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j).torque_ff);
-        joint_position_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j).pos_setpoint);
-        joint_velocity_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j).vel_setpoint);
-        joint_kp_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j).kp);
-        joint_kd_command_interface_[i * 3 + j].get().set_value(leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j).kd);
+  // Check if state machine should be skipped
+  bool valid_cmd = true;
+
+  // 安全检验
+  if (!safetycheck(last_imu_msg_))
+  {
+    control_mode_ = ControlMode::INVALID;
+  }
+
+  if (last_robot_state_msg_.joints.position.empty()) {
+    return false;
+  }
+
+  // 更新leg_command_array_msg_
+  switch (control_mode_)
+  {
+    case ControlMode::INVALID: // 阻尼模式
+    {
+      percent_ = 0;
+      for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 3; j++) {
+          loadMotorCommandMsg(0, 0, 0, 0, 1, leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j));
+        }
       }
+      break;
     }
+    case ControlMode::FIXSTAND: // 固定站立模式
+    {
+      percent_ += 1.0 / 600.0;
+      phase = std::tanh(percent_);
+      for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 3; j++) {
+          int joint_idx = 3 * i + j;
+          double pos_setpoint = phase * stand_pos[joint_idx] + (1 - phase) * down_pos[joint_idx];
+          double kp_stand = phase * 60.0 + (1 - phase) * 20.0;
+          loadMotorCommandMsg(pos_setpoint, 0, 0, kp_stand, 3.5, leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j));
+        }
+      }
+      break;
+    }
+    case ControlMode::FIXDOWN: // 固定下蹲模式
+    {
+      percent_ = 0;
+      for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 3; j++) {
+          int joint_idx = 3 * i + j;
+          loadMotorCommandMsg(down_pos[joint_idx], 0, 0, 5, 1.5, leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j));
+        }
+      }
+      break;
+    }
+    case ControlMode::READY:
+    {
+      percent_ = 0;
+      // legcontroller 更新：leg_command_array_msg_，grf_array_msg_
+      if (leg_controller_->computeLegCommandArray(last_robot_state_msg_, leg_command_array_msg_, grf_array_msg_) == true)
+      {
+        if (InverseDynamicsController *p = dynamic_cast<InverseDynamicsController *>(leg_controller_.get())) 
+        {
+          // 发送参考轨迹状态：
+          // 如果消息为空，记录日志或者采取其他错误处理措施
+          ref_state_msg_ = p->getReferenceState();
+          trajectry_robot_state_pub_->publish(ref_state_msg_);
+          grf_array_pub_->publish(grf_array_msg_);
+        }
+      } else // stand
+      {
+        for (int i = 0; i < 4; i++) {
+          for (int j = 0; j < 3; j++) {
+            int joint_idx = 3 * i + j;
+            loadMotorCommandMsg(stand_pos[joint_idx], 0, 0, 10, 1, leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j));
+          }
+        }
+      }
+      break;
+    }
+    default:
+      RCLCPP_ERROR(get_node()->get_logger(), "Invalid control model");
+      return false;
+  }
+
+  // 添加leg_command_array_msg_约束
+  const int knee_idx = 2;
+  const int knee_soft_ub = 3.0; // 膝关节上限
+  const int knee_soft_ub_kd = 50.0;
+  // Define vectors for joint positions and velocities
+  Eigen::VectorXd joint_positions(12),
+      joint_velocities(12), body_state(12);
+
+  joint_positions.setZero();
+  joint_velocities.setZero();
+  quad_utils::vectorToEigen(last_robot_state_msg_.joints.position,
+                            joint_positions);
+  quad_utils::vectorToEigen(last_robot_state_msg_.joints.velocity,
+                            joint_velocities);
+  for (int i = 0; i < 4; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      int joint_idx = 3 * i + j;
+      // Add soft joint limit for knees
+      if (j == knee_idx && joint_positions(joint_idx) > knee_soft_ub) {
+        leg_command_array_msg_.leg_commands.at(i)
+            .motor_commands.at(j)
+            .torque_ff = std::max(
+            leg_command_array_msg_.leg_commands.at(i)
+                    .motor_commands.at(j)
+                    .torque_ff -
+                knee_soft_ub_kd * (joint_positions(joint_idx) - knee_soft_ub),
+            -torque_limits_[j]);
+      }
+      quad_msgs::msg::MotorCommand cmd =
+          leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j);
+      
+      double pos_component =
+          cmd.kp * (cmd.pos_setpoint - joint_positions[joint_idx]);
+      double vel_component =
+          cmd.kd * (cmd.vel_setpoint - joint_velocities[joint_idx]);    
+
+      double fb_component = pos_component + vel_component;
+      double effort = fb_component + cmd.torque_ff;
+      double fb_ratio =
+          abs(fb_component) / (abs(fb_component) + abs(cmd.torque_ff));
+      if (abs(cmd.torque_ff) >= torque_limits_[j]) {
+        RCLCPP_WARN(get_node()->get_logger(),
+            "Leg %d motor %d: ff effort = %5.3f Nm exceeds threshold of %5.3f "
+            "Nm",
+            i, j, cmd.torque_ff, torque_limits_[j]);
+      }
+
+      if (abs(effort) >= torque_limits_[j]) {
+        RCLCPP_WARN(get_node()->get_logger(),
+            "Leg %d motor %d: total effort = %5.3f Nm exceeds threshold of "
+            "%5.3f Nm",
+            i, j, effort, torque_limits_[j]);
+        effort =
+            std::min(std::max(effort, -torque_limits_[j]), torque_limits_[j]);
+      }
+      leg_command_array_msg_.leg_commands.at(i)
+          .motor_commands.at(j)
+          .pos_component = pos_component;
+
+      leg_command_array_msg_.leg_commands.at(i)
+          .motor_commands.at(j)
+          .vel_component = vel_component;
+      leg_command_array_msg_.leg_commands.at(i)
+          .motor_commands.at(j)
+          .fb_component = fb_component;
+      leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j).effort =
+          effort;
+      leg_command_array_msg_.leg_commands.at(i).motor_commands.at(j).fb_ratio =
+          fb_ratio;
+    }
+  }
+
+  return valid_cmd;
+}
+
+
+void LegController::sendControl()
+{
+  // Send command to the robot
+  for (int i = 0; i < 4; i++) {
+    for (int j = 0; j < 3; j++) {
+      quad_msgs::msg::LegCommand leg_command = leg_command_array_msg_.leg_commands.at(i);
+      joint_torque_command_interface_[i * 3 + j].get().set_value(leg_command.motor_commands.at(j).torque_ff);
+      joint_position_command_interface_[i * 3 + j].get().set_value(leg_command.motor_commands.at(j).pos_setpoint);
+      joint_velocity_command_interface_[i * 3 + j].get().set_value(leg_command.motor_commands.at(j).vel_setpoint);
+      joint_kp_command_interface_[i * 3 + j].get().set_value(leg_command.motor_commands.at(j).kp);
+      joint_kd_command_interface_[i * 3 + j].get().set_value(leg_command.motor_commands.at(j).kd);
+    }
+  }
 }
 
 

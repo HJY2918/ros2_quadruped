@@ -28,7 +28,6 @@ class LocalFootstepPlanner
 public:
     LocalFootstepPlanner();
 
-    ~LocalFootstepPlanner() = default;
 
     /**
    * @brief 此函数用于设置机器人步态规划中的时间相关参数，
@@ -75,15 +74,16 @@ public:
                                     const Eigen::VectorXd &foot_positions_world,
                                     Eigen::VectorXd &foot_positions_body);
 
+    
     /**
-     * @brief Transform the entire foot plan from the world to the body frame
-     * @param[in] body_plan Current body plan
-     * @param[in] foot_positions_world Foot positions in the world frame
-     * @param[out] foot_positions_body Foot positions in the body frame
-     */
+   * @brief Transform the entire foot plan from the world to the body frame
+   * @param[in] body_plan Current body plan
+   * @param[in] foot_positions_world Foot positions in the world frame
+   * @param[out] foot_positions_body Foot positions in the body frame
+   */
     void getFootPositionsBodyFrame(const Eigen::MatrixXd &body_plan,
-                                    const Eigen::MatrixXd &foot_positions_world,
-                                    Eigen::MatrixXd &foot_positions_body);
+                                 const Eigen::MatrixXd &foot_positions_world,
+                                 Eigen::MatrixXd &foot_positions_body);
 
     /**
      * @brief Compute the contact schedule based on the current phase
@@ -232,10 +232,6 @@ public:
         terrain_grid_ = grid_map;
     }
 
-
-
-
-
     // -----------------------------------------------------------------------------------
     // Compute future states by integrating linear states (hold orientation states)
     inline Eigen::VectorXd computeFutureBodyPlan(
@@ -250,60 +246,6 @@ public:
         return future_body_plan;
     }
     //------------------------------------------------------------------------------------
-
-private:
-    /// Struct for terrain map data
-    // FastTerrainMap terrain_;
-
-    /// GridMap for terrain map data
-    grid_map::GridMap terrain_grid_;
-
-    /// Number of feet
-    const int num_feet_ = 4;
-    /// Timestep for one finite element MPC的频率
-    double dt_;
-
-    /// Gait period in timesteps 步态周期，这里是整数，定义为为MPC频率的整数倍，若一个周期为0.54s,dt_=0.03,则gait_period_=18
-    int period_;
-
-    /// Horizon length in timesteps
-    int horizon_length_;
-
-    /// Phase offsets for the touchdown of each foot // Trot步态
-    std::vector<double> phase_offsets_ = {0, 0.5, 0.5, 0.0};
-
-    /// Duty cycles for the stance duration of each foot 触地系数
-    std::vector<double> duty_cycles_ = {0.5, 0.5, 0.5, 0.5};
-    
-    /// Nominal contact schedule 标称接触表，ture表示接触，false表示非接触
-    std::vector<std::vector<bool>> nominal_contact_schedule_;
-
-    /// Ground clearance 离地间隙？
-    double ground_clearance_;
-
-    /// Hip clearance 髋关节间隙？
-    double hip_clearance_;
-
-    /// 对grf投影的加权 Weighting on the projection of the grf 
-    double grf_weight_;
-
-    /// QuadKD class
-    std::shared_ptr<quad_utils::QUADKD> quadKD_;
-
-    /// 从预期目标到开始迈步的身体误差阈值
-    double standing_error_threshold_ = 0;
-
-    /// 本地搜索有效支点的半径（米）
-    double foothold_search_radius_;
-
-    /// 有效立足点的最小目标函数值
-    double foothold_obj_threshold_;
-
-    /// 用于搜索立足点的地形层
-    std::string obj_fun_layer_;
-
-    /// 脚趾半径
-    double toe_radius_;
 
     /// -------------------------------------落脚点及曲线---------------------------------------
     // /**
@@ -416,10 +358,10 @@ private:
         // Loop through the rest of this contact schedule, if a new contact is found
         // return its index
         for (int i_touchdown = horizon_index; i_touchdown < horizon_length_;
-            i_touchdown++) {
-        if (isNewContact(contact_schedule, i_touchdown, foot_index)) {
-            return i_touchdown;
-        }
+                i_touchdown++) {
+            if (isNewContact(contact_schedule, i_touchdown, foot_index)) {
+                return i_touchdown;
+            }
         }
 
         // If no contact is found, return the last index in the horizon
@@ -447,6 +389,62 @@ private:
     }
 
     ///-----------------------------------------------------------------------------
+
+private:
+    /// Struct for terrain map data
+    // FastTerrainMap terrain_;
+
+    /// GridMap for terrain map data
+    grid_map::GridMap terrain_grid_;
+
+    /// Number of feet
+    const int num_feet_ = 4;
+    /// Timestep for one finite element MPC的频率
+    double dt_;
+
+    /// Gait period in timesteps 步态周期，这里是整数，定义为为MPC频率的整数倍，若一个周期为0.54s,dt_=0.03,则gait_period_=18
+    int period_;
+
+    /// Horizon length in timesteps
+    int horizon_length_;
+
+    /// Phase offsets for the touchdown of each foot // Trot步态
+    std::vector<double> phase_offsets_ = {0, 0.5, 0.5, 0.0};
+
+    /// Duty cycles for the stance duration of each foot 触地系数
+    std::vector<double> duty_cycles_ = {0.5, 0.5, 0.5, 0.5};
+    
+    /// Nominal contact schedule 标称接触表，ture表示接触，false表示非接触
+    std::vector<std::vector<bool>> nominal_contact_schedule_;
+
+    /// Ground clearance 离地间隙？
+    double ground_clearance_;
+
+    /// Hip clearance 髋关节间隙？
+    double hip_clearance_;
+
+    /// 对grf投影的加权 Weighting on the projection of the grf 
+    double grf_weight_;
+
+    /// QuadKD class
+    std::shared_ptr<quad_utils::QUADKD> quadKD_;
+
+    /// 从预期目标到开始迈步的身体误差阈值
+    double standing_error_threshold_ = 0;
+
+    /// 本地搜索有效支点的半径（米）
+    double foothold_search_radius_;
+
+    /// 有效立足点的最小目标函数值
+    double foothold_obj_threshold_;
+
+    /// 用于搜索立足点的地形层
+    std::string obj_fun_layer_;
+
+    /// 脚趾半径
+    double toe_radius_;
+
+    
 
 
 };
