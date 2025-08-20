@@ -1,0 +1,38 @@
+rosbag2_bagfile_information:
+  version: 5
+  storage_identifier: sqlite3
+  duration:
+    nanoseconds: 42055011637
+  starting_time:
+    nanoseconds_since_epoch: 1755659611240087890
+  message_count: 10266
+  topics_with_message_count:
+    - topic_metadata:
+        name: /leg_controller/trajectry_robot_state
+        type: quad_msgs/msg/RobotState
+        serialization_format: cdr
+        offered_qos_profiles: "- history: 3\n  depth: 0\n  reliability: 1\n  durability: 2\n  lifespan:\n    sec: 9223372036\n    nsec: 854775807\n  deadline:\n    sec: 9223372036\n    nsec: 854775807\n  liveliness: 1\n  liveliness_lease_duration:\n    sec: 9223372036\n    nsec: 854775807\n  avoid_ros_namespace_conventions: false\n"
+      message_count: 1278
+    - topic_metadata:
+        name: /leg_controller/robot_state_topic
+        type: quad_msgs/msg/RobotState
+        serialization_format: cdr
+        offered_qos_profiles: "- history: 3\n  depth: 0\n  reliability: 1\n  durability: 2\n  lifespan:\n    sec: 9223372036\n    nsec: 854775807\n  deadline:\n    sec: 9223372036\n    nsec: 854775807\n  liveliness: 1\n  liveliness_lease_duration:\n    sec: 9223372036\n    nsec: 854775807\n  avoid_ros_namespace_conventions: false\n"
+      message_count: 7706
+    - topic_metadata:
+        name: /leg_controller/grf_array
+        type: quad_msgs/msg/GRFArray
+        serialization_format: cdr
+        offered_qos_profiles: "- history: 3\n  depth: 0\n  reliability: 1\n  durability: 2\n  lifespan:\n    sec: 9223372036\n    nsec: 854775807\n  deadline:\n    sec: 9223372036\n    nsec: 854775807\n  liveliness: 1\n  liveliness_lease_duration:\n    sec: 9223372036\n    nsec: 854775807\n  avoid_ros_namespace_conventions: false\n"
+      message_count: 1282
+  compression_format: ""
+  compression_mode: ""
+  relative_file_paths:
+    - 2025-08-20-11-13-27_0.db3
+  files:
+    - path: 2025-08-20-11-13-27_0.db3
+      starting_time:
+        nanoseconds_since_epoch: 1755659611240087890
+      duration:
+        nanoseconds: 42055011637
+      message_count: 10266

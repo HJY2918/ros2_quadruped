@@ -12,7 +12,7 @@ local_planner: #包名
     stand_cmd_vel_threshold: 0.1
     stand_pos_error_threshold: 0.05
     use_twist_input: true
-    controller_choose: 0  # 0:nmpc, 1: BalanceController, 2: ConvexMPC, 3: CMPC, 4: RFMPCCtrl
+    controller_choose: 2  # 0:nmpc, 1: BalanceController, 2: ConvexMPC, 3: CMPC, 4: RFMPCCtrl
 
     local_footstep_planner:
         grf_weight: 0.5

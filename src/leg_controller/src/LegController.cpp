@@ -77,7 +77,7 @@ controller_interface::InterfaceConfiguration LegController::state_interface_conf
 
   for (const auto& interface_type : params_.imu_interfaces)
   {
-    state_interfaces_config.names.push_back(params_.imu_name + "/" += interface_type);
+    state_interfaces_config. names.push_back(params_.imu_name + "/" += interface_type);
   }
 
   for (const auto& foot_interface_type : params_.foot_force_interfaces)
