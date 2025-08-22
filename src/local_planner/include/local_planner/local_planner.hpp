@@ -10,6 +10,7 @@
 #include <mpc_controllers/convexmpc.hpp>
 #include <mpc_controllers/RFMPCCtrl.hpp>
 #include <mpc_controllers/cmpc.hpp>
+#include <mpc_controllers/manifoldMPC.hpp>
 
 //! Local Body Planner library
 /*!

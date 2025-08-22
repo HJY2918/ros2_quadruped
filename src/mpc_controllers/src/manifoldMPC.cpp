@@ -1,0 +1,419 @@
+#include <mpc_controllers/manifoldMPC.hpp>
+
+ManifoldMPC::ManifoldMPC(rclcpp::Node::SharedPtr node) : MPCBase(node)
+{
+    quad_utils::loadROS2Param(node_, "manifoldmpc.mu", mu_);
+    quad_utils::loadROS2Param(node_, "manifoldmpc.decay_rate", decayRate_);
+    quad_utils::loadROS2Param(node_, "manifoldmpc.Q_weight", Q_weight_);
+    quad_utils::loadROS2Param(node_, "manifoldmpc.Qf_weight", Qf_weight_);
+    quad_utils::loadROS2Param(node_, "manifoldmpc.R_weight", R_weight_);
+
+    Hessian_.resize((STATE_DIM + CONTROL_DIM) * N_, (STATE_DIM + CONTROL_DIM) * N_);
+    Hessian_.setZero();
+    gradient_.resize((STATE_DIM + CONTROL_DIM) * N_);
+    gradient_.setZero();
+    Aeq_.resize(STATE_DIM  * N_, (STATE_DIM + CONTROL_DIM) * N_);
+    Aeq_.setZero();
+    beq_.resize(STATE_DIM  * N_);
+    beq_.setZero();
+    Aineq_.resize(4 * CONTRAINT_DIM * N_, (STATE_DIM + CONTROL_DIM) * N_);
+    Aineq_.setZero();
+    bineq_.resize(4 * CONTRAINT_DIM * N_);
+    bineq_.setZero();
+
+    inv_Ib_ = Ib_.inverse();
+
+    Aineq_unit_.setZero();
+    Aineq_unit_ << 1, 0, -mu_,
+                   -1, 0, -mu_,
+                   0, 1, -mu_,
+                   0, -1, -mu_,
+                   0, 0, 1,
+                   0, 0, -1;
+
+
+    //  计算Hessian_, gradient_， Aineq_， 后面不变
+    for (int ihor = 0; ihor < N_; ihor++) 
+    {
+        double decay = std::pow(decayRate_, ihor);
+        for (int j = 0; j < NUM_LEG; j++)
+        {
+            Aineq_.block<CONTRAINT_DIM, 3>(ihor * 4 * CONTRAINT_DIM + j * CONTRAINT_DIM, ihor * (CONTROL_DIM + STATE_DIM) + j * 3) = Aineq_unit_;
+        }
+        for (int j = 0; j < CONTROL_DIM; ++j) {
+            Hessian_((ihor * (STATE_DIM + CONTROL_DIM) + j), (ihor * (STATE_DIM + CONTROL_DIM) + j)) = decay * R_weight_[j];
+        }
+        for (int j = 0; j < STATE_DIM; ++j) {
+            if (ihor == N_ - 1)
+            {
+                Hessian_((ihor * (STATE_DIM + CONTROL_DIM) + CONTROL_DIM + j), (ihor * (STATE_DIM + CONTROL_DIM) + CONTROL_DIM + j)) = decay * Qf_weight_[j];
+            } else
+            {
+                Hessian_((ihor * (STATE_DIM + CONTROL_DIM) + CONTROL_DIM + j), (ihor * (STATE_DIM + CONTROL_DIM) + CONTROL_DIM + j)) = decay * Q_weight_[j];
+            }
+        }
+    }
+
+    // 输出Aineq_, Hessian_
+    std::stringstream Aineq_ss, Hessian_ss;
+    Aineq_ss << Aineq_;
+    Hessian_ss << Hessian_;
+    RCLCPP_INFO(node_->get_logger(), "Aineq_: %s", Aineq_ss.str().c_str());
+    RCLCPP_INFO(node_->get_logger(), "Hessian_: %s", Hessian_ss.str().c_str());
+
+    grf_ref.resize(N_, 12);
+    // grf_ref.setZero();
+    // for (int i = 0; i < NUM_LEG; i++) {
+    //     grf_ref.col(3 * i + 2).fill(mass_ * 9.81 / 4); 
+    // }
+    // RCLCPP_INFO(node_->get_logger(), "Initial successfully");
+}
+
+bool ManifoldMPC::computeLegPlan(
+    const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj,
+    const Eigen::MatrixXd &foot_positions_body,
+    Eigen::MatrixXd &foot_positions_world,
+    Eigen::MatrixXd &foot_velocities_world,
+    const std::vector<std::vector<bool>> &contact_schedule,
+    const Eigen::VectorXd &ref_ground_height,
+    const double &first_element_duration, int plan_index_diff,
+    const grid_map::GridMap &terrain,
+     Eigen::MatrixXd &state_traj,
+    Eigen::MatrixXd &control_traj) 
+{
+    update_grf_ref(contact_schedule);
+
+    // 求解
+    bool success = this->computePlan(initial_state, ref_traj, contact_schedule,
+                                   foot_positions_world, foot_velocities_world,
+                                   state_traj, control_traj);
+
+    return success;
+
+}
+
+bool ManifoldMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj,
+    const std::vector<std::vector<bool>> &contact_schedule,
+    Eigen::MatrixXd &foot_positions, Eigen::MatrixXd &foot_velocities, 
+    Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
+{
+    get_FxFu(initial_state, ref_traj, foot_positions); // calculate Fx_ and Fu_
+
+    // 输出Fx_, Fu_
+    // std::stringstream Fx_ss, Fu_ss;
+    // Fx_ss << Fx_;
+    // Fu_ss << Fu_;
+    // RCLCPP_INFO(node_->get_logger(), "Fx_: %s", Fx_ss.str().c_str());
+    // RCLCPP_INFO(node_->get_logger(), "Fu_: %s", Fu_ss.str().c_str());
+
+    get_QP_matrices(); // calculate Aeq_, beq_, bineq_
+
+    // 输出Hessian_， Aeq_, beq_, bineq_
+    // std::stringstream Hessian_ss, Aeq_ss, beq_ss, bineq_ss;
+    // // Hessian_ss << Hessian_;
+    // // Aeq_ss << Aeq_;
+    // // beq_ss << beq_;
+    // // bineq_ss << bineq_;
+    // RCLCPP_INFO(node_->get_logger(), "Hessian_: %s", Hessian_ss.str().c_str());
+    // RCLCPP_INFO(node_->get_logger(), "Aeq_: %s", Aeq_ss.str().c_str());
+    // RCLCPP_INFO(node_->get_logger(), "beq_: %s", beq_ss.str().c_str());
+    // RCLCPP_INFO(node_->get_logger(), "bineq_: %s", bineq_ss.str().c_str());
+
+    /*
+    min 0.5 * x^T * P * x + c^T * x
+    s.t. A * x = b
+         G * x <= h
+    x = [du0,x1,du1,x2,...,duN-1,xN]
+    */
+    // solve QP with qpSWIFT
+    QP *myQP;
+    qp_real *P = Hessian_.data();
+    qp_real *c = gradient_.data();
+    qp_real *A = Aeq_.data();
+    qp_real *b = beq_.data();
+    qp_real *G = Aineq_.data();
+    qp_real *h = bineq_.data();
+
+    qp_int n = Hessian_.rows(); /*! Number of Decision Variables */
+    qp_int n_eq = Aeq_.rows(); /*! Number of equality Constraints */
+    qp_int n_ineq = Aineq_.rows(); /*! Number of Inequality Constraints */
+
+    /*! Setup Function Dense Format */
+    myQP = QP_SETUP_dense(n, n_ineq, n_eq, P, A, G, c, h, b, NULL, COLUMN_MAJOR_ORDERING);
+    /*!***************************************
+	* 
+	*	After this, you can change the solver settings like this
+	*	myQP->options->maxit  = 30   (to change the maximum number of iterations to 30; default is 100)
+	*	myQP->options->reltol = 1e-3 (to change the Relative tolerance to 1e-3; default is 1e-6)
+	*	myQP->options->abstol  = 1e-3 (to change the Absolute tolerance to 1e-3; default is 1e-6)
+	*	myQP->options->SIGMA  = 50 (to change the SIGMA to 50; default is 100; recommended not to change this)
+	*	myQP->options->VERBOSE  = 0 (displays no output when set to 0; default is 1 which corresponds to complete verbose mode)
+	*
+	******************************************/
+    qp_int ExitCode = QP_SOLVE(myQP);
+    if (myQP == NULL)
+    {
+        RCLCPP_ERROR(node_->get_logger(), "QP Setup Failed");
+        return false;
+    } else
+    {
+        RCLCPP_INFO(node_->get_logger(), "Setup Time     : %f ms", myQP->stats_->tsetup * 1000.0);
+    }
+	if (ExitCode == QP_OPTIMAL)
+	{
+		RCLCPP_INFO(node_->get_logger(), "Solve Time     : %f ms", (myQP->stats_->tsolve + myQP->stats_->tsetup) * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "KKT_Solve Time : %f ms", myQP->stats_->kkt_time * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "LDL Time       : %f ms", myQP->stats_->ldl_numeric * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "Diff	       : %f ms", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "Iterations     : %ld", myQP->stats_->IterationCount);
+        RCLCPP_INFO(node_->get_logger(), "Optimal Solution Found");
+	}
+	if (ExitCode == QP_MAXIT)
+	{
+		RCLCPP_INFO(node_->get_logger(), "Solve Time     : %f ms", myQP->stats_->tsolve * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "KKT_Solve Time : %f ms", myQP->stats_->kkt_time * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "LDL Time       : %f ms", myQP->stats_->ldl_numeric * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "Diff	       : %f ms", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
+		RCLCPP_INFO(node_->get_logger(), "Iterations     : %ld", myQP->stats_->IterationCount);
+		RCLCPP_INFO(node_->get_logger(), "Maximum Iterations reached");
+	}
+
+	if (ExitCode == QP_FATAL)
+	{
+		RCLCPP_ERROR(node_->get_logger(), "Unknown Error Detected");
+        return false;
+	}
+
+	if (ExitCode == QP_KKTFAIL)
+	{
+		RCLCPP_ERROR(node_->get_logger(), "LDL Factorization fail");
+        return false;
+	}
+
+    // update state_traj and control_traj
+    /*! The Solution can be found as real pointer in myQP->x;It is an array of Dimension n*/
+    // x : du0, dx1, du1, dx2,..., duN-1, dxN
+    for (int ihor = 0; ihor < N_ - 1; ihor++) {
+        control_traj.row(ihor) = grf_ref.row(ihor) + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
+        state_traj.block<1, 3>(ihor + 1, 0) = ref_traj.block<1, 3>(ihor + 1, 0) + get_state_pos_from_QPSolver(myQP->x, ihor).transpose(); // position
+        state_traj.block<1, 3>(ihor + 1, 6) = ref_traj.block<1, 3>(ihor + 1, 6) + get_state_vel_from_QPSolver(myQP->x, ihor).transpose(); // vel
+        // RotMat<double> Rotd = math::rpyToRotMat(ref_traj.block<1, 3>(ihor + 1, 3));
+        // Vec3<double> delta_theta = get_state_ori_from_QPSolver(myQP->x, ihor);
+        // RotMat<double> Rot = Rotd * math::Exp(delta_theta);
+        // Vec3<double> rpy_qp = math::rotMatToRPY(Rot);
+        // state_traj.block<1, 3>(ihor + 1, 3) = rpy_qp.transpose(); // orientation
+        // Vec3<double> delta_omega = get_state_angvel_from_QPSolver(myQP->x, ihor);
+        // Vec3<double> omega_d = ref_traj.block<1, 3>(ihor + 1, 9).transpose();
+        // state_traj.block<1, 3>(ihor + 1, 9) = (Rot.transpose() * Rotd * omega_d + delta_omega).transpose(); // angular velocity
+    }
+
+    
+    // 逐行输出
+    // for (int i = 0; i < control_traj.rows(); ++i) {
+    //     // 输出control_traj 和 state_traj
+    //     std::stringstream control_traj_ss,state_traj_ss, grf_ref_ss, ref_traj_ss,control_var_ss, state_var_ss;
+    //     control_traj_ss << control_traj.row(i);
+    //     grf_ref_ss << grf_ref.row(i);
+    //     control_var_ss << get_control_var_from_QPSolver(myQP->x, i).transpose();
+    //     RCLCPP_INFO(node_->get_logger(), "Control[%d]: %s", i, control_traj_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "GRF[%d]: %s", i, grf_ref_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "Control Var[%d]: %s", i, control_var_ss.str().c_str());
+    //     state_traj_ss << state_traj.row(i+1);
+    //     ref_traj_ss << ref_traj.row(i+1);
+    //     state_var_ss << get_state_var_from_QPSolver(myQP->x, i).transpose();
+    //     RCLCPP_INFO(node_->get_logger(), "State[%d]: %s", i+1, state_traj_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "Ref[%d]: %s", i+1, ref_traj_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "State Var[%d]: %s", i+1, state_var_ss.str().c_str());
+    // }
+    
+
+    QP_CLEANUP_dense(myQP);
+
+    return true;
+
+}
+
+void ManifoldMPC::update_grf_ref(const std::vector<std::vector<bool>> &contact_schedule)
+{
+    grf_ref.setZero();
+    double contact_count;
+    double grf_ref_z_;
+    for (int i = 0; i < N_; i++) {
+        contact_count = 0.0;
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) contact_count += 1.0;
+        }
+        if (contact_count == 0.0) {
+            grf_ref_z_ = 0.0;
+            RCLCPP_INFO(node_->get_logger(), "No contact detected");
+        } else {
+            grf_ref_z_ = mass_ * 9.81 / contact_count; 
+        }
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) {
+                grf_ref(i, 3 * j + 2) = grf_ref_z_;
+            }
+        }
+    }
+    // // 输出contact_schedule 和 grf_ref
+    // for (int i = 0; i < N_; i++) {
+    //     std::stringstream grf_ref_ss;
+    //     grf_ref_ss << grf_ref.row(i);
+    //     // RCLCPP_INFO(node_->get_logger(), "contact: %f, %f, %f, %f", contact_schedule.at(i).at(0), contact_schedule.at(i).at(1), contact_schedule.at(i).at(2), contact_schedule.at(i).at(3));
+    //     RCLCPP_INFO(node_->get_logger(), "grf_ref[%d]: %s", i, grf_ref_ss.str().c_str());
+    // }
+}
+
+void ManifoldMPC::get_FxFu(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj, 
+    Eigen::MatrixXd &foot_positions_world)
+{
+    // 计算Fx_和Fu_
+    Fx_.setZero();
+    Fu_.setZero();
+
+    // unpack
+    Vec3<double> xd = ref_traj.row(0).segment<3>(0); // desired position
+    Vec3<double> vd = ref_traj.row(0).segment<3>(6); // desired velocity
+    Vec3<double> rpyd = ref_traj.row(0).segment<3>(3); // desired roll/pitch/yaw
+    // 转换为旋转矩阵
+    RotMat<double> Rd = math::rpyToRotMat(rpyd);
+    Vec3<double> omega_bodyd = ref_traj.row(0).segment<3>(9); // desired angular velocity in body frame
+
+    Vec3<double> xop = initial_state.segment<3>(0); // current position
+    Vec3<double> vop = initial_state.segment<3>(6); // current velocity
+    Vec3<double> rpyop = initial_state.segment<3>(3); // current roll/pitch/yaw
+    RotMat<double> Rop = math::rpyToRotMat(rpyop);
+    Vec3<double> omega_bodyop = initial_state.segment<3>(9); // current angular velocity in body frame
+
+    Vec3<double> foot_pos1 = foot_positions_world.row(0).segment<3>(0); // foot 1 position in world frame
+    Vec3<double> foot_pos2 = foot_positions_world.row(0).segment<3>(3); // foot 2 position in world frame
+    Vec3<double> foot_pos3 = foot_positions_world.row(0).segment<3>(6); // foot 3 position in world frame
+    Vec3<double> foot_pos4 = foot_positions_world.row(0).segment<3>(9); // foot 4 position in world frame
+
+    Vec3<double> dx = xop - xd;
+    Vec3<double> dv = vop - vd;
+    Vec3<double> dtheta = math::Log(Rd.transpose() * Rop);
+    Vec3<double> domega_body = omega_bodyop - Rop.transpose() * Rd * omega_bodyd;
+    dx0_ << dx, dv, dtheta, domega_body;
+
+    MatMN<double, STATE_DIM, STATE_DIM> Gx;
+    Gx.setZero();
+    Gx.block<3, 3>(0, 0) = I3;
+    Gx.block<3, 3>(3, 3) = I3;
+    Gx.block<3, 3>(6, 6) = math::Exp(-dt_ * omega_bodyd);
+    Gx.block<3, 3>(9, 9) = I3;
+    MatMN<double, STATE_DIM, CONTROL_DIM> Gf;
+    Gf.setZero();
+    Gf.block<3, 3>(0, 0) = I3;
+    Gf.block<3, 3>(3, 3) = I3;
+    Gf.block<3, 3>(6, 6) = math::rightJacobianofSO3(dt_ * omega_bodyd);
+    Gf.block<3, 3>(9, 9) = I3;
+
+    MatMN<double, STATE_DIM, STATE_DIM> df_dx_;
+    df_dx_.setZero();
+    MatMN<double, STATE_DIM, CONTROL_DIM> df_du_;
+    df_du_.setZero();
+
+    // 计算df_dx_
+    Mat3<double> E_dtheta = math::Exp(dtheta);
+    Mat3<double> sumhat = math::skew(grf_ref.row(0).segment<3>(0)) + 
+                           math::skew(grf_ref.row(0).segment<3>(3)) +
+                           math::skew(grf_ref.row(0).segment<3>(6)) +
+                           math::skew(grf_ref.row(0).segment<3>(9));
+    Mat3<double> dfxw_dp = inv_Ib_ * (E_dtheta.transpose() * Rd.transpose() * sumhat);
+
+    Mat3<double> dfxR_dtheta = E_dtheta.transpose() * math::skew(omega_bodyd) * (math::rightJacobianofSO3(dtheta)).transpose();
+    Vec3<double> fxR = E_dtheta * omega_bodyd + domega_body;
+
+    Vec3<double> r1 = foot_pos1 - xop;
+    Vec3<double> r2 = foot_pos2 - xop;
+    Vec3<double> r3 = foot_pos3 - xop;
+    Vec3<double> r4 = foot_pos4 - xop;
+
+    MatMN<double, 3, 12> hatr;
+    hatr << math::skew(r1), math::skew(r2), math::skew(r3), math::skew(r4);
+    Vec3<double> taup = hatr * grf_ref.row(0).transpose();
+
+    Mat3<double> dfxw_dtheta = inv_Ib_ * (E_dtheta.transpose() * math::skew(Rd.transpose() * taup) * (math::rightJacobianofSO3(dtheta)).transpose()
+                                - math::skew(fxR) * Ib_ * dfxR_dtheta
+                                + math::skew(Ib_ * fxR) * dfxR_dtheta);
+    Mat3<double> dfxw_domega = inv_Ib_ * (-math::skew(fxR) * Ib_ + math::skew(Ib_ * fxR));
+
+    df_dx_.block<3, 3>(0, 3) = I3;
+    df_dx_.block<3, 3>(6, 6) = dfxR_dtheta;
+    df_dx_.block<3, 3>(6, 9) = I3;
+    df_dx_.block<3, 3>(9, 0) = dfxw_dp;
+    df_dx_.block<3, 3>(9, 6) = dfxw_dtheta;
+    df_dx_.block<3, 3>(9, 9) = dfxw_domega;
+
+    Vec3<double> r1d = foot_pos1 - xd;
+    Vec3<double> r2d = foot_pos2 - xd;
+    Vec3<double> r3d = foot_pos3 - xd;
+    Vec3<double> r4d = foot_pos4 - xd;
+
+    df_du_.block<3, 3>(3, 0) = (1.0 / mass_) * I3;
+    df_du_.block<3, 3>(3, 3) = (1.0 / mass_) * I3;
+    df_du_.block<3, 3>(3, 6) = (1.0 / mass_) * I3;
+    df_du_.block<3, 3>(3, 9) = (1.0 / mass_) * I3;
+    MatMN<double, 3, 12> hatrd;
+    hatrd << math::skew(r1d), math::skew(r2d), math::skew(r3d), math::skew(r4d);
+    df_du_.block<3, 12>(9, 0) = inv_Ib_ * (Rd.transpose() * hatrd);
+
+    Fx_ = Gx + dt_ * Gf * df_dx_;
+    Fu_ = dt_ * Gf * df_du_;
+}
+
+void ManifoldMPC::get_QP_matrices()
+{
+    // lb_ <= Fz <= ub_
+    Eigen::MatrixXd Fzd_;
+    Fzd_.resize(N_, 4);
+    Fzd_.col(0) = grf_ref.col(2);
+    Fzd_.col(1) = grf_ref.col(5);
+    Fzd_.col(2) = grf_ref.col(8);
+    Fzd_.col(3) = grf_ref.col(11);
+    Eigen::MatrixXd lowFz_;
+    lowFz_.resize(N_, 4);
+    lowFz_ = Fzd_ * (0.0);
+    Eigen::MatrixXd upFz_;
+    upFz_.resize(N_, 4);
+    upFz_ = Fzd_ * (3.0);
+
+    // // 输出lb_, ub_
+    // std::stringstream lb_ss, ub_ss;
+    // lb_ss << lowFz_;
+    // ub_ss << upFz_;
+    // RCLCPP_INFO(node_->get_logger(), "lb_: %s", lb_ss.str().c_str());
+    // RCLCPP_INFO(node_->get_logger(), "ub_: %s", ub_ss.str().c_str());
+
+    for (int ihor = 0; ihor < N_; ihor++)
+    {
+        // Equality constraints
+        if (ihor == 0){
+            Aeq_.block<STATE_DIM, CONTROL_DIM + STATE_DIM>(0, 0) << 
+                - Fu_, Eigen::MatrixXd::Identity(STATE_DIM, STATE_DIM);
+            beq_.segment<STATE_DIM>(0) = Fx_ * dx0_;
+        } else {
+            Aeq_.block<STATE_DIM, CONTROL_DIM + 2 * STATE_DIM>(ihor * STATE_DIM, 
+                CONTROL_DIM + (ihor - 1) * (CONTROL_DIM + STATE_DIM)) <<  
+                -Fx_, -Fu_, Eigen::MatrixXd::Identity(STATE_DIM, STATE_DIM);
+        }
+
+        // Friction Constraint
+        VecM<double, NUM_LEG * CONTRAINT_DIM> fricvec;
+        for (int i = 0; i < NUM_LEG; i++) {
+            fricvec.segment<CONTRAINT_DIM>(i * CONTRAINT_DIM) << mu_ * grf_ref(ihor, i * 3 + 2) - grf_ref(ihor, i * 3),
+                                                                 mu_ * grf_ref(ihor, i * 3 + 2) + grf_ref(ihor, i * 3),
+                                                                 mu_ * grf_ref(ihor, i * 3 + 2) - grf_ref(ihor, i * 3 + 1),
+                                                                 mu_ * grf_ref(ihor, i * 3 + 2) + grf_ref(ihor, i * 3 + 1),
+                                                                 upFz_(ihor, i) - grf_ref(ihor, i * 3 + 2),
+                                                                 -lowFz_(ihor, i) + grf_ref(ihor, i * 3 + 2);
+        }
+        // // 输出fricvec
+        // std::stringstream fricvec_ss;
+        // fricvec_ss << fricvec.transpose();
+        // RCLCPP_INFO(node_->get_logger(), "fricvec: %s", fricvec_ss.str().c_str());
+        bineq_.segment<NUM_LEG * CONTRAINT_DIM>(ihor * NUM_LEG * CONTRAINT_DIM) = fricvec;
+    }
+
+}

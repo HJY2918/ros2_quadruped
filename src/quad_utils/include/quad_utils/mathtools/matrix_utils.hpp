@@ -134,6 +134,28 @@ inline Eigen::Vector3d Log(const Eigen::Matrix3d &R) {
 }
 
 
+inline RotMat<double> Exp(const Vec3<double> &w) {
+    double theta = w.norm();
+    Mat3<double> w_hat = skew(w);
+    if (theta < 1e-5) {
+      return Eigen::Matrix3d::Identity();
+    } else { 
+      Eigen::Matrix3d R = Eigen::Matrix3d::Identity() + sin(theta) / theta * w_hat + (1 - cos(theta)) / (theta * theta) * w_hat * w_hat;
+      return R;
+    }
+}
+
+inline Mat3<double> rightJacobianofSO3(const Vec3<double> &w) {
+  Mat3<double> w_hat = skew(w);
+  double theta = w.norm();
+  if (theta < 1e-5) {
+    return Eigen::Matrix3d::Identity();
+  } else {
+    return Eigen::Matrix3d::Identity() - (1 - cos(theta)) / (pow(theta, 2)) * w_hat + (theta - sin(theta)) / (pow(theta, 3)) * w_hat * w_hat;
+  }
+
+}
+
 } // namespace math
 
 #endif // MATRIX_UTILS_HPP

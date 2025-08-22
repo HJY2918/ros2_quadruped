@@ -46,6 +46,7 @@ add_library(${PROJECT_NAME} SHARED
   src/balance_controller.cpp
   src/convexmpc.cpp
   src/RFMPCCtrl.cpp
+  src/manifoldMPC.cpp
   src/cmpc.cpp
   src/quadProgpp/Array.cc
   src/quadProgpp/QuadProg++.cc
