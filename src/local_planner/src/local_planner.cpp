@@ -136,27 +136,27 @@ void LocalPlanner::initLocalBodyPlanner() {
     
     switch (controller_choose_)  // 根据配置文件选择控制器
     {
-    case 1:
-        local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
-        break;
-    case 2:
-        local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
-        break;
-    case 3:
-        local_body_planner_nonlinear_ = std::make_shared<CMPC>(node);
-        break; 
-    case 4:
-        local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
-        break;
+    // case 1:
+    //     local_body_planner_nonlinear_ = std::make_shared<BalanceController>(node);
+    //     break;
+    // case 2:
+    //     local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+    //     break;
+    // case 3:
+    //     local_body_planner_nonlinear_ = std::make_shared<CMPC>(node);
+    //     break; 
+    // case 4:
+    //     local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
+    //     break;
     case 0:
         local_body_planner_nmpc_ = std::make_shared<NMPCController>(node);
         break;
-    case 5:
+    case 1:
         local_body_planner_nonlinear_ = std::make_shared<ManifoldMPC>(node);
         break;
     default:
         RCLCPP_INFO(node->get_logger(), "Invalid controller choice, defaulting to ConvexMPC");
-        local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+        local_body_planner_nonlinear_ = std::make_shared<ManifoldMPC>(node);
         break;
     }
 }

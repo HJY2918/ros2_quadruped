@@ -13,6 +13,12 @@
   <depend>quad_msgs</depend>
   <depend>quad_utils</depend>
   <depend>grid_map_core</depend>
+
+  <build_export_depend>osqp-eigen</build_export_depend>
+  <exec_depend>osqp-eigen</exec_depend>
+  <build_export_depend>qpswift</build_export_depend>
+  <exec_depend>qpswift</exec_depend>
+
   
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>

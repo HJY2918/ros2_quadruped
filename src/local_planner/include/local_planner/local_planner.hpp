@@ -5,11 +5,11 @@
 #include <rclcpp/rclcpp.hpp>
 #include <quad_msgs/msg/inputs.hpp>    // 引入用户输入消息
 #include <nmpc_controller/nmpc_controller.hpp>
-#include <mpc_controllers/balance_controller.hpp>
 
-#include <mpc_controllers/convexmpc.hpp>
-#include <mpc_controllers/RFMPCCtrl.hpp>
-#include <mpc_controllers/cmpc.hpp>
+// #include <mpc_controllers/balance_controller.hpp>
+// #include <mpc_controllers/convexmpc.hpp>
+// #include <mpc_controllers/RFMPCCtrl.hpp>
+// #include <mpc_controllers/cmpc.hpp>
 #include <mpc_controllers/manifoldMPC.hpp>
 
 //! Local Body Planner library

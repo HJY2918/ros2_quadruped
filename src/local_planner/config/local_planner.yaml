@@ -1,8 +1,8 @@
 local_planner: #包名
   ros__parameters:
-    update_rate: 333.0 # Hz
+    update_rate: 250.0 # Hz
     timestep: 0.03 # s 和MPC计算时间一致
-    horizon_length: 16 # timesteps
+    horizon_length: 10 # timesteps
     desired_height: 0.27 # m  期望身体站立的高度
     toe_radius: 0.02 # m 参考urdf文件
     cmd_vel_filter_const: 0.10 # 越大，越不保持当前速度，越小越保持当前速度
@@ -12,11 +12,11 @@ local_planner: #包名
     stand_cmd_vel_threshold: 0.1
     stand_pos_error_threshold: 0.05
     use_twist_input: true
-    controller_choose: 5  # 0:nmpc, 1: BalanceController, 2: ConvexMPC, 3: CMPC, 4: RFMPCCtrl
+    controller_choose: 1  # 0:nmpc, 1: ManifoldMPC
 
     local_footstep_planner:
         grf_weight: 0.5
-        period: 0.36 # s 最好是timestep的整数倍
+        period: 0.42 # s 最好是timestep的整数倍
         ground_clearance: 0.07
         standing_error_threshold: 0.03 # m 没用
         foothold_obj_threshold: 0.001 # 最小步长，超过该步长才判定为落脚点

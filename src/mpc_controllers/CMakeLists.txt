@@ -9,6 +9,8 @@ endif()
 # 一定要启动这两个，否则代码运行速度会非常慢
 set(CMAKE_BUILD_TYPE Release)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# osqp-eigen 已添加到~/.bashrc中了
+# set(CMAKE_PREFIX_PATH "/usr/local/osqp-eigen" ${CMAKE_PREFIX_PATH})
 
 # find dependencies
 set(THIS_PACKAGE_INCLUDE_DEPENDS
@@ -26,30 +28,32 @@ endforeach()
 find_package(qpSWIFT REQUIRED) # Ensure qpSWIFT is found
 include_directories(/usr/local/include/qpSWIFT) # Add qpSWIFT include directory, if not found by cmake
 
-# ----------------------------
-# qpOASES
-# ----------------------------
-# 手动指定头文件和库路径
-include_directories(/usr/local/include)
-link_directories(/usr/local/lib)
+find_package(OsqpEigen REQUIRED)
 
-# 如果你愿意，也可以创建一个 IMPORTED 目标，更干净：
-add_library(qpOASES STATIC IMPORTED)
-set_target_properties(qpOASES PROPERTIES
-  IMPORTED_LOCATION /usr/local/lib/libqpOASES.so
-  INTERFACE_INCLUDE_DIRECTORIES /usr/local/include
-)
 
+# # ----------------------------
+# # qpOASES
+# # ----------------------------
+# # 手动指定头文件和库路径
+# include_directories(/usr/local/include)
+# link_directories(/usr/local/lib)
+
+# # 如果你愿意，也可以创建一个 IMPORTED 目标，更干净：
+# add_library(qpOASES STATIC IMPORTED)
+# set_target_properties(qpOASES PROPERTIES
+#   IMPORTED_LOCATION /usr/local/lib/libqpOASES.so
+#   INTERFACE_INCLUDE_DIRECTORIES /usr/local/include
+# )
 
 
 add_library(${PROJECT_NAME} SHARED
-  src/balance_controller.cpp
-  src/convexmpc.cpp
+  # src/balance_controller.cpp
+  # src/convexmpc.cpp
   src/RFMPCCtrl.cpp
   src/manifoldMPC.cpp
-  src/cmpc.cpp
-  src/quadProgpp/Array.cc
-  src/quadProgpp/QuadProg++.cc
+  # src/cmpc.cpp
+  # src/quadProgpp/Array.cc
+  # src/quadProgpp/QuadProg++.cc
 )
 
 # 包含头文件目录
@@ -60,12 +64,12 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
 # 添加链接库
 ament_target_dependencies(${PROJECT_NAME} PUBLIC ${THIS_PACKAGE_INCLUDE_DEPENDS})
-target_link_libraries(${PROJECT_NAME} PRIVATE 
+target_link_libraries(${PROJECT_NAME} PUBLIC 
   qpSWIFT::qpSWIFT-static
-  qpOASES
-  )  # Link to qpSWIFT library
-# Or use the shared library
-# target_link_libraries(${PROJECT_NAME} PRIVATE qpSWIFT::qpSWIFT-shared)
+  # qpSWIFT::qpSWIFT-shared
+  # qpOASES
+  OsqpEigen::OsqpEigen
+)  # Link to library
 
 # 导出头文件目录（其他包编译时会包含该目录）
 ament_export_include_directories(
@@ -78,6 +82,8 @@ ament_export_libraries(
 # 导出包的依赖关系
 ament_export_dependencies(
   ${THIS_PACKAGE_INCLUDE_DEPENDS} # 你想导出的依赖包
+  qpSWIFT
+  OsqpEigen
 )
 
 # 安装到库lib
@@ -95,5 +101,7 @@ install(
   LIBRARY DESTINATION lib
 )
 
+# 导出 targets（不是只导出库名）
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 
 ament_package()

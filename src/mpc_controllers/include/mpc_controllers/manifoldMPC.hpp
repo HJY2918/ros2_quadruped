@@ -3,6 +3,8 @@
 
 #include "mpc_controllers/mpcbase.hpp"
 #include "qpSWIFT.h"
+// osqp-eigen
+#include <OsqpEigen/OsqpEigen.h>
 
 #define STATE_DIM 12
 #define CONTROL_DIM 12
@@ -13,6 +15,8 @@ class ManifoldMPC : public MPCBase
 {
 public:
   explicit ManifoldMPC(rclcpp::Node::SharedPtr node);
+
+  // ~ManifoldMPC();
 
   bool computePlan(const Eigen::VectorXd &initial_state,
                    const Eigen::MatrixXd &ref_traj,
@@ -42,6 +46,11 @@ private:
 
     void get_QP_matrices(); // Compute the QP problem's Hessian and gradient, and the inequality and equality constraint matrix
 
+    bool solve_QP_qpSWIFT(const Eigen::VectorXd &initial_state,
+                   const Eigen::MatrixXd &ref_traj,
+                   Eigen::MatrixXd &foot_positions,
+                   Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj);
+
     // QP Matrix interface to qpSWIFT
     DMat<double> Hessian_;
     DVec<double> gradient_;
@@ -66,6 +75,8 @@ private:
 
     // 期望地面反作用力
     DMat<double> grf_ref;
+
+    
 
 private:
     inline Eigen::VectorXd get_control_var_from_QPSolver(const double* array, int idx){

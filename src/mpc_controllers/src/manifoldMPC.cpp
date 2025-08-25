@@ -54,12 +54,12 @@ ManifoldMPC::ManifoldMPC(rclcpp::Node::SharedPtr node) : MPCBase(node)
         }
     }
 
-    // 输出Aineq_, Hessian_
-    std::stringstream Aineq_ss, Hessian_ss;
-    Aineq_ss << Aineq_;
-    Hessian_ss << Hessian_;
-    RCLCPP_INFO(node_->get_logger(), "Aineq_: %s", Aineq_ss.str().c_str());
-    RCLCPP_INFO(node_->get_logger(), "Hessian_: %s", Hessian_ss.str().c_str());
+    // // 输出Aineq_, Hessian_
+    // std::stringstream Aineq_ss, Hessian_ss;
+    // Aineq_ss << Aineq_;
+    // Hessian_ss << Hessian_;
+    // RCLCPP_INFO(node_->get_logger(), "Aineq_: %s", Aineq_ss.str().c_str());
+    // RCLCPP_INFO(node_->get_logger(), "Hessian_: %s", Hessian_ss.str().c_str());
 
     grf_ref.resize(N_, 12);
     // grf_ref.setZero();
@@ -119,6 +119,18 @@ bool ManifoldMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen:
     // RCLCPP_INFO(node_->get_logger(), "beq_: %s", beq_ss.str().c_str());
     // RCLCPP_INFO(node_->get_logger(), "bineq_: %s", bineq_ss.str().c_str());
 
+    
+    bool success = solve_QP_qpSWIFT(initial_state, ref_traj, foot_positions, state_traj, control_traj);
+
+    return success;
+
+}
+
+bool ManifoldMPC::solve_QP_qpSWIFT(const Eigen::VectorXd &initial_state,
+                   const Eigen::MatrixXd &ref_traj,
+                   Eigen::MatrixXd &foot_positions,
+                   Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
+{
     /*
     min 0.5 * x^T * P * x + c^T * x
     s.t. A * x = b
@@ -126,20 +138,48 @@ bool ManifoldMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen:
     x = [du0,x1,du1,x2,...,duN-1,xN]
     */
     // solve QP with qpSWIFT
-    QP *myQP;
-    qp_real *P = Hessian_.data();
-    qp_real *c = gradient_.data();
-    qp_real *A = Aeq_.data();
-    qp_real *b = beq_.data();
-    qp_real *G = Aineq_.data();
-    qp_real *h = bineq_.data();
+    QP *myQP = nullptr;
+    // qp_real *P = Hessian_.data();
+    // qp_real *c = gradient_.data();
+    // qp_real *A = Aeq_.data();
+    // qp_real *b = beq_.data();
+    // qp_real *G = Aineq_.data();
+    // qp_real *h = bineq_.data();
 
-    qp_int n = Hessian_.rows(); /*! Number of Decision Variables */
-    qp_int n_eq = Aeq_.rows(); /*! Number of equality Constraints */
-    qp_int n_ineq = Aineq_.rows(); /*! Number of Inequality Constraints */
+    // qp_int n = Hessian_.rows(); /*! Number of Decision Variables */
+    // qp_int n_eq = Aeq_.rows(); /*! Number of equality Constraints */
+    // qp_int n_ineq = Aineq_.rows(); /*! Number of Inequality Constraints */
+
+    // /*! Setup Function Dense Format */
+    // myQP = QP_SETUP_dense(n, n_ineq, n_eq, P, A, G, c, h, b, NULL, COLUMN_MAJOR_ORDERING);
 
     /*! Setup Function Dense Format */
-    myQP = QP_SETUP_dense(n, n_ineq, n_eq, P, A, G, c, h, b, NULL, COLUMN_MAJOR_ORDERING);
+    // if (myQP == nullptr)
+    // {
+        myQP = QP_SETUP_dense(Hessian_.rows(), Aineq_.rows(), Aeq_.rows(), Hessian_.data(), Aeq_.data(), Aineq_.data(), gradient_.data(), bineq_.data(), beq_.data(), NULL, COLUMN_MAJOR_ORDERING);
+    // } else
+    // {
+    //     // 只需要改变数值，不需要重新构建QP
+    //     // 只有Aeq_,beq_,bineq_需要更新
+    //     densetosparse(myQP->p, myQP->n, Aeq_.data(), myQP->A); // 更新myQP->A
+    //     myQP->b = beq_.data(); // 更新myQP->b
+    //     myQP->h = bineq_.data(); // 更新myQP->h
+
+    //     // 更新
+    //     // 重新计算 KKT 矩阵，基于新的数据
+    //     qp_int kkt_nnz, kkt_m;
+    //     if (myQP->A) {
+    //         kkt_nnz = myQP->P->nnz + (2 * myQP->G->nnz) + myQP->G->m + (2 * myQP->A->nnz);
+    //         kkt_m = myQP->P->n + myQP->A->m + myQP->G->m;
+    //     } else {
+    //         kkt_nnz = myQP->P->nnz + (2 * myQP->G->nnz) + myQP->G->m;
+    //         kkt_m = myQP->P->n + myQP->G->m;
+    //     }
+
+    //     SparseMatrixSetup(kkt_m, kkt_m, kkt_nnz, myQP->kkt_->kktmatrix->jc, myQP->kkt_->kktmatrix->ir, myQP->kkt_->kktmatrix->pr, myQP->kkt_->kktmatrix);
+    //     formkktmatrix_full(myQP->P, myQP->G, myQP->A, myQP->Gt, myQP->At, myQP->kkt_->kktmatrix);
+
+    // }
     /*!***************************************
 	* 
 	*	After this, you can change the solver settings like this
@@ -197,40 +237,38 @@ bool ManifoldMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen:
         control_traj.row(ihor) = grf_ref.row(ihor) + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
         state_traj.block<1, 3>(ihor + 1, 0) = ref_traj.block<1, 3>(ihor + 1, 0) + get_state_pos_from_QPSolver(myQP->x, ihor).transpose(); // position
         state_traj.block<1, 3>(ihor + 1, 6) = ref_traj.block<1, 3>(ihor + 1, 6) + get_state_vel_from_QPSolver(myQP->x, ihor).transpose(); // vel
-        // RotMat<double> Rotd = math::rpyToRotMat(ref_traj.block<1, 3>(ihor + 1, 3));
-        // Vec3<double> delta_theta = get_state_ori_from_QPSolver(myQP->x, ihor);
-        // RotMat<double> Rot = Rotd * math::Exp(delta_theta);
-        // Vec3<double> rpy_qp = math::rotMatToRPY(Rot);
-        // state_traj.block<1, 3>(ihor + 1, 3) = rpy_qp.transpose(); // orientation
-        // Vec3<double> delta_omega = get_state_angvel_from_QPSolver(myQP->x, ihor);
-        // Vec3<double> omega_d = ref_traj.block<1, 3>(ihor + 1, 9).transpose();
-        // state_traj.block<1, 3>(ihor + 1, 9) = (Rot.transpose() * Rotd * omega_d + delta_omega).transpose(); // angular velocity
+        RotMat<double> Rotd = math::rpyToRotMat(ref_traj.block<1, 3>(ihor + 1, 3));
+        Vec3<double> delta_theta = get_state_ori_from_QPSolver(myQP->x, ihor);
+        RotMat<double> Rot = Rotd * math::Exp(delta_theta);
+        Vec3<double> rpy_qp = math::rotMatToRPY(Rot);
+        state_traj.block<1, 3>(ihor + 1, 3) = rpy_qp.transpose(); // orientation
+        Vec3<double> delta_omega = get_state_angvel_from_QPSolver(myQP->x, ihor);
+        Vec3<double> omega_d = ref_traj.block<1, 3>(ihor + 1, 9).transpose();
+        state_traj.block<1, 3>(ihor + 1, 9) = (Rot.transpose() * Rotd * omega_d + delta_omega).transpose(); // angular velocity
     }
 
     
     // 逐行输出
-    // for (int i = 0; i < control_traj.rows(); ++i) {
-    //     // 输出control_traj 和 state_traj
-    //     std::stringstream control_traj_ss,state_traj_ss, grf_ref_ss, ref_traj_ss,control_var_ss, state_var_ss;
-    //     control_traj_ss << control_traj.row(i);
-    //     grf_ref_ss << grf_ref.row(i);
-    //     control_var_ss << get_control_var_from_QPSolver(myQP->x, i).transpose();
-    //     RCLCPP_INFO(node_->get_logger(), "Control[%d]: %s", i, control_traj_ss.str().c_str());
-    //     RCLCPP_INFO(node_->get_logger(), "GRF[%d]: %s", i, grf_ref_ss.str().c_str());
-    //     RCLCPP_INFO(node_->get_logger(), "Control Var[%d]: %s", i, control_var_ss.str().c_str());
-    //     state_traj_ss << state_traj.row(i+1);
-    //     ref_traj_ss << ref_traj.row(i+1);
-    //     state_var_ss << get_state_var_from_QPSolver(myQP->x, i).transpose();
-    //     RCLCPP_INFO(node_->get_logger(), "State[%d]: %s", i+1, state_traj_ss.str().c_str());
-    //     RCLCPP_INFO(node_->get_logger(), "Ref[%d]: %s", i+1, ref_traj_ss.str().c_str());
-    //     RCLCPP_INFO(node_->get_logger(), "State Var[%d]: %s", i+1, state_var_ss.str().c_str());
-    // }
-    
+    for (int i = 0; i < control_traj.rows(); ++i) {
+        // 输出control_traj 和 state_traj
+        std::stringstream control_traj_ss,state_traj_ss, grf_ref_ss, ref_traj_ss,control_var_ss, state_var_ss;
+        control_traj_ss << control_traj.row(i);
+        grf_ref_ss << grf_ref.row(i);
+        control_var_ss << get_control_var_from_QPSolver(myQP->x, i).transpose();
+        RCLCPP_INFO(node_->get_logger(), "control_traj[%d]: %s", i, control_traj_ss.str().c_str());
+        RCLCPP_INFO(node_->get_logger(), "grf_ref[%d]: %s", i, grf_ref_ss.str().c_str());
+        RCLCPP_INFO(node_->get_logger(), "control_qp[%d]: %s", i, control_var_ss.str().c_str());
+        state_traj_ss << state_traj.row(i+1);
+        ref_traj_ss << ref_traj.row(i+1);
+        state_var_ss << get_state_var_from_QPSolver(myQP->x, i).transpose();
+        RCLCPP_INFO(node_->get_logger(), "state_traj[%d]: %s", i+1, state_traj_ss.str().c_str());
+        RCLCPP_INFO(node_->get_logger(), "ref_traj[%d]: %s", i+1, ref_traj_ss.str().c_str());
+        RCLCPP_INFO(node_->get_logger(), "state_qp[%d]: %s", i+1, state_var_ss.str().c_str());
+    }
 
     QP_CLEANUP_dense(myQP);
 
     return true;
-
 }
 
 void ManifoldMPC::update_grf_ref(const std::vector<std::vector<bool>> &contact_schedule)
