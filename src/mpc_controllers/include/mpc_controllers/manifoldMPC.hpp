@@ -3,8 +3,6 @@
 
 #include "mpc_controllers/mpcbase.hpp"
 #include "qpSWIFT.h"
-// osqp-eigen
-#include <OsqpEigen/OsqpEigen.h>
 
 #define STATE_DIM 12
 #define CONTROL_DIM 12

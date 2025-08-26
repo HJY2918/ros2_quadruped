@@ -35,11 +35,16 @@ public:
         // 初始化参数
         quad_utils::loadROS2Param(node_, "horizon_length", N_);  // 默认值 26
         quad_utils::loadROS2Param(node_, "timestep", dt_);      // 默认值 0.03
+        quad_utils::loadROS2Param(node_, "mass", mass_);
+        quad_utils::loadROS2Param(node_, "interia", interia_);
+
         quadKD_ = std::make_shared<quad_utils::QUADKD>();
 
-        mass_ = quadKD_->mass_;
+
+        // mass_ = quadKD_->mass_;
         g_ << 0, 0, -9.81;
-        Ib_ = Vec3<double>(0.0792, 0.2085, 0.2265).asDiagonal(); // 机器人惯性矩阵
+        // Ib_ = Vec3<double>(0.0792, 0.2085, 0.2265).asDiagonal(); // 机器人惯性矩阵
+        Ib_ = Vec3<double>(interia_[0], interia_[1], interia_[2]).asDiagonal();
 
     };
 
@@ -122,6 +127,7 @@ protected:
     int N_;
 
     Mat3<double> Ib_;
+    std::vector<double> interia_;
     Vec3<double> g_;
     double mass_;
 

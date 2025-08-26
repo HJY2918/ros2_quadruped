@@ -60,12 +60,12 @@ ament_target_dependencies(${PROJECT_NAME} PUBLIC
   ${THIS_PACKAGE_INCLUDE_DEPENDS}
 )
 
-# # 添加链接库
+# # # 添加链接库
 # target_link_libraries(${PROJECT_NAME} PUBLIC
 #   # qpSWIFT::qpSWIFT-shared
 #   qpSWIFT::qpSWIFT-static
 #   OsqpEigen::OsqpEigen
-#   )  # Link to library
+# )  # Link to library
 
 # 6、创建node的可执行文件
 add_executable(local_planner_node 

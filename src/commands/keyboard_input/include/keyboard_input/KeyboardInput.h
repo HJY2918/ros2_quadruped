@@ -44,10 +44,10 @@ private:
     bool just_published_ = false;
     int reset_count_ = 0;
 
-    float sensitivity_left_ = 0.05;
-    float sensitivity_right_ = 0.05;
-    float sensitivity_roll_ = 0.05;
-    float sensitivity_pitch_ = 0.05;
+    float sensitivity_left_ = 0.005;
+    float sensitivity_right_ = 0.005;
+    float sensitivity_roll_ = 0.005;
+    float sensitivity_pitch_ = 0.005;
     termios old_tio_{}, new_tio_{};
 };
 

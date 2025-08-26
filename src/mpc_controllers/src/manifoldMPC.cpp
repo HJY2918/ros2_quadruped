@@ -191,44 +191,44 @@ bool ManifoldMPC::solve_QP_qpSWIFT(const Eigen::VectorXd &initial_state,
 	*
 	******************************************/
     qp_int ExitCode = QP_SOLVE(myQP);
-    if (myQP == NULL)
-    {
-        RCLCPP_ERROR(node_->get_logger(), "QP Setup Failed");
-        return false;
-    } else
-    {
-        RCLCPP_INFO(node_->get_logger(), "Setup Time     : %f ms", myQP->stats_->tsetup * 1000.0);
-    }
-	if (ExitCode == QP_OPTIMAL)
-	{
-		RCLCPP_INFO(node_->get_logger(), "Solve Time     : %f ms", (myQP->stats_->tsolve + myQP->stats_->tsetup) * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "KKT_Solve Time : %f ms", myQP->stats_->kkt_time * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "LDL Time       : %f ms", myQP->stats_->ldl_numeric * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "Diff	       : %f ms", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "Iterations     : %ld", myQP->stats_->IterationCount);
-        RCLCPP_INFO(node_->get_logger(), "Optimal Solution Found");
-	}
-	if (ExitCode == QP_MAXIT)
-	{
-		RCLCPP_INFO(node_->get_logger(), "Solve Time     : %f ms", myQP->stats_->tsolve * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "KKT_Solve Time : %f ms", myQP->stats_->kkt_time * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "LDL Time       : %f ms", myQP->stats_->ldl_numeric * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "Diff	       : %f ms", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
-		RCLCPP_INFO(node_->get_logger(), "Iterations     : %ld", myQP->stats_->IterationCount);
-		RCLCPP_INFO(node_->get_logger(), "Maximum Iterations reached");
-	}
+    // if (myQP == NULL)
+    // {
+    //     RCLCPP_ERROR(node_->get_logger(), "QP Setup Failed");
+    //     return false;
+    // } else
+    // {
+    //     RCLCPP_INFO(node_->get_logger(), "Setup Time     : %f ms", myQP->stats_->tsetup * 1000.0);
+    // }
+	// if (ExitCode == QP_OPTIMAL)
+	// {
+	// 	RCLCPP_INFO(node_->get_logger(), "Solve Time     : %f ms", (myQP->stats_->tsolve + myQP->stats_->tsetup) * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "KKT_Solve Time : %f ms", myQP->stats_->kkt_time * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "LDL Time       : %f ms", myQP->stats_->ldl_numeric * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "Diff	       : %f ms", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "Iterations     : %ld", myQP->stats_->IterationCount);
+    //     RCLCPP_INFO(node_->get_logger(), "Optimal Solution Found");
+	// }
+	// if (ExitCode == QP_MAXIT)
+	// {
+	// 	RCLCPP_INFO(node_->get_logger(), "Solve Time     : %f ms", myQP->stats_->tsolve * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "KKT_Solve Time : %f ms", myQP->stats_->kkt_time * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "LDL Time       : %f ms", myQP->stats_->ldl_numeric * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "Diff	       : %f ms", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
+	// 	RCLCPP_INFO(node_->get_logger(), "Iterations     : %ld", myQP->stats_->IterationCount);
+	// 	RCLCPP_INFO(node_->get_logger(), "Maximum Iterations reached");
+	// }
 
-	if (ExitCode == QP_FATAL)
-	{
-		RCLCPP_ERROR(node_->get_logger(), "Unknown Error Detected");
-        return false;
-	}
+	// if (ExitCode == QP_FATAL)
+	// {
+	// 	RCLCPP_ERROR(node_->get_logger(), "Unknown Error Detected");
+    //     return false;
+	// }
 
-	if (ExitCode == QP_KKTFAIL)
-	{
-		RCLCPP_ERROR(node_->get_logger(), "LDL Factorization fail");
-        return false;
-	}
+	// if (ExitCode == QP_KKTFAIL)
+	// {
+	// 	RCLCPP_ERROR(node_->get_logger(), "LDL Factorization fail");
+    //     return false;
+	// }
 
     // update state_traj and control_traj
     /*! The Solution can be found as real pointer in myQP->x;It is an array of Dimension n*/
@@ -248,28 +248,29 @@ bool ManifoldMPC::solve_QP_qpSWIFT(const Eigen::VectorXd &initial_state,
     }
 
     
-    // 逐行输出
-    for (int i = 0; i < control_traj.rows(); ++i) {
-        // 输出control_traj 和 state_traj
-        std::stringstream control_traj_ss,state_traj_ss, grf_ref_ss, ref_traj_ss,control_var_ss, state_var_ss;
-        control_traj_ss << control_traj.row(i);
-        grf_ref_ss << grf_ref.row(i);
-        control_var_ss << get_control_var_from_QPSolver(myQP->x, i).transpose();
-        RCLCPP_INFO(node_->get_logger(), "control_traj[%d]: %s", i, control_traj_ss.str().c_str());
-        RCLCPP_INFO(node_->get_logger(), "grf_ref[%d]: %s", i, grf_ref_ss.str().c_str());
-        RCLCPP_INFO(node_->get_logger(), "control_qp[%d]: %s", i, control_var_ss.str().c_str());
-        state_traj_ss << state_traj.row(i+1);
-        ref_traj_ss << ref_traj.row(i+1);
-        state_var_ss << get_state_var_from_QPSolver(myQP->x, i).transpose();
-        RCLCPP_INFO(node_->get_logger(), "state_traj[%d]: %s", i+1, state_traj_ss.str().c_str());
-        RCLCPP_INFO(node_->get_logger(), "ref_traj[%d]: %s", i+1, ref_traj_ss.str().c_str());
-        RCLCPP_INFO(node_->get_logger(), "state_qp[%d]: %s", i+1, state_var_ss.str().c_str());
-    }
+    // // 逐行输出
+    // for (int i = 0; i < control_traj.rows(); ++i) {
+    //     // 输出control_traj 和 state_traj
+    //     std::stringstream control_traj_ss,state_traj_ss, grf_ref_ss, ref_traj_ss,control_var_ss, state_var_ss;
+    //     control_traj_ss << control_traj.row(i);
+    //     grf_ref_ss << grf_ref.row(i);
+    //     control_var_ss << get_control_var_from_QPSolver(myQP->x, i).transpose();
+    //     RCLCPP_INFO(node_->get_logger(), "control_traj[%d]: %s", i, control_traj_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "grf_ref[%d]: %s", i, grf_ref_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "control_qp[%d]: %s", i, control_var_ss.str().c_str());
+    //     state_traj_ss << state_traj.row(i+1);
+    //     ref_traj_ss << ref_traj.row(i+1);
+    //     state_var_ss << get_state_var_from_QPSolver(myQP->x, i).transpose();
+    //     RCLCPP_INFO(node_->get_logger(), "state_traj[%d]: %s", i+1, state_traj_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "ref_traj[%d]: %s", i+1, ref_traj_ss.str().c_str());
+    //     RCLCPP_INFO(node_->get_logger(), "state_qp[%d]: %s", i+1, state_var_ss.str().c_str());
+    // }
 
     QP_CLEANUP_dense(myQP);
 
     return true;
 }
+
 
 void ManifoldMPC::update_grf_ref(const std::vector<std::vector<bool>> &contact_schedule)
 {

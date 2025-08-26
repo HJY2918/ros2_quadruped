@@ -155,44 +155,7 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     // qp_int ExitCode = QP_SOLVE(myQP);
     QP_SOLVE(myQP);
 
-    // if (myQP != NULL)
-	// 	printf("Setup Time     : %f ms\n", myQP->stats_->tsetup * 1000.0);
-	// if (ExitCode == QP_OPTIMAL)
-	// {
-	// 	printf("Solve Time     : %f ms\n", (myQP->stats_->tsolve + myQP->stats_->tsetup) * 1000.0);
-	// 	printf("KKT_Solve Time : %f ms\n", myQP->stats_->kkt_time * 1000.0);
-	// 	printf("LDL Time       : %f ms\n", myQP->stats_->ldl_numeric * 1000.0);
-	// 	printf("Diff	       : %f ms\n", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
-	// 	printf("Iterations     : %ld\n", myQP->stats_->IterationCount);
-	// 	printf("Optimal Solution Found\n");
-	// }
-	// if (ExitCode == QP_MAXIT)
-	// {
-	// 	printf("Solve Time     : %f ms\n", myQP->stats_->tsolve * 1000.0);
-	// 	printf("KKT_Solve Time : %f ms\n", myQP->stats_->kkt_time * 1000.0);
-	// 	printf("LDL Time       : %f ms\n", myQP->stats_->ldl_numeric * 1000.0);
-	// 	printf("Diff	       : %f ms\n", (myQP->stats_->kkt_time - myQP->stats_->ldl_numeric) * 1000.0);
-	// 	printf("Iterations     : %ld\n", myQP->stats_->IterationCount);
-	// 	printf("Maximum Iterations reached\n");
-	// }
 
-	// if (ExitCode == QP_FATAL)
-	// {
-	// 	printf("Unknown Error Detected\n");
-	// }
-
-	// if (ExitCode == QP_KKTFAIL)
-	// {
-	// 	printf("LDL Factorization fail\n");
-	// }
-
-	/*! The Solution can be found as real pointer in myQP->x;It is an array of Dimension n*/
-	// std::cout << "Solution" << std::endl;
-
-	// for (int i = 0; i < n; ++i)
-	// {
-	// 	std::cout << "x[" << i << "]: " << myQP->x[i] << std::endl;
-	// }
 
     for (int i = 0; i < 12; ++i)
 	{

@@ -58,6 +58,21 @@ sudo ln -s /usr/local/lib/libcoinmumps.so.3 /usr/lib/libcoinmumps.so.3
 sudo ln -s /usr/local/lib/libcoinhsl.so.2 /usr/lib/libcoinhsl.so.2
 sudo ln -s /usr/local/lib/libipopt.so.3 /usr/lib/libipopt.so.3
 
+# 完善osqp
+cd ~/osqp             # 进到 OSQP 源码根目录
+rm -rf build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j"$(nproc)"
+sudo cmake --install build
+sudo ldconfig         # 刷新动态库缓存
+# 安装osqp-eigen
+cd ~/osqp-eigen       # 进到 OsqpEigen 源码根目录
+rm -rf build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j"$(nproc)"
+sudo cmake --install build
+sudo ldconfig
+
 ```
 2. 编译
 ```bash

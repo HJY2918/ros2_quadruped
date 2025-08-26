@@ -11,6 +11,7 @@
 // #include <mpc_controllers/RFMPCCtrl.hpp>
 // #include <mpc_controllers/cmpc.hpp>
 #include <mpc_controllers/manifoldMPC.hpp>
+#include <mpc_controllers/manifoldMPC_osqp.hpp>
 
 //! Local Body Planner library
 /*!

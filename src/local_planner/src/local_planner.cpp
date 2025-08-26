@@ -154,6 +154,9 @@ void LocalPlanner::initLocalBodyPlanner() {
     case 1:
         local_body_planner_nonlinear_ = std::make_shared<ManifoldMPC>(node);
         break;
+    case 2:
+        local_body_planner_nonlinear_ = std::make_shared<ManifoldMPCOSQP>(node);
+        break;
     default:
         RCLCPP_INFO(node->get_logger(), "Invalid controller choice, defaulting to ConvexMPC");
         local_body_planner_nonlinear_ = std::make_shared<ManifoldMPC>(node);
@@ -212,7 +215,6 @@ void LocalPlanner::robotStateCallback(std::shared_ptr<const quad_msgs::msg::Robo
 void LocalPlanner::cmdVelCallback(
     const quad_msgs::msg::Inputs::SharedPtr msg) {
     // Update the command velocity
-
     // x方向线性速度
     cmd_vel_[0] = (1 - cmd_vel_filter_const_) * cmd_vel_[0] + 
                   cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ly;
@@ -234,6 +236,8 @@ void LocalPlanner::cmdVelCallback(
 
     // Update the last command velocity message time
     last_cmd_vel_msg_time_ = clock.now();
+    // RCLCPP_INFO(node->get_logger(), "cmd_vel: [%f, %f, %f, %f, %f, %f]",
+    //             cmd_vel_[0], cmd_vel_[1], cmd_vel_[2], cmd_vel_[3], cmd_vel_[4], cmd_vel_[5]);
 }
 
 // -------------------------------获取body plan------------------------------------
@@ -336,6 +340,8 @@ void LocalPlanner::getReference()
              // 如果是站立，尽量稳定摇摆
             control_mode_ = LocalPlannerMode::STAND; // 进入站立模式
             VecM<double, 4> current_stand_pose;
+            // current_stand_pose << support_center[0], support_center[1], current_state_[4],
+            //     current_state_[5];
             current_stand_pose << support_center[0], support_center[1], 0,
                 current_state_[5];
             stand_pose_ = stand_pose_ * (1 - 1 / update_rate_) +
@@ -349,6 +355,7 @@ void LocalPlanner::getReference()
         ref_body_plan_(0, 2) = z_des_ + ref_ground_height_(0);
         ref_body_plan_(0, 3) = 0;
         ref_body_plan_(0, 4) = 0;   // pitch
+        // ref_body_plan_(0, 4) = stand_pose_[2];  // pitch
         ref_body_plan_(0, 5) = stand_pose_[3];  // yaw
         ref_body_plan_(0, 6) = cmd_vel_[0] * cos(current_state_[5]) -
                                cmd_vel_[1] * sin(current_state_[5]);

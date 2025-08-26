@@ -51,6 +51,7 @@ add_library(${PROJECT_NAME} SHARED
   # src/convexmpc.cpp
   src/RFMPCCtrl.cpp
   src/manifoldMPC.cpp
+  src/manifoldMPC_osqp.cpp
   # src/cmpc.cpp
   # src/quadProgpp/Array.cc
   # src/quadProgpp/QuadProg++.cc

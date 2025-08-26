@@ -109,24 +109,19 @@ inline Mat3<double> rpyToRotMat(const Vec3<double> &rpy) {
 }
 
 inline Eigen::Vector3d Log(const Eigen::Matrix3d &R) {
-  Eigen::Vector3d w;
-  double cosValue = R.trace() / 2.0 - 1 / 2.0;
-  if (cosValue > 1.0f) {
-    cosValue = 1.0f;
-  } else if (cosValue < -1.0f) {
-    cosValue = -1.0f;
-  }
-
-  const double angle = acos(cosValue);
   Eigen::Vector3d v;
+  double cosValue = (R.trace() - 1.0) / 2.0;
+  // Clamp cosValue to avoid domain errors due to numerical issues
+  cosValue = std::min(1.0, std::max(-1.0, cosValue));
 
-  if (fabs(angle) < 1e-5) {
-    v = Vec3<double>(0, 0, 0);
-  } else if (fabs(angle - M_PI) < 1e-5) { // pi附近的特殊情况，感觉有点问题
+  const double angle = acos(cosValue); // The angle of rotation
+  if (fabs(angle) < 1e-6) {
+    v.setZero();
+  } else if (fabs(angle - M_PI) < 1e-6) { // pi附近的特殊情况，感觉有点问题
       v = angle * Vec3<double>(R(0, 0) + 1, R(0, 1), R(0, 2)) /
             sqrt(2 * (1 + R(0, 0)));
   } else {
-      v = angle / (2.0f * sin(angle)) *
+      v = angle / (2.0 * sin(angle)) *
             Vec3<double>(R(2, 1) - R(1, 2), R(0, 2) - R(2, 0), R(1, 0) - R(0, 1));
   }
 
@@ -137,7 +132,7 @@ inline Eigen::Vector3d Log(const Eigen::Matrix3d &R) {
 inline RotMat<double> Exp(const Vec3<double> &w) {
     double theta = w.norm();
     Mat3<double> w_hat = skew(w);
-    if (theta < 1e-5) {
+    if (theta < 1e-6) {
       return Eigen::Matrix3d::Identity();
     } else { 
       Eigen::Matrix3d R = Eigen::Matrix3d::Identity() + sin(theta) / theta * w_hat + (1 - cos(theta)) / (theta * theta) * w_hat * w_hat;
@@ -148,7 +143,7 @@ inline RotMat<double> Exp(const Vec3<double> &w) {
 inline Mat3<double> rightJacobianofSO3(const Vec3<double> &w) {
   Mat3<double> w_hat = skew(w);
   double theta = w.norm();
-  if (theta < 1e-5) {
+  if (theta < 1e-6) {
     return Eigen::Matrix3d::Identity();
   } else {
     return Eigen::Matrix3d::Identity() - (1 - cos(theta)) / (pow(theta, 2)) * w_hat + (theta - sin(theta)) / (pow(theta, 3)) * w_hat * w_hat;
