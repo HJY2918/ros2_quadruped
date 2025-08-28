@@ -119,9 +119,6 @@ private:
     void get_A_b(const Eigen::VectorXd &foot_positions_body_vec, 
       const Vec3<double> &ddPcd, const Vec3<double> &dWbd, const RotMat<double> &rotM);
 
-
-
-
 private:
     inline Eigen::VectorXd get_control_var_from_QPSolver(const Eigen::VectorXd &solution, int idx){
       return solution.segment<CONTROL_DIM>(STATE_DIM * (N_ + 1) + CONTROL_DIM * idx);

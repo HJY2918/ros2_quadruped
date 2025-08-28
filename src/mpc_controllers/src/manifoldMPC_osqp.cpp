@@ -145,9 +145,9 @@ ManifoldMPCOSQP::ManifoldMPCOSQP(rclcpp::Node::SharedPtr node) : MPCBase(node)
     F_prev_.setZero();
 
     Kp_p_ = Vec3<double>(150, 150, 150).asDiagonal();
-    Kd_p_ = Vec3<double>(50, 50, 50).asDiagonal();
-    Kp_w_ = Vec3<double>(400, 400, 400).asDiagonal();
-    Kd_w_ = Vec3<double>(60, 60, 60).asDiagonal();
+    Kd_p_ = Vec3<double>(25, 25, 25).asDiagonal();
+    Kp_w_ = Vec3<double>(200, 200, 200).asDiagonal();
+    Kd_w_ = Vec3<double>(30, 30, 30).asDiagonal();
 
     A_.setZero();
     b_.setZero();
