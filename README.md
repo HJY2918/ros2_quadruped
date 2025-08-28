@@ -97,7 +97,19 @@ ros2 run keyboard_input keyboard_input
 ```bash
 ros2 launch local_planner local_planner.launch.py
 ```
-站立模式下启动local_planner可以进入MPC控制，目前这部分求解会失败，待完善...
+
+# 数据采集
+增加了数据采集模块，使用方法如下：
+1. 启动ros2 bag record，记录话题数据 
+“/leg_controller/grf_array”：地面作用力数据
+“/leg_controller/robot_state_topic”：机器人状态数据
+“/leg_controller/trajectry_robot_state”：期望状态数据
+
+2. 解析.db3文件数据
+修改commands/read_db3/read_db3.py文件中的.db3文件的路径，运行python3脚本
+```bash
+python3 /read_db3/read_db3.py
+```
 
 # 功能
 - commands为键盘和遥控器控制功能包
