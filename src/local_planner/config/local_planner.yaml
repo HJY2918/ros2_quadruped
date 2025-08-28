@@ -1,7 +1,5 @@
 local_planner: #包名
   ros__parameters:
-    mass: 15.097
-    interia: [0.0792, 0.2085, 0.2265]
     update_rate: 300.0 # Hz
     timestep: 0.03 # s 和MPC计算时间一致
     horizon_length: 26 # timesteps
@@ -14,7 +12,7 @@ local_planner: #包名
     stand_cmd_vel_threshold: 0.1
     stand_pos_error_threshold: 0.05
     use_twist_input: true
-    controller_choose: 2  # 0:nmpc, 1: ManifoldMPC, 2: ManifoldMPCOSQP
+    controller_choose: 2  # 0:nmpc, 1: ManifoldMPC, 2: ManifoldMPCOSQP 3:balancecontroller
 
     local_footstep_planner:
         grf_weight: 0.5
@@ -51,6 +49,13 @@ local_planner: #包名
       Qf_weight: [10.0, 10.0, 10.0, 2.0, 2.0, 10.0, 8.0, 8.0, 10.0, 4.0, 4.0, 10.0]
       R_weight: [0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0]
 
+    balancecontroller:
+      alpha: 0.001
+      beta: 0.1
+      mu: 0.4
+      W: [10.0, 10.0, 4.0, 10.0, 10.0, 4.0, 10.0, 10.0, 4.0, 10.0, 10.0, 4.0]
+      S: [20.0, 20.0, 50.0, 450.0, 450.0, 450.0]
+      U: [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]
 
     manifoldmpc:
       mu: 0.4
@@ -65,7 +70,8 @@ local_planner: #包名
       # Q_weight: [5.0, 5.0, 20.0, 0.1, 0.1, 0.2, 10.0, 10.0, 0.5, 0.05, 5.0, 0.01]
       # Q_weight: [50.0, 50.0, 20.0, 0.1, 0.1, 0.2, 200.0, 200.0, 200.0, 100.0, 100.0, 100.0]
       # Q_weight: [5.0, 5.0, 20.0, 0.1, 0.1, 0.2, 0.5, 50.0, 0.5, 0.05, 0.05, 0.01]
-      Q_weight: [5.0, 5.0, 30.0, 0.1, 0.1, 0.2, 0.5, 50.0, 0.5, 0.05, 0.05, 0.01]
+      # Q_weight: [5.0, 5.0, 30.0, 0.1, 0.1, 0.2, 0.5, 50.0, 0.5, 0.05, 0.05, 0.01]
+      Q_weight: [5.0, 5.0, 30.0, 0.1, 0.1, 0.2, 0.5, 50.0, 0.5, 0.05, 0.5, 0.01]
       R_weight: [!!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5]
       # R_weight: [!!float 1e-5, !!float 1e-5, !!float 1e-5, !!float 1e-3, !!float 1e-5, !!float 1e-5, !!float 1e-3, !!float 1e-5, !!float 3e-5, !!float 1e-5, !!float 1e-5, !!float 3e-5]
 

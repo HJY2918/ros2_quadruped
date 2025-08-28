@@ -47,14 +47,14 @@ find_package(OsqpEigen REQUIRED)
 
 
 add_library(${PROJECT_NAME} SHARED
-  # src/balance_controller.cpp
+  src/balance_controller.cpp
   # src/convexmpc.cpp
   src/RFMPCCtrl.cpp
   src/manifoldMPC.cpp
   src/manifoldMPC_osqp.cpp
   # src/cmpc.cpp
-  # src/quadProgpp/Array.cc
-  # src/quadProgpp/QuadProg++.cc
+  src/quadProgpp/Array.cc
+  src/quadProgpp/QuadProg++.cc
 )
 
 # 包含头文件目录
