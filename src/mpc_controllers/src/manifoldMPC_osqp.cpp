@@ -195,8 +195,8 @@ bool ManifoldMPCOSQP::computeLegPlan(
      Eigen::MatrixXd &state_traj,
     Eigen::MatrixXd &control_traj) 
 {
-    // update_grf_ref2(contact_schedule);
-    update_grf_ref3(initial_state, ref_traj, contact_schedule, foot_positions_body);
+    update_grf_ref2(contact_schedule);
+    // update_grf_ref3(initial_state, ref_traj, contact_schedule, foot_positions_body);
 
     // 求解
     bool success = this->computePlan(initial_state, ref_traj, contact_schedule,

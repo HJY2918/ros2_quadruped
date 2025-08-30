@@ -12,7 +12,7 @@ local_planner: #包名
     stand_cmd_vel_threshold: 0.1
     stand_pos_error_threshold: 0.05
     use_twist_input: true
-    controller_choose: 3  # 0:nmpc, 1: ManifoldMPC, 2: ManifoldMPCOSQP 3:balancecontroller
+    controller_choose: 1  # 0:nmpc, 1: ManifoldMPC, 2: ManifoldMPCOSQP 3:balancecontroller
 
     local_footstep_planner:
         grf_weight: 0.5
