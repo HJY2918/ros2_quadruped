@@ -48,6 +48,7 @@ find_package(OsqpEigen REQUIRED)
 
 add_library(${PROJECT_NAME} SHARED
   src/balance_controller.cpp
+  src/balance_controller_qp.cpp
   # src/convexmpc.cpp
   src/RFMPCCtrl.cpp
   src/manifoldMPC.cpp

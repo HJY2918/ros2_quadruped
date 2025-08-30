@@ -68,20 +68,14 @@ BalanceController::BalanceController(rclcpp::Node::SharedPtr node): MPCBase(node
     ud_solver.settings()->setVerbosity(false); // output
     ud_solver.settings()->setAlpha(1.6);               // 过松弛
     ud_solver.settings()->setAdaptiveRho(true);        // 自适应 rho
-    ud_solver.settings()->setPolish(true);             // 开启精修
+    // ud_solver.settings()->setPolish(true);             // 开启精修
     ud_solver.settings()->setWarmStart(true);
     ud_solver.settings()->setAbsoluteTolerance(1e-4);
     ud_solver.settings()->setRelativeTolerance(1e-4);
-    ud_solver.settings()->setMaxIteration(500);
+    ud_solver.settings()->setMaxIteration(100);
     // ud_solver.settings()->setTimeLimit(0.005);  // 秒级上限
     ud_solver.data()->setNumberOfVariables(CONTROL_DIM);
     ud_solver.data()->setNumberOfConstraints(CONTRAINT_DIM * 4);
-
-    // ud_solver.data()->setHessianMatrix(ud_hessian);
-    // ud_solver.data()->setGradient(ud_gradient);
-    // ud_solver.data()->setLinearConstraintsMatrix(ud_linearMatrix);
-    // ud_solver.data()->setLowerBound(ud_lowerBound);
-    // ud_solver.data()->setUpperBound(ud_upperBound);
 
     RCLCPP_INFO(node_->get_logger(), "Blance Controller initialized");
 }
@@ -145,7 +139,7 @@ bool BalanceController::computePlan(const Eigen::VectorXd &initial_state, const 
         // expected body acceleration
         ddPcd = Kp_p_ * (ref_p - pos) + Kd_p_ * (ref_v - vel);
         dWbd =  Kp_w_ * math::rotMatToExp(rotd_matrix * rot_matrix.transpose()) + 
-                Kd_w_ * (Vec3<double>(0, 0, 0) - omega);
+                Kd_w_ * (ref_w - omega);
 
         get_A_b(foot_positions.row(i).transpose(), ddPcd, dWbd, rot_matrix);
         Eigen::Matrix<double, CONTROL_DIM, CONTROL_DIM> dense_ud_hessian;
@@ -187,11 +181,11 @@ bool BalanceController::computePlan(const Eigen::VectorXd &initial_state, const 
         }
         // Update the solution
         Eigen::VectorXd ud_solution = ud_solver.getSolution();
-        for (int j = 0; j < NUM_LEG; ++j) {
-            if (!contact_schedule.at(i).at(j) || ud_solution(3 * j + 2) < 0) {
-                RCLCPP_WARN(rclcpp::get_logger("balance_controller"), "Leg %d is not in contact or has negative vertical force", j);
-            }
-        }
+        // for (int j = 0; j < NUM_LEG; ++j) {
+        //     if (!contact_schedule.at(i).at(j) || ud_solution(3 * j + 2) < 0) {
+        //         RCLCPP_WARN(rclcpp::get_logger("balance_controller"), "Leg %d is not in contact or has negative vertical force", j);
+        //     }
+        // }
         // if (i == 0)
         // {
             F_prev_ = ud_solution;

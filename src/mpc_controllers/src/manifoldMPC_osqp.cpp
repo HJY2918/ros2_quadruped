@@ -75,9 +75,9 @@ ManifoldMPCOSQP::ManifoldMPCOSQP(rclcpp::Node::SharedPtr node) : MPCBase(node)
     // settings
     solver.settings()->setVerbosity(false); // output
     solver.settings()->setWarmStart(true);
-    solver.settings()->setAbsoluteTolerance(1e-3);
-    solver.settings()->setRelativeTolerance(1e-3);
-    solver.settings()->setMaxIteration(150);
+    solver.settings()->setAbsoluteTolerance(1e-4);
+    solver.settings()->setRelativeTolerance(1e-4);
+    solver.settings()->setMaxIteration(200);
     solver.data()->setNumberOfVariables(STATE_DIM * (N_ + 1) + CONTROL_DIM * N_);
     solver.data()->setNumberOfConstraints(STATE_DIM * (N_ + 1) + 4 * CONTRAINT_DIM * N_);
 

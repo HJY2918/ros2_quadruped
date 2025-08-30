@@ -7,6 +7,7 @@
 #include <nmpc_controller/nmpc_controller.hpp>
 
 #include <mpc_controllers/balance_controller.hpp>
+#include <mpc_controllers/balance_controller_qp.hpp>
 // #include <mpc_controllers/convexmpc.hpp>
 // #include <mpc_controllers/RFMPCCtrl.hpp>
 // #include <mpc_controllers/cmpc.hpp>
