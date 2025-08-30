@@ -2,7 +2,13 @@
 #define BALANCE_CONTROLLER_HPP_
 
 #include "mpc_controllers/mpcbase.hpp"
-#include "mpc_controllers/quadProgpp/QuadProg++.hh"
+// #include "mpc_controllers/quadProgpp/QuadProg++.hh"
+#include <OsqpEigen/OsqpEigen.h>
+
+#define STATE_DIM 12
+#define CONTROL_DIM 12
+#define CONTRAINT_DIM 5
+#define NUM_LEG 4
 class BalanceController: public MPCBase
 {
 public:
@@ -29,37 +35,34 @@ public:
                         Eigen::MatrixXd &state_traj,
                         Eigen::MatrixXd &control_traj) override;
 
-    /** Method to update the prediction horizon length */
-    void updateHorizonLength();
 
 
 private:
-    /// Whether enable variable horizon
-    bool enable_variable_horizon_ = false;
+    void get_A_b(const Eigen::VectorXd &foot_positions_body_vec, 
+      const Vec3<double> &ddPcd, const Vec3<double> &dWbd, const RotMat<double> &rotM);
 
-    /// Horizon length, maximal horizon length, minimal horizon length
-    int N_max_, N_min_;
-
-    /// Whether warm start is needed
-    bool require_init_;
-
-    void calMatrixA(const MatMN<double,3,4> &feet_pos_2_body, const RotMat<double> &rotM);
-
-    void calVectorBd(const Vec3<double> &ddPcd, const Vec3<double> &dWbd, const RotMat<double> &rotM);
-
-    void calConstraints(const Vec4<int> &contact);
-
-    void solveQP();
-
-    MatMN<double,12,12> G_, W_, U_;
-    MatMN<double,6,6> S_;
-    VecM<double,6> bd_;
-    VecM<double,12> F_, F_prev_, g0T_;
-    double alpha_, beta_, friction_ratio_;
-    Eigen::MatrixXd CE_, CI_;
-    Eigen::VectorXd ce0_, ci0_;
+    Eigen::DiagonalMatrix<double, 6> S_;
+    Eigen::DiagonalMatrix<double, 12> W_;
+    Eigen::DiagonalMatrix<double, 12> U_;
+    VecM<double,12> F_, F_prev_;
+    double alpha_, beta_, mu_;
     Eigen::Matrix<double, 6, 12> A_;
-    Eigen::Matrix<double, 5, 3> friction_mat_;
+    VecM<double,6> b_;
+
+    double fz_max = 180.0;
+
+    Mat3<double> Kp_p_;
+    Mat3<double> Kd_p_;
+    Mat3<double> Kp_w_;
+    Mat3<double> Kd_w_;
+
+    OsqpEigen::Solver ud_solver;
+    // allocate QP problem matrices and vectors
+    Eigen::SparseMatrix<double> ud_hessian;
+    Eigen::VectorXd ud_gradient;
+    Eigen::SparseMatrix<double> ud_linearMatrix;
+    Eigen::VectorXd ud_lowerBound;
+    Eigen::VectorXd ud_upperBound;
 };
 
 
