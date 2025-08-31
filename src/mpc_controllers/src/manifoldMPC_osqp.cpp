@@ -251,7 +251,6 @@ bool ManifoldMPCOSQP::solve_QP_OSQP(const Eigen::VectorXd &initial_state,
     // update state and control trajectories
     for (int ihor = 0; ihor < N_ - 1; ihor++) {
         control_traj.row(ihor) = grf_ref.row(ihor) + get_control_var_from_QPSolver(QPSolution, ihor).transpose();
-        // grf_ref.row(ihor) = control_traj.row(ihor);
         state_traj.block<1, 3>(ihor + 1, 0) = ref_traj.block<1, 3>(ihor + 1, 0) + get_state_pos_from_QPSolver(QPSolution, ihor + 1).transpose(); // position
         state_traj.block<1, 3>(ihor + 1, 6) = ref_traj.block<1, 3>(ihor + 1, 6) + get_state_vel_from_QPSolver(QPSolution, ihor + 1).transpose(); // vel
         RotMat<double> Rotd = math::rpyToRotMat(ref_traj.block<1, 3>(ihor + 1, 3));

@@ -35,7 +35,9 @@ class RVizInterface{
    * @brief Callback function to handle new body plan data
    * @param[in] msg plan message contining interpolated output of body planner
    */
-  void robotPlanCallback(const quad_msgs::msg::RobotPlan::SharedPtr msg);  
+  // void robotPlanCallback(const quad_msgs::msg::RobotPlan::SharedPtr msg);  
+  void robotPlanCallback(const quad_msgs::msg::RobotPlan::SharedPtr msg,
+                         const int pub_id);
 
   /**
    * @brief Callback function to handle new grf data
@@ -74,8 +76,10 @@ class RVizInterface{
    * node
    * @param[in] pub_id Identifier of which publisher to use to handle this data
    */
-  void robotStateEstimateCallback(const quad_msgs::msg::RobotState::SharedPtr msg);
-  void robotStateTrajectoryCallback(const quad_msgs::msg::RobotState::SharedPtr msg);
+  // void robotStateEstimateCallback(const quad_msgs::msg::RobotState::SharedPtr msg);
+  // void robotStateTrajectoryCallback(const quad_msgs::msg::RobotState::SharedPtr msg);
+  void robotStateCallback(const quad_msgs::msg::RobotState::SharedPtr msg,
+                          const int pub_id);
 
   // Subscribers
 //   rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr global_plan_sub_;

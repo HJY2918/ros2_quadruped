@@ -58,7 +58,7 @@ sudo ln -s /usr/local/lib/libcoinmumps.so.3 /usr/lib/libcoinmumps.so.3
 sudo ln -s /usr/local/lib/libcoinhsl.so.2 /usr/lib/libcoinhsl.so.2
 sudo ln -s /usr/local/lib/libipopt.so.3 /usr/lib/libipopt.so.3
 
-# 完善osqp
+# 安装osqp
 cd ~/osqp             # 进到 OSQP 源码根目录
 rm -rf build
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -108,7 +108,7 @@ ros2 launch local_planner local_planner.launch.py
 2. 解析.db3文件数据
 修改commands/read_db3/read_db3.py文件中的.db3文件的路径，运行python3脚本
 ```bash
-python3 /read_db3/read_db3.py
+python3 ./read_db3/read_db3.py
 ```
 
 # 功能

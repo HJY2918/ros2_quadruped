@@ -17,58 +17,73 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
   net_grf_color_ = {55,51,58};      // Black
   individual_grf_color_ = {45,31,38};      // Black
 
-  double period = 0.54, dt = 0.03;
+  double period = 0.36, dt = 0.03;
   orientation_subsample_interval_ = int(period / dt);
   
 
-  // 订阅者
+  // -------------------------------------Setup plan subs and pubs------------------------------
+  // local_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>("/local_planner/robot_plan", 1,
+    // std::bind(&RVizInterface::robotPlanCallback, this, std::placeholders::_1)); 
+  // global_plan_sub_ = node_->create_subscription<quad_msgs::msg::RobotPlan>(
+  //     global_plan_topic, 1,
+  //     [this](const quad_msgs::msg::RobotPlan::SharedPtr msg) {
+  //       this->robotPlanCallback(msg, GLOBAL);
+  //     });
   local_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>("/local_planner/robot_plan", 1,
-    std::bind(&RVizInterface::robotPlanCallback, this, std::placeholders::_1)); 
-
+    [this](const quad_msgs::msg::RobotPlan::SharedPtr msg) {
+        this->robotPlanCallback(msg, LOCAL);
+      });
+  local_plan_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/local_plan_viz", 1); // 发布mpc窗口内规划的位置
+  local_plan_ori_viz_pub_ = nh_->create_publisher<geometry_msgs::msg::PoseArray>("/local_plan_ori_viz", 1); // 发布mpc窗口内规划的姿态
+  local_plan_grf_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::MarkerArray>("/local_plan_grf_viz", 1); // 发布mpc窗口内规划的反作用力数组
+  discrete_body_plan_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/discrete_body_plan_viz", 1); // 没用
+  
   grf_sub_ = nh_->create_subscription<quad_msgs::msg::GRFArray>("/leg_controller/grf_array", 1, 
-    std::bind(&RVizInterface::grfCallback, this, std::placeholders::_1)); // 规划的地面反作用力
+    std::bind(&RVizInterface::grfCallback, this, std::placeholders::_1)); // 当前插值后得到的地面反作用力,转换后current_grf_viz_pub_
+  current_grf_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::MarkerArray>("/current_grf_viz", 1); // 发布当前插值后的期望的地面反作用力
+  // ---------------------------------------------------------------------------------------------------------------
 
+  // --------------------------------落脚点和多样条插值轨迹-------------------------------------------------------
   foot_plan_discrete_sub_ = nh_->create_subscription<quad_msgs::msg::MultiFootPlanDiscrete>("/local_planner/foot_plan_discrete", 1, 
     std::bind(&RVizInterface::footPlanDiscreteCallback, this, std::placeholders::_1));
-
   foot_plan_continuous_sub_ = nh_->create_subscription<quad_msgs::msg::MultiFootPlanContinuous>("/local_planner/foot_plan_continuous", 1,
     std::bind(&RVizInterface::footPlanContinuousCallback, this, std::placeholders::_1));
-
-  // 订阅
-  state_estimate_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/robot_state_topic", 1, 
-    std::bind(&RVizInterface::robotStateEstimateCallback, this, std::placeholders::_1)); // 估计的机器人状态，看成是真值
-
-  trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/trajectry_robot_state", 1, 
-    std::bind(&RVizInterface::robotStateTrajectoryCallback, this, std::placeholders::_1)); // 规划的机器人状态
   
-    // 发布者,发给RIVZ显示
-  local_plan_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/local_plan_viz", 1); // 发布规划的位置
-  local_plan_ori_viz_pub_ = nh_->create_publisher<geometry_msgs::msg::PoseArray>("/local_plan_ori_viz", 1); // 发布规划的姿态
-  local_plan_grf_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::MarkerArray>("/local_plan_grf_viz", 1); // 发布规划的反作用力数组
-  current_grf_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::MarkerArray>("/current_grf_viz", 1); // 发布当前期望的地面反作用力，插值后的
-  // discrete_body_plan_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/discrete_body_plan_viz", 1); 
   foot_plan_discrete_viz_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/foot_plan_discrete_viz", 1); // 发布离散的足部规划
-  
-
-  // 发布者，用于state traces
-  state_estimate_trace_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/state_estimate_trace", 1); // 发布估计的实际机器人状态轨迹
-  trajectory_state_trace_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/trajectory_state_trace", 1); // 发布期望的机器人状态轨迹
-
-  // 发布者，用于传感器状态发布
-  // estimate_joint_states_viz_pub_ = nh_->create_publisher<sensor_msgs::msg::JointState>("visualization/estimate_joint_states", 1);
-  trajectory_joint_states_viz_pub_ = nh_->create_publisher<sensor_msgs::msg::JointState>("/visualization/trajectory_joint_states", 1); // 发布期望的关节状态
-
   foot_0_plan_continuous_viz_pub_ = nh_->create_publisher<nav_msgs::msg::Path>("/foot_0_plan_continuous_viz", 1); // 发布连续的足部规划
   foot_1_plan_continuous_viz_pub_ = nh_->create_publisher<nav_msgs::msg::Path>("/foot_1_plan_continuous_viz", 1);
   foot_2_plan_continuous_viz_pub_ = nh_->create_publisher<nav_msgs::msg::Path>("/foot_2_plan_continuous_viz", 1);
   foot_3_plan_continuous_viz_pub_ = nh_->create_publisher<nav_msgs::msg::Path>("/foot_3_plan_continuous_viz", 1);
+  // ---------------------------------------------------------------------------------------------------------------
+  
+  // ---------------------------------------------状态跟踪subs&pubs------------------------------------------------------
+  // state_estimate_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/robot_state_topic", 1, 
+  //   std::bind(&RVizInterface::robotStateEstimateCallback, this, std::placeholders::_1)); // 估计的机器人状态，看成是真值
+  state_estimate_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>(
+      "/leg_controller/robot_state_topic", 1,
+      [this](const quad_msgs::msg::RobotState::SharedPtr msg) {
+        this->robotStateCallback(msg, ESTIMATE);
+      });
+  state_estimate_trace_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/state_estimate_trace", 1); // 发布估计的实际机器人状态轨迹
 
+  // trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/trajectry_robot_state", 1, 
+  // std::bind(&RVizInterface::robotStateTrajectoryCallback, this, std::placeholders::_1)); // 规划的机器人状态
+  trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>(
+          "/leg_controller/trajectry_robot_state", 1,
+          [this](const quad_msgs::msg::RobotState::SharedPtr msg) {
+            this->robotStateCallback(msg, TRAJECTORY);
+          });
+  // 发布期望的机器人状态轨迹,键盘控制下发布的是插值的参考轨迹，global planner则发布全局轨迹
+  trajectory_state_trace_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/trajectory_state_trace", 1); 
+  trajectory_joint_states_viz_pub_ = nh_->create_publisher<sensor_msgs::msg::JointState>("/visualization/trajectory_joint_states", 1); // 发布期望的关节状态
 
+  // --------------------------------------------------------------------------------------------------
+  
+
+  // ---------------------------------------------------------------------------------------------------------------------------
    // 初始化 TransformBroadcaster
-   estimate_base_tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>(nh_);
-   trajectory_base_tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>(nh_);
-
-
+  estimate_base_tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>(nh_);
+  trajectory_base_tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>(nh_);
 
   // Initialize Path message to visualize body plan
   state_estimate_trace_msg_.action = visualization_msgs::msg::Marker::ADD;
@@ -112,9 +127,12 @@ void RVizInterface::spin() {
 }
 
 
-void RVizInterface::robotPlanCallback(const quad_msgs::msg::RobotPlan::SharedPtr msg)
+// void RVizInterface::robotPlanCallback(const quad_msgs::msg::RobotPlan::SharedPtr msg)
+
+void RVizInterface::robotPlanCallback(
+    const quad_msgs::msg::RobotPlan::SharedPtr msg, const int pub_id)
 {
-    const int pub_id = LOCAL;
+    // const int pub_id = LOCAL;
   // Initialize Path message to visualize body plan
     visualization_msgs::msg::Marker body_plan_viz;
     body_plan_viz.header = msg->header;
@@ -421,8 +439,8 @@ void RVizInterface::footPlanContinuousCallback(const quad_msgs::msg::MultiFootPl
     foot_3_plan_continuous_viz_pub_->publish(foot_paths[3]);
 }
 
-void RVizInterface::robotStateEstimateCallback(const quad_msgs::msg::RobotState::SharedPtr msg)
-{
+void RVizInterface::robotStateCallback(
+    const quad_msgs::msg::RobotState::SharedPtr msg, const int pub_id) {
   // Make a transform message for the body, populate with state estimate data
     geometry_msgs::msg::TransformStamped transformStamped;
     transformStamped.header = msg->header;
@@ -443,90 +461,48 @@ void RVizInterface::robotStateEstimateCallback(const quad_msgs::msg::RobotState:
     Eigen::Vector3d current_pos, last_pos;
     quad_utils::pointMsgToEigen(msg->body.pose.position, current_pos);
 
-    // transformStamped.child_frame_id = tf_prefix_ + "_estimate/body";
-    transformStamped.child_frame_id = "base";
+    if (pub_id == ESTIMATE) {
+      // transformStamped.child_frame_id = tf_prefix_ + "_estimate/body";
+      transformStamped.child_frame_id = "base";
 
-    estimate_base_tf_br_->sendTransform(transformStamped);
-    // estimate_joint_states_viz_pub_->publish(joint_msg); // 注释掉，不发布关节状态, 已经由joint_broadcast发布
+      estimate_base_tf_br_->sendTransform(transformStamped);
+      // estimate_joint_states_viz_pub_->publish(joint_msg); // 注释掉，不发布关节状态, 已经由joint_broadcast发布
 
-    quad_utils::pointMsgToEigen(state_estimate_trace_msg_.points.back(), last_pos);
+      quad_utils::pointMsgToEigen(state_estimate_trace_msg_.points.back(), last_pos);
 
+      // Erase trace if state displacement exceeds threshold, otherwise show
+      if ((current_pos - last_pos).norm() >= trace_reset_threshold_) {
+        state_estimate_trace_msg_.action = visualization_msgs::msg::Marker::DELETEALL;
+        state_estimate_trace_msg_.points.clear();
+      } else {
+        state_estimate_trace_msg_.action = visualization_msgs::msg::Marker::ADD;
+      }
+      //  RCLCPP_INFO(nh_->get_logger(), "Current pos: %f, %f, %f", current_pos.x(), current_pos.y(), current_pos.z());
+      state_estimate_trace_msg_.points.push_back(msg->body.pose.position);
+      state_estimate_trace_msg_.header.stamp = joint_msg.header.stamp;
+      state_estimate_trace_pub_->publish(state_estimate_trace_msg_);
+    } else if (pub_id == TRAJECTORY) {
+      transformStamped.child_frame_id = "go2_trajectory/base"; //不能用大写字母
+      // transformStamped.child_frame_id = "base";
+      trajectory_base_tf_br_->sendTransform(transformStamped);
+      trajectory_joint_states_viz_pub_->publish(joint_msg);
 
-    // Erase trace if state displacement exceeds threshold, otherwise show
-    if ((current_pos - last_pos).norm() >= trace_reset_threshold_) {
-      state_estimate_trace_msg_.action = visualization_msgs::msg::Marker::DELETEALL;
-      state_estimate_trace_msg_.points.clear();
+      quad_utils::pointMsgToEigen(trajectory_state_trace_msg_.points.back(), last_pos);
+
+      // Erase trace if state displacement exceeds threshold, otherwise show
+      if ((current_pos - last_pos).norm() >= trace_reset_threshold_) {
+        trajectory_state_trace_msg_.action = visualization_msgs::msg::Marker::DELETEALL;
+        trajectory_state_trace_msg_.points.clear();
+      } else {
+        trajectory_state_trace_msg_.action = visualization_msgs::msg::Marker::ADD;
+      }
+
+      trajectory_state_trace_msg_.points.push_back(msg->body.pose.position);
+      trajectory_state_trace_msg_.header.stamp = joint_msg.header.stamp;
+      trajectory_state_trace_pub_->publish(trajectory_state_trace_msg_);  
     } else {
-      state_estimate_trace_msg_.action = visualization_msgs::msg::Marker::ADD;
+      RCLCPP_WARN_THROTTLE(
+          nh_->get_logger(), *nh_->get_clock(), 1000,
+          "Invalid publisher id, not publishing robot state to rviz");
     }
-    //  RCLCPP_INFO(nh_->get_logger(), "Current pos: %f, %f, %f", current_pos.x(), current_pos.y(), current_pos.z());
-    state_estimate_trace_msg_.points.push_back(msg->body.pose.position);
-    state_estimate_trace_msg_.header.stamp = joint_msg.header.stamp;
-    state_estimate_trace_pub_->publish(state_estimate_trace_msg_);
-   
-}
-
-
-void RVizInterface::robotStateTrajectoryCallback(const quad_msgs::msg::RobotState::SharedPtr msg)
-{
-  // Make a transform message for the body, populate with state estimate data
-    geometry_msgs::msg::TransformStamped transformStamped;
-    transformStamped.header = msg->header;
-    transformStamped.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
-    transformStamped.header.frame_id = map_frame_;
-    transformStamped.transform.translation.x = msg->body.pose.position.x;
-    transformStamped.transform.translation.y = msg->body.pose.position.y;
-    transformStamped.transform.translation.z = msg->body.pose.position.z;
-    transformStamped.transform.rotation = msg->body.pose.orientation;
-
-    // Copy the joint portion of the state estimate message to a new message
-    sensor_msgs::msg::JointState joint_msg = msg->joints;
-
-    // Set the header to the main header of the state estimate message and publish
-    joint_msg.header = msg->header;
-    joint_msg.header.stamp = rclcpp::Clock(RCL_ROS_TIME).now();
-
-    Eigen::Vector3d current_pos, last_pos;
-    quad_utils::pointMsgToEigen(msg->body.pose.position, current_pos);
-    
-    // else if (pub_id == GROUND_TRUTH) {
-    //   transformStamped.child_frame_id = tf_prefix_ + "_ground_truth/body";
-
-    //   ground_truth_base_tf_br_->sendTransform(transformStamped);
-    //   ground_truth_joint_states_viz_pub_->publish(joint_msg);
-
-    //   quad_utils::pointMsgToEigen(ground_truth_state_trace_msg_.points.back(), last_pos);
-
-    //   // Erase trace if state displacement exceeds threshold, otherwise show
-    //   if ((current_pos - last_pos).norm() >= trace_reset_threshold_) {
-    //     ground_truth_state_trace_msg_.action = visualization_msgs::msg::Marker::DELETEALL;
-    //     ground_truth_state_trace_msg_.points.clear();
-    //   } else {
-    //     ground_truth_state_trace_msg_.action = visualization_msgs::msg::Marker::ADD;
-    //   }
-
-    //   ground_truth_state_trace_msg_.points.push_back(msg->body.pose.position);
-    //   ground_truth_state_trace_msg_.header.stamp = joint_msg.header.stamp;
-    //   ground_truth_state_trace_pub_->publish(ground_truth_state_trace_msg_);
-
-    // } 
-    
-    transformStamped.child_frame_id = "go2_trajectory/base"; //不能用大写字母
-    // transformStamped.child_frame_id = "base";
-    trajectory_base_tf_br_->sendTransform(transformStamped);
-    trajectory_joint_states_viz_pub_->publish(joint_msg);
-
-    quad_utils::pointMsgToEigen(trajectory_state_trace_msg_.points.back(), last_pos);
-
-    // Erase trace if state displacement exceeds threshold, otherwise show
-    if ((current_pos - last_pos).norm() >= trace_reset_threshold_) {
-      trajectory_state_trace_msg_.action = visualization_msgs::msg::Marker::DELETEALL;
-      trajectory_state_trace_msg_.points.clear();
-    } else {
-      trajectory_state_trace_msg_.action = visualization_msgs::msg::Marker::ADD;
-    }
-
-    trajectory_state_trace_msg_.points.push_back(msg->body.pose.position);
-    trajectory_state_trace_msg_.header.stamp = joint_msg.header.stamp;
-    trajectory_state_trace_pub_->publish(trajectory_state_trace_msg_);  
 }

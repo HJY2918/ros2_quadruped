@@ -33,23 +33,27 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
             with open(csv_path, mode='w', newline='') as csv_file:
                 # 根据消息类型定义不同的列名
                 if msg_type == GRFArray:
-                    fieldnames = ['timestamp', 'grf_0.x', 'grf_0.y', 'grf_0.z',
-                                  'grf_1.x','grf_1.y','grf_1.z',
-                                  'grf_2.x','grf_2.y','grf_2.z',
-                                  'grf_3.x','grf_3.y','grf_3.z']
+                    fieldnames = ['timestamp', 'grf_0_x', 'grf_0_y', 'grf_0_z',
+                                  'grf_1_x', 'grf_1_y', 'grf_1_z',
+                                  'grf_2_x', 'grf_2_y', 'grf_2_z',
+                                  'grf_3_x', 'grf_3_y', 'grf_3_z']
                 elif msg_type == RobotState:
                     # 检查是 robot_state_topic 还是 trajectry_robot_state
                     if topic_name == '/leg_controller/robot_state_topic':
                         fieldnames = [
                             'timestamp', 
                             'position_x', 'position_y', 'position_z',
-                            'orientation_x', 'orientation_y', 'orientation_z', 'orientation_w'
+                            'orientation_x', 'orientation_y', 'orientation_z', 'orientation_w',
+                            'velocity_x', 'velocity_y', 'velocity_z',
+                            'omega_x', 'omega_y', 'omega_z'
                         ]
                     else: # '/leg_controller/trajectry_robot_state'
                         fieldnames = [
                             'timestamp', 
                             'position_d_x', 'position_d_y', 'position_d_z',
-                            'orientation_d_x', 'orientation_d_y', 'orientation_d_z', 'orientation_d_w'
+                            'orientation_d_x', 'orientation_d_y', 'orientation_d_z', 'orientation_d_w',
+                            'velocity_d_x', 'velocity_d_y', 'velocity_d_z',
+                            'omega_d_x', 'omega_d_y', 'omega_d_z'
                         ]
 
                 writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
@@ -73,18 +77,18 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                     # 根据消息类型提取数据
                     if msg_type == GRFArray:
                         if msg.vectors:
-                            row_dict['grf_0.x'] = msg.vectors[0].x
-                            row_dict['grf_0.y'] = msg.vectors[0].y
-                            row_dict['grf_0.z'] = msg.vectors[0].z
-                            row_dict['grf_1.x'] = msg.vectors[1].x
-                            row_dict['grf_1.y'] = msg.vectors[1].y
-                            row_dict['grf_1.z'] = msg.vectors[1].z
-                            row_dict['grf_2.x'] = msg.vectors[2].x
-                            row_dict['grf_2.y'] = msg.vectors[2].y
-                            row_dict['grf_2.z'] = msg.vectors[2].z
-                            row_dict['grf_3.x'] = msg.vectors[3].x
-                            row_dict['grf_3.y'] = msg.vectors[3].y
-                            row_dict['grf_3.z'] = msg.vectors[3].z
+                            row_dict['grf_0_x'] = msg.vectors[0].x
+                            row_dict['grf_0_y'] = msg.vectors[0].y
+                            row_dict['grf_0_z'] = msg.vectors[0].z
+                            row_dict['grf_1_x'] = msg.vectors[1].x
+                            row_dict['grf_1_y'] = msg.vectors[1].y
+                            row_dict['grf_1_z'] = msg.vectors[1].z
+                            row_dict['grf_2_x'] = msg.vectors[2].x
+                            row_dict['grf_2_y'] = msg.vectors[2].y
+                            row_dict['grf_2_z'] = msg.vectors[2].z
+                            row_dict['grf_3_x'] = msg.vectors[3].x
+                            row_dict['grf_3_y'] = msg.vectors[3].y
+                            row_dict['grf_3_z'] = msg.vectors[3].z
 
                     elif msg_type == RobotState:
                         if topic_name == '/leg_controller/robot_state_topic':
@@ -95,6 +99,12 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             row_dict['orientation_y'] = msg.body.pose.orientation.y
                             row_dict['orientation_z'] = msg.body.pose.orientation.z
                             row_dict['orientation_w'] = msg.body.pose.orientation.w
+                            row_dict['velocity_x'] = msg.body.twist.linear.x
+                            row_dict['velocity_y'] = msg.body.twist.linear.y
+                            row_dict['velocity_z'] = msg.body.twist.linear.z
+                            row_dict['omega_x'] = msg.body.twist.angular.x
+                            row_dict['omega_y'] = msg.body.twist.angular.y
+                            row_dict['omega_z'] = msg.body.twist.angular.z
                         else:
                             row_dict['position_d_x'] = msg.body.pose.position.x
                             row_dict['position_d_y'] = msg.body.pose.position.y
@@ -103,7 +113,13 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             row_dict['orientation_d_y'] = msg.body.pose.orientation.y
                             row_dict['orientation_d_z'] = msg.body.pose.orientation.z
                             row_dict['orientation_d_w'] = msg.body.pose.orientation.w
-                    
+                            row_dict['velocity_d_x'] = msg.body.twist.linear.x
+                            row_dict['velocity_d_y'] = msg.body.twist.linear.y
+                            row_dict['velocity_d_z'] = msg.body.twist.linear.z
+                            row_dict['omega_d_x'] = msg.body.twist.angular.x
+                            row_dict['omega_d_y'] = msg.body.twist.angular.y
+                            row_dict['omega_d_z'] = msg.body.twist.angular.z
+
                     writer.writerow(row_dict)
         
         conn.close()
