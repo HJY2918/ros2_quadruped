@@ -228,23 +228,23 @@ bool ManifoldMPCOSQP::solve_QP_OSQP(const Eigen::VectorXd &initial_state,
                    Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
 {
     // update
-    auto t0 = std::chrono::high_resolution_clock::now();
+    // auto t0 = std::chrono::high_resolution_clock::now();
     if (!solver.updateBounds(lowerBound, upperBound))
         return false;
     if (!solver.updateLinearConstraintsMatrix(linearMatrix))
         return false;
 
-    auto t1 = std::chrono::high_resolution_clock::now();
+    // auto t1 = std::chrono::high_resolution_clock::now();
     if(solver.solveProblem() != OsqpEigen::ErrorExitFlag::NoError) {
       std::cerr << "OSQP solve failed" << "\n";
       return false;
     }
-    auto t2 = std::chrono::high_resolution_clock::now();
+    // auto t2 = std::chrono::high_resolution_clock::now();
 
-    std::chrono::duration<double, std::milli> ms_double_1 = t1 - t0;
-    std::chrono::duration<double, std::milli> ms_double_2 = t2 - t1;
+    // std::chrono::duration<double, std::milli> ms_double_1 = t1 - t0;
+    // std::chrono::duration<double, std::milli> ms_double_2 = t2 - t1;
 
-    std::cout << "update time: " << ms_double_1.count() << "ms, solve time: " << ms_double_2.count() << "ms" << std::endl;
+    // std::cout << "update time: " << ms_double_1.count() << "ms, solve time: " << ms_double_2.count() << "ms" << std::endl;
 
     Eigen::VectorXd QPSolution = solver.getSolution();
 

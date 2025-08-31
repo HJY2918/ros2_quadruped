@@ -1,54 +1,42 @@
-//
-// Created by biao on 24-9-11.
-//
-
-
 #ifndef KEYBOARDINPUT_H
 #define KEYBOARDINPUT_H
 #include <rclcpp/rclcpp.hpp>
 #include <quad_msgs/msg/inputs.hpp> // 话题通信msg，自动生成的头文件
 #include <termios.h>
-
-
-template <typename T1, typename T2>
-T1 max(const T1 a, const T2 b) {
-    return (a > b ? a : b);
-}
-
-template <typename T1, typename T2>
-T1 min(const T1 a, const T2 b) {
-    return (a < b ? a : b);
-}
-
-
 class KeyboardInput final : public rclcpp::Node {
 public:
     KeyboardInput();
 
-    ~KeyboardInput() override {
-        tcsetattr(STDIN_FILENO, TCSANOW, &old_tio_); // 恢复终端设置
-    }
+    ~KeyboardInput() override;
 
 private:
-    void timer_callback(); 
+    void timer_callback();     // 定时器回调
+    static bool kbhit();       // 检查是否有键盘输入
 
-    void check_command(char key); 
-    void check_value(char key); 
-
-    static bool kbhit(); 
+    // 工具：夹取范围
+    static inline float clampf(float v, float lo, float hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+    }
 
     quad_msgs::msg::Inputs inputs_;    // 话题消息
     rclcpp::Publisher<quad_msgs::msg::Inputs>::SharedPtr publisher_; // 话题发布者
     rclcpp::TimerBase::SharedPtr timer_;        // 定时器
 
-    bool just_published_ = false;
-    int reset_count_ = 0;
-
-    float sensitivity_left_ = 0.005;
-    float sensitivity_right_ = 0.005;
-    float sensitivity_roll_ = 0.005;
-    float sensitivity_pitch_ = 0.005;
+    // 终端
     termios old_tio_{}, new_tio_{};
+    bool have_old_tio_{false};
+
+    // 轴方向“锁存”( -1 / 0 / +1 )：按下某键时设定，宽限期内持续生效
+    int dir_lx{0}, dir_ly{0}, dir_rx{0}, dir_ry{0};
+    rclcpp::Time last_key_time_;   // 最近一次收到方向键的时间
+
+    double publish_period_ms_{10.0};  // 发布周期，默认 100Hz
+    double axis_gain_{1.0};           // 轴值幅度，默认 ±1
+    double sensitivity_left_{0.005};     // WASD 每步增量
+    double sensitivity_right_{0.005};    // IJKL 每步增量
+    double max_speed_left_{1.0};         // 左摇杆幅度上限
+    double max_speed_right_{1.0};        // 右摇杆幅度上限
+    double hold_grace_ms_{40.0};         // 宽限时间(松开后多长时间认定为“确实松开”)
 };
 
 

@@ -24,12 +24,10 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     // terrain_map_sub_ = node->create_subscription<grid_map_msgs::msg::GridMap>(
     //     "/terrain_map", 10, std::bind(&LocalPlanner::terrainMapCallback, this, std::placeholders::_1));
  
-
     // 订阅topic: /global_plan
     // body_plan_sub_ = node->create_subscription<quad_msgs::msg::RobotPlan>(
     //     "/global_plan", 10,
     //     std::bind(&LocalPlanner::robotPlanCallback, this, std::placeholders::_1));
-
 
     // 订阅机器人状态
     robot_state_sub_ = node->create_subscription<quad_msgs::msg::RobotState>(
@@ -244,6 +242,8 @@ void LocalPlanner::cmdVelCallback(
     last_cmd_vel_msg_time_ = clock.now();
     // RCLCPP_INFO(node->get_logger(), "cmd_vel: [%f, %f, %f, %f, %f, %f]",
     //             cmd_vel_[0], cmd_vel_[1], cmd_vel_[2], cmd_vel_[3], cmd_vel_[4], cmd_vel_[5]);
+    // RCLCPP_INFO(node->get_logger(), "msglx: %f, msgly: %f, msgrx: %f, msgry: %f",
+    //             msg->lx, msg->ly, msg->rx, msg->ry);
 }
 
 // -------------------------------获取body plan------------------------------------
@@ -590,7 +590,7 @@ bool LocalPlanner::computeLocalPlan()
 
     // 使用RCLCPP_INFO_THROTTLE来输出节流日志
     RCLCPP_INFO_THROTTLE(
-        node->get_logger(), *node->get_clock(), 1.0,
+        node->get_logger(), *node->get_clock(), static_cast<rcutils_duration_value_t>(100),
         "Local planner computed local plan took %5.3f ms", compute_time_);
 
 

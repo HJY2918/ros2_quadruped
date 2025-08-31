@@ -8,7 +8,7 @@ Panels:
         - "/Go2: Foot Plan1"
         - "/Go2: Desire Foot Plan1"
       Splitter Ratio: 0.5958904027938843
-    Tree Height: 692
+    Tree Height: 299
   - Class: rviz_common/Selection
     Name: Selection
   - Class: rviz_common/Tool Properties
@@ -340,33 +340,17 @@ Visualization Manager:
           Value: true
         go2_trajectory/FL_foot:
           Value: true
-        go2_trajectory/FL_hip:
-          Value: true
-        go2_trajectory/FL_thigh:
-          Value: true
         go2_trajectory/FR_calf:
           Value: true
         go2_trajectory/FR_foot:
-          Value: true
-        go2_trajectory/FR_hip:
-          Value: true
-        go2_trajectory/FR_thigh:
           Value: true
         go2_trajectory/RL_calf:
           Value: true
         go2_trajectory/RL_foot:
           Value: true
-        go2_trajectory/RL_hip:
-          Value: true
-        go2_trajectory/RL_thigh:
-          Value: true
         go2_trajectory/RR_calf:
           Value: true
         go2_trajectory/RR_foot:
-          Value: true
-        go2_trajectory/RR_hip:
-          Value: true
-        go2_trajectory/RR_thigh:
           Value: true
         go2_trajectory/base:
           Value: true
@@ -411,37 +395,13 @@ Visualization Manager:
                       {}
               imu_link:
                 {}
-          go2_trajectory/base:
-            go2_trajectory/trunk:
-              go2_trajectory/FL_hip:
-                go2_trajectory/FL_thigh:
-                  go2_trajectory/FL_calf:
-                    go2_trajectory/FL_foot:
-                      {}
-              go2_trajectory/FR_hip:
-                go2_trajectory/FR_thigh:
-                  go2_trajectory/FR_calf:
-                    go2_trajectory/FR_foot:
-                      {}
-              go2_trajectory/RL_hip:
-                go2_trajectory/RL_thigh:
-                  go2_trajectory/RL_calf:
-                    go2_trajectory/RL_foot:
-                      {}
-              go2_trajectory/RR_hip:
-                go2_trajectory/RR_thigh:
-                  go2_trajectory/RR_calf:
-                    go2_trajectory/RR_foot:
-                      {}
-              go2_trajectory/imu_link:
-                {}
       Update Interval: 0
       Value: true
     - Class: rviz_default_plugins/Marker
       Enabled: true
       Name: "Go2: Desire Body Plan"
       Namespaces:
-        "": true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -480,7 +440,7 @@ Visualization Manager:
       Enabled: true
       Name: "Go2: Trajectory Trace"
       Namespaces:
-        "": true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -493,7 +453,7 @@ Visualization Manager:
       Enabled: true
       Name: "Go2: Desired GRFs"
       Namespaces:
-        "": true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -517,7 +477,7 @@ Visualization Manager:
       Enabled: true
       Name: "Go2: Local Plan GRF"
       Namespaces:
-        "": true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -553,7 +513,7 @@ Visualization Manager:
       Enabled: true
       Name: "Go2: Desire Foot Plan"
       Namespaces:
-        "": true
+        {}
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -720,7 +680,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 8.966863632202148
+      Distance: 2.993189573287964
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1

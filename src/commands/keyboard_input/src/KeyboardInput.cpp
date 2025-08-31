@@ -1,154 +1,159 @@
-//
-// Created by biao on 24-9-11.
-//
-
 #include <keyboard_input/KeyboardInput.h>
+
+#include <unistd.h>
+#include <sys/select.h>
+#include <csignal>
+#include <chrono>
+#include <cmath>
+
+using namespace std::chrono_literals;
 
 // 构造函数：初始化节点、发布者、定时器和键盘输入设置
 KeyboardInput::KeyboardInput() : Node("keyboard_input_node") {
-    // 创建一个发布者，发布控制输入消息到 "control_input" 主题，队列大小为 10
-    publisher_ = create_publisher<quad_msgs::msg::Inputs>("control_input", 10);
-    
-    // 创建一个定时器，每100微秒调用一次 `timer_callback` 函数
-    timer_ = create_wall_timer(std::chrono::microseconds(100), std::bind(&KeyboardInput::timer_callback, this)); 
-    inputs_ = quad_msgs::msg::Inputs();  // 初始化控制输入消息
+    // 参数
+    declare_parameter<double>("publish_period_ms", publish_period_ms_);
+    declare_parameter<double>("sensitivity_left",  sensitivity_left_);
+    declare_parameter<double>("sensitivity_right", sensitivity_right_);
+    declare_parameter<double>("max_speed_left",    max_speed_left_);
+    declare_parameter<double>("max_speed_right",   max_speed_right_);
+    declare_parameter<double>("hold_grace_ms",     hold_grace_ms_);
 
-    // 保存当前终端的输入输出设置（用于恢复原始状态）
+    get_parameter("publish_period_ms", publish_period_ms_);
+    get_parameter("sensitivity_left",  sensitivity_left_);
+    get_parameter("sensitivity_right", sensitivity_right_);
+    get_parameter("max_speed_left",    max_speed_left_);
+    get_parameter("max_speed_right",   max_speed_right_);
+    get_parameter("hold_grace_ms",     hold_grace_ms_);
+
+    publisher_ = create_publisher<quad_msgs::msg::Inputs>("control_input", 10);
+
+    // 配置终端：非阻塞、无回显
     tcgetattr(STDIN_FILENO, &old_tio_);
-    new_tio_ = old_tio_;  // 复制当前设置
-    new_tio_.c_lflag &= (~ICANON & ~ECHO);  // 禁用缓冲输入模式和回显
-    tcsetattr(STDIN_FILENO, TCSANOW, &new_tio_);  // 应用新的终端设置
-    RCLCPP_INFO(get_logger(), "节点已初始化，请输入键值，按 Ctrl+C 退出。");
+    have_old_tio_ = true;
+    new_tio_ = old_tio_;
+    new_tio_.c_lflag &= static_cast<unsigned>(~ICANON) & static_cast<unsigned>(~ECHO);
+    new_tio_.c_cc[VMIN]  = 0;
+    new_tio_.c_cc[VTIME] = 0;
+    tcsetattr(STDIN_FILENO, TCSANOW, &new_tio_);
+
+    // 定时器
+    auto period = std::chrono::duration<double, std::milli>(publish_period_ms_);
+    timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::nanoseconds>(period),
+                               std::bind(&KeyboardInput::timer_callback, this));
+
+    last_key_time_ = this->now();
+
+    RCLCPP_INFO(get_logger(),
+    "\n=============== Keyboard Teleop ===============\n"
+    "Left stick (WASD)         Right stick (IJKL)\n"
+    "\n"
+    "     W                         I\n"
+    "     ↑                         ↑\n"
+    " A ← S → D                J ← K → L\n"
+    "\n"
+    "SPACE = stop,  [1-0] = commands,  Ctrl+C = quit\n"
+    "==============================================\n");
+}
+
+KeyboardInput::~KeyboardInput() {
+    if (have_old_tio_) {
+        tcsetattr(STDIN_FILENO, TCSANOW, &old_tio_);
+    }
 }
 
 // 定时器回调函数，每100微秒调用一次
 void KeyboardInput::timer_callback() {
-    // 如果有键盘输入
-    if (kbhit()) {
-        char key = getchar();  // 获取键值
-        check_command(key);  // 检查键值是否是命令
-        if (inputs_.command == 0) check_value(key);  // 如果没有命令，则检查是否为方向键输入
-        else {  // 如果是命令，则重置所有方向输入
-            inputs_.lx = 0;
-            inputs_.ly = 0;
-            inputs_.rx = 0;
-            inputs_.ry = 0;
-            // inputs_.roll = 0;
-            // inputs_.pitch = 0;
-            reset_count_ = 100;  // 重置计数器
+    // 备份旧值，用于判断是否需要发布
+    float prev_lx = inputs_.lx, prev_ly = inputs_.ly;
+    float prev_rx = inputs_.rx, prev_ry = inputs_.ry;
+    int   prev_cmd = inputs_.command;
+
+    bool saw_key = false;
+
+    // —— 读取本周期所有按键，更新“方向锁存”与命令 ——
+    while (kbhit()) {
+        int key = getchar();
+        if (key == EOF) break;
+        saw_key = true;
+
+        switch (key) {
+            // 左摇杆
+            case 'w': case 'W': dir_ly = +1; break;
+            case 's': case 'S': dir_ly = -1; break;
+            case 'd': case 'D': dir_lx = +1; break;
+            case 'a': case 'A': dir_lx = -1; break;
+
+            // 右摇杆
+            case 'i': case 'I': dir_ry = +1; break;
+            case 'k': case 'K': dir_ry = -1; break;
+            case 'l': case 'L': dir_rx = +1; break;
+            case 'j': case 'J': dir_rx = -1; break;
+
+            // 空格：全停
+            case ' ':
+                inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
+                dir_lx = dir_ly = dir_rx = dir_ry = 0;
+                inputs_.command = 0;
+                break;
+
+            // 数字键命令
+            case '1': inputs_.command = 1; break;
+            case '2': inputs_.command = 2; break;
+            case '3': inputs_.command = 3; break;
+            case '4': inputs_.command = 4; break;
+            case '5': inputs_.command = 5; break;
+            case '6': inputs_.command = 6; break;
+            case '7': inputs_.command = 7; break;
+            case '8': inputs_.command = 8; break;
+            case '9': inputs_.command = 9; break;
+            case '0': inputs_.command = 10; break;
+
+            default:
+                break;
         }
-        // 发布当前的控制输入消息
-        publisher_->publish(inputs_);
-        just_published_ = true;  // 标记刚刚发布过消息
+    }
+
+    // 记录最近一次看到方向键的时间（有任何方向键才刷新）
+    if (saw_key) {
+        last_key_time_ = this->now();
+    }
+
+    // —— 是否仍处于“按住的宽限期” ——（用来桥接系统按键重发的间隔）
+    const double since_ms = (this->now() - last_key_time_).nanoseconds() / 1e6;
+    const bool active_hold = (dir_lx || dir_ly || dir_rx || dir_ry) &&
+                             (since_ms <= hold_grace_ms_);
+
+    if (active_hold) {
+        // 在宽限内：每周期按步长累加，并做限幅
+        // 左摇杆
+        inputs_.lx = clampf(prev_lx + static_cast<float>(dir_lx) * static_cast<float>(sensitivity_left_),
+                            -static_cast<float>(max_speed_left_),
+                            +static_cast<float>(max_speed_left_));
+        inputs_.ly = clampf(prev_ly + static_cast<float>(dir_ly) * static_cast<float>(sensitivity_left_),
+                            -static_cast<float>(max_speed_left_),
+                            +static_cast<float>(max_speed_left_));
+        // 右摇杆
+        inputs_.rx = clampf(prev_rx + static_cast<float>(dir_rx) * static_cast<float>(sensitivity_right_),
+                            -static_cast<float>(max_speed_right_),
+                            +static_cast<float>(max_speed_right_));
+        inputs_.ry = clampf(prev_ry + static_cast<float>(dir_ry) * static_cast<float>(sensitivity_right_),
+                            -static_cast<float>(max_speed_right_),
+                            +static_cast<float>(max_speed_right_));
     } else {
-        // 如果刚刚发布过消息，则在100次定时器调用后重置命令
-        if (just_published_) {
-            reset_count_ -= 1;
-            if (reset_count_ == 0) {
-                just_published_ = false;
-                if (inputs_.command != 0) {
-                    inputs_.command = 0;
-                    publisher_->publish(inputs_);  // 发布命令重置的消息
-                }
-            }
-        }
+        // 超过宽限：认为已经松开，清方向 & 轴值=0
+        dir_lx = dir_ly = dir_rx = dir_ry = 0;
+        inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
     }
-}
 
-// 检查键值是否对应某个命令
-void KeyboardInput::check_command(const char key) {
-    switch (key) {
-        case '1':
-            inputs_.command = 1; // L2_B
-            break;
-        case '2':
-            inputs_.command = 2; // L2_A
-            break;
-        case '3':
-            inputs_.command = 3; // L2_X
-            break;
-        case '4':
-            inputs_.command = 4; // L2_Y
-            break;
-        case '5':
-            inputs_.command = 5; // L1_A
-            break;
-        case '6':
-            inputs_.command = 6; // L1_B
-            break;
-        case '7':
-            inputs_.command = 7; // L1_X
-            break;
-        case '8':
-            inputs_.command = 8; // L1_Y
-            break;
-        case '9':
-            inputs_.command = 9;  // 自定义命令
-            break;
-        case '0':
-            inputs_.command = 10;  // 自定义命令
-            break;
-        case ' ':  // 空格重置所有输入
-            inputs_.lx = 0;
-            inputs_.ly = 0;
-            inputs_.rx = 0;
-            inputs_.ry = 0;
-            // inputs_.roll = 0;
-            // inputs_.pitch = 0;
-            inputs_.command = 0;
-            break;
-        default:
-            inputs_.command = 0;  // 未知输入时，重置命令
-            break;
-    }
-}
+    // 如有变化或刚有键，发布
+    const bool changed =
+        saw_key ||
+        inputs_.lx != prev_lx || inputs_.ly != prev_ly ||
+        inputs_.rx != prev_rx || inputs_.ry != prev_ry ||
+        inputs_.command != prev_cmd;
 
-// 检查键值是否对应方向控制
-void KeyboardInput::check_value(char key) {
-    switch (key) {
-        // 控制左侧方向
-        case 'w': case 'W':
-            inputs_.ly = min<float>(inputs_.ly + sensitivity_left_, 1.0);  // 增加y轴正方向输入
-            break;
-        case 's': case 'S':
-            inputs_.ly = max<float>(inputs_.ly - sensitivity_left_, -1.0);  // 增加y轴负方向输入
-            break;
-        case 'd': case 'D':
-            inputs_.lx = min<float>(inputs_.lx + sensitivity_left_, 1.0);  // 增加x轴正方向输入
-            break;
-        case 'a': case 'A':
-            inputs_.lx = max<float>(inputs_.lx - sensitivity_left_, -1.0);  // 增加x轴负方向输入
-            break;
-
-        // 控制右侧方向
-        case 'i': case 'I':
-            inputs_.ry = min<float>(inputs_.ry + sensitivity_right_, 1.0);  // 增加右侧y轴正方向输入
-            break;
-        case 'k': case 'K':
-            inputs_.ry = max<float>(inputs_.ry - sensitivity_right_, -1.0);  // 增加右侧y轴负方向输入
-            break;
-        case 'l': case 'L':
-            inputs_.rx = min<float>(inputs_.rx + sensitivity_right_, 1.0);  // 增加右侧x轴正方向输入
-            break;
-        case 'j': case 'J':
-            inputs_.rx = max<float>(inputs_.rx - sensitivity_right_, -1.0);  // 增加右侧x轴负方向输入
-            break;
-
-        // 控制俯仰和滚转
-        // case 't': case 'T':
-        //     inputs_.roll = min<float>(inputs_.roll + sensitivity_roll_, 1.0);
-        //     break;
-        // case 'g': case 'G':
-        //     inputs_.roll = max<float>(inputs_.roll - sensitivity_roll_, -1.0);
-        //     break;
-        // case 'f': case 'F':
-        //     inputs_.pitch = min<float>(inputs_.pitch + sensitivity_pitch_, 1.0);
-        //     break;
-        // case 'h': case 'H':
-        //     inputs_.pitch = max<float>(inputs_.pitch - sensitivity_pitch_, -1.0);
-        //     break;
-        default:
-            break;
+    if (changed) {
+        publisher_->publish(inputs_);
     }
 }
 
