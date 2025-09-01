@@ -146,7 +146,10 @@ private:
 
     // ROS2 publisher for discrete foot plan
     rclcpp::Publisher<quad_msgs::msg::MultiFootPlanDiscrete>::SharedPtr foot_plan_discrete_pub_;
-    // -----------------------------------------------------------------------------   
+
+    // ROS2 publisher for reference state
+    rclcpp::Publisher<quad_msgs::msg::RobotState>::SharedPtr reference_pub_;
+    // -----------------------------------------------------------------------------
 
     
     // /// Struct for terrain map data

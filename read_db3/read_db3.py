@@ -10,7 +10,8 @@ from quad_msgs.msg import GRFArray
 TOPIC_TYPE_MAP = {
     '/leg_controller/grf_array': GRFArray,
     '/leg_controller/robot_state_topic': RobotState,
-    '/leg_controller/trajectry_robot_state': RobotState
+    # '/leg_controller/trajectry_robot_state': RobotState
+    '/local_planner/reference_state': RobotState
 }
 
 def read_and_process_db3_multiple_files(db_path, output_dir):
@@ -47,7 +48,7 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             'velocity_x', 'velocity_y', 'velocity_z',
                             'omega_x', 'omega_y', 'omega_z'
                         ]
-                    else: # '/leg_controller/trajectry_robot_state'
+                    else: # '/local_planner/reference_state'
                         fieldnames = [
                             'timestamp', 
                             'position_d_x', 'position_d_y', 'position_d_z',
@@ -130,6 +131,6 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
     rclpy.shutdown()
 
 if __name__ == "__main__":
-    db_path = '/home/hjy/quadruped_ws/data/2025-08-26-20-40-24/2025-08-26-20-40-24_0.db3'
+    db_path = '/home/hjy/ros2_quadruped/data/2025-09-01-16-25-35/2025-09-01-16-25-35_0.db3'
     output_directory = './output_csvs'
     read_and_process_db3_multiple_files(db_path, output_directory)

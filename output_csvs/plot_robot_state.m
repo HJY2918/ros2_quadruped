@@ -1,6 +1,6 @@
 % Load the data
 data = readtable('leg_controller_robot_state_topic.csv');  % 这里假设文件名为 leg_controller_robot_state_topic.csv
-traj_data = readtable('leg_controller_trajectry_robot_state.csv');  % 参考轨迹数据
+traj_data = readtable('local_planner_reference_state.csv');  % 参考轨迹数据
 
 % ROS2 时间戳转换为相对时间（单位：秒）
 timestamps = data.timestamp;
@@ -93,10 +93,9 @@ plot(time_in_seconds, position_x, 'r', 'DisplayName', '$p_x$'); hold on;
 plot(time_in_seconds, position_y, 'g', 'DisplayName', '$p_y$'); hold on;
 plot(time_in_seconds, position_z, 'b', 'DisplayName', '$p_z$'); hold on;
 % 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_position_x_interp, 'r--', 'DisplayName', '$p_{x_{ref}}$');
-plot(time_in_seconds, traj_position_y_interp, 'g--', 'DisplayName', '$p_{y_{ref}}$');
-plot(time_in_seconds, traj_position_z_interp, 'b--', 'DisplayName', '$p_{z_{ref}}$');
-hold off;
+plot(time_in_seconds, traj_position_x_interp, 'r--', 'DisplayName', '$p_{x_{ref}}$'); hold on;
+plot(time_in_seconds, traj_position_y_interp, 'g--', 'DisplayName', '$p_{y_{ref}}$'); hold on;
+plot(time_in_seconds, traj_position_z_interp, 'b--', 'DisplayName', '$p_{z_{ref}}$'); hold off;
 xlabel('Time [s]');
 ylabel('Position [m]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
@@ -110,17 +109,16 @@ plot(time_in_seconds, roll, 'r', 'DisplayName', '$\phi$'); hold on;
 plot(time_in_seconds, pitch, 'g', 'DisplayName', '$\theta$'); hold on;
 plot(time_in_seconds, yaw, 'b', 'DisplayName', '$\psi$'); hold on;
 % 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_roll_interp, 'r--', 'DisplayName', '$\phi_{ref}$');
-plot(time_in_seconds, traj_pitch_interp, 'g--', 'DisplayName', '$\theta_{ref}$');
-plot(time_in_seconds, traj_yaw_interp, 'b--', 'DisplayName', '$\psi_{ref}$');
-hold off;
+plot(time_in_seconds, traj_roll_interp, 'r--', 'DisplayName', '$\phi_{ref}$'); hold on;
+plot(time_in_seconds, traj_pitch_interp, 'g--', 'DisplayName', '$\theta_{ref}$'); hold on;
+plot(time_in_seconds, traj_yaw_interp, 'b--', 'DisplayName', '$\psi_{ref}$'); hold off;
 xlabel('Time [s]');
 ylabel('Orientation [rad]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
 % legend('Interpreter', 'latex');
 % title('Orientation');
 grid on;
-fmtfig(40, 2, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
+fmtfig(20, 2, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
 
 figure;
 subplot(2,1,1)
@@ -129,10 +127,9 @@ plot(time_in_seconds,velocity_y,'g','DisplayName','$v_y$'); hold on;
 plot(time_in_seconds,velocity_z,'b','DisplayName','$v_z$'); hold on;
 
 % 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_velocity_x_interp, 'r--', 'DisplayName', '$v_{x_{ref}}$');
-plot(time_in_seconds, traj_velocity_y_interp, 'g--', 'DisplayName', '$v_{y_{ref}}$');
-plot(time_in_seconds, traj_velocity_z_interp, 'b--', 'DisplayName', '$v_{z_{ref}}$');
-hold off;
+plot(time_in_seconds, traj_velocity_x_interp, 'r--', 'DisplayName', '$v_{x_{ref}}$'); hold on;
+plot(time_in_seconds, traj_velocity_y_interp, 'g--', 'DisplayName', '$v_{y_{ref}}$'); hold on;
+plot(time_in_seconds, traj_velocity_z_interp, 'b--', 'DisplayName', '$v_{z_{ref}}$'); hold off;
 xlabel('Time [s]');
 ylabel('Velocity [m/s]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
@@ -146,10 +143,9 @@ plot(time_in_seconds,omega_y,'g','DisplayName','$\omega_y$'); hold on;
 plot(time_in_seconds,omega_z,'b','DisplayName','$\omega_z$'); hold on;
 
 % 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_omega_x_interp, 'r--', 'DisplayName', '$\omega_{x_{ref}}$');
-plot(time_in_seconds, traj_omega_y_interp, 'g--', 'DisplayName', '$\omega_{y_{ref}}$');
-plot(time_in_seconds, traj_omega_z_interp, 'b--', 'DisplayName', '$\omega_{z_{ref}}$');
-hold off;
+plot(time_in_seconds, traj_omega_x_interp, 'r--', 'DisplayName', '$\omega_{x_{ref}}$'); hold on;
+plot(time_in_seconds, traj_omega_y_interp, 'g--', 'DisplayName', '$\omega_{y_{ref}}$'); hold on;
+plot(time_in_seconds, traj_omega_z_interp, 'b--', 'DisplayName', '$\omega_{z_{ref}}$'); hold off;
 xlabel('Time [s]');
 ylabel('Angular Velocity [rad/s]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
@@ -157,7 +153,7 @@ legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
 % title('Angular Velocity');
 grid on;
 
-fmtfig(40, 2, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
+fmtfig(20, 2, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
 
 
 force_data = readtable('leg_controller_grf_array.csv');
@@ -206,4 +202,4 @@ xlabel('Time [s]');
 ylabel('Ground Reaction Force [N]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
 grid on;
-fmtfig(40, 2, 'Times'); 
+fmtfig(20, 2, 'Times'); 

@@ -47,6 +47,9 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     foot_plan_discrete_pub_ = node->create_publisher<quad_msgs::msg::MultiFootPlanDiscrete>(
         "/local_planner/foot_plan_discrete", 10);
 
+    reference_pub_ = node->create_publisher<quad_msgs::msg::RobotState>(
+        "/local_planner/reference_state", 10);
+
     // Convert kinematics
     quadKD_ = std::make_shared<quad_utils::QUADKD>();
 
@@ -601,6 +604,7 @@ bool LocalPlanner::computeLocalPlan()
 void LocalPlanner::publishLocalPlan() {
     // Create messages to publish
     quad_msgs::msg::RobotPlan local_plan_msg;
+    quad_msgs::msg::RobotPlan reference_plan_msg;
     quad_msgs::msg::MultiFootPlanDiscrete future_footholds_msg;
     quad_msgs::msg::MultiFootPlanContinuous foot_plan_msg;
 
@@ -611,6 +615,10 @@ void LocalPlanner::publishLocalPlan() {
     local_plan_msg.compute_time = compute_time_;
     future_footholds_msg.header = local_plan_msg.header;
     foot_plan_msg.header = local_plan_msg.header;
+
+    reference_plan_msg.header.stamp = current_state_timestamp_;
+    reference_plan_msg.header.frame_id = "map";
+    reference_plan_msg.global_plan_timestamp = initial_timestamp_;
 
     // TODO: 
     // Add NLP diagnostic information
@@ -635,9 +643,11 @@ void LocalPlanner::publishLocalPlan() {
     // Add body, foot, joint, and grf data to the local plan message
     for (int i = 0; i < N_current_ - 1; i++) {
         // Add the state information
-        quad_msgs::msg::RobotState robot_state_msg;
+        quad_msgs::msg::RobotState robot_state_msg, reference_state_msg;
         robot_state_msg.body =
             quad_utils::eigenToBodyStateMsg(body_plan_.row(i));
+        reference_state_msg.body =
+            quad_utils::eigenToBodyStateMsg(ref_body_plan_.row(i));
         robot_state_msg.feet = foot_plan_msg.states[i];
         // 逆运动学更新robot_state_msg的关节joint消息
         quad_utils::ikRobotState(*quadKD_, robot_state_msg);
@@ -661,10 +671,13 @@ void LocalPlanner::publishLocalPlan() {
         
         quad_utils::updateStateHeaders(robot_state_msg, state_timestamp,
                                        "map", current_plan_index_ + i);
+        quad_utils::updateStateHeaders(reference_state_msg, state_timestamp,
+                                       "map", current_plan_index_ + i);
         grf_array_msg.header = robot_state_msg.header;
         grf_array_msg.traj_index = robot_state_msg.traj_index;
 
         local_plan_msg.states.push_back(robot_state_msg);
+        reference_plan_msg.states.push_back(reference_state_msg);
         local_plan_msg.grfs.push_back(grf_array_msg);
         local_plan_msg.plan_indices.push_back(current_plan_index_ + i);
         local_plan_msg.primitive_ids.push_back(ref_primitive_plan_(i));
@@ -672,14 +685,41 @@ void LocalPlanner::publishLocalPlan() {
 
     // Update timestamps to reflect when these messages were published
     local_plan_msg.state_timestamp = current_state_timestamp_;
+    reference_plan_msg.state_timestamp = current_state_timestamp_;
     auto t_publish = clock.now();
     local_plan_msg.header.stamp = t_publish;
     future_footholds_msg.header.stamp = t_publish;
     foot_plan_msg.header.stamp = t_publish;
 
+    // -----------------------------发送用于绘图--------------------------------------------
+    quad_msgs::msg::RobotState interp_ref_state_, state1, state2; // 发送的参考状态
+    double t1, t2, t;
+    rclcpp::Time msg_time;
+    int index = 0;
+    for (int i = 0; i < reference_plan_msg.states.size() - 1; i++) {
+        index = i;
+        msg_time = reference_plan_msg.states[i].header.stamp;
+        if (msg_time <= t_publish &&
+            t_publish < reference_plan_msg.states[i + 1].header.stamp) {
+            break;
+        }
+    }
+    state1 = reference_plan_msg.states[index];
+    state2 = reference_plan_msg.states[index + 1];
+    t = (t_publish - current_state_timestamp_).seconds();
+    rclcpp::Time state_1_time = state1.header.stamp;
+    t1 = (state_1_time - current_state_timestamp_).seconds();
+    rclcpp::Time state_2_time = state2.header.stamp;
+    t2 = (state_2_time - current_state_timestamp_).seconds();
+    double t_interp = (t - t1) / (t2 - t1);
+    quad_utils::interpRobotState(state1, state2, t_interp, interp_ref_state_);
+    // --------------------------------------------------------------------------------
+
     // Publish
     local_plan_pub_->publish(local_plan_msg);
     foot_plan_discrete_pub_->publish(future_footholds_msg);
     foot_plan_continuous_pub_->publish(foot_plan_msg);
+
+    reference_pub_->publish(interp_ref_state_);
 }
 

@@ -73,6 +73,11 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
           [this](const quad_msgs::msg::RobotState::SharedPtr msg) {
             this->robotStateCallback(msg, TRAJECTORY);
           });
+  // trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>(
+  //         "/local_planner/reference_state", 1,
+  //         [this](const quad_msgs::msg::RobotState::SharedPtr msg) {
+  //           this->robotStateCallback(msg, TRAJECTORY);
+  //         });
   // 发布期望的机器人状态轨迹,键盘控制下发布的是插值的参考轨迹，global planner则发布全局轨迹
   trajectory_state_trace_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/trajectory_state_trace", 1); 
   trajectory_joint_states_viz_pub_ = nh_->create_publisher<sensor_msgs::msg::JointState>("/visualization/trajectory_joint_states", 1); // 发布期望的关节状态
