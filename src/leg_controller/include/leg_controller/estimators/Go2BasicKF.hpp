@@ -98,7 +98,7 @@ private:
     double smooth_foot_force[4];
     double estimated_contacts[4];
 
-    // std::vector<std::shared_ptr<LowPassFilter> > low_pass_filters_; // 封装为一个低通滤波器的vector，用于对每个vector分量进行滤波
+    std::vector<std::shared_ptr<LowPassFilter> > low_pass_filters_; // 封装为一个低通滤波器的vector，用于对每个vector分量进行滤波
 
 };
 

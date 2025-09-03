@@ -8,6 +8,39 @@ ManifoldMPC::ManifoldMPC(rclcpp::Node::SharedPtr node) : MPCBase(node)
     quad_utils::loadROS2Param(node_, "manifoldmpc.Qf_weight", Qf_weight_);
     quad_utils::loadROS2Param(node_, "manifoldmpc.R_weight", R_weight_);
 
+    std::vector<double> s,u,w,Kp,Kd,KR,Kw;
+    quad_utils::loadROS2Param(node_, "balancecontroller.alpha", alpha_);
+    quad_utils::loadROS2Param(node_, "balancecontroller.beta", beta_);
+    quad_utils::loadROS2Param(node_, "balancecontroller.S", s);
+    quad_utils::loadROS2Param(node_, "balancecontroller.U", u);
+    quad_utils::loadROS2Param(node_, "balancecontroller.W", w);
+    quad_utils::loadROS2Param(node_, "balancecontroller.Kp", Kp);
+    quad_utils::loadROS2Param(node_, "balancecontroller.Kd", Kd);
+    quad_utils::loadROS2Param(node_, "balancecontroller.KR", KR);
+    quad_utils::loadROS2Param(node_, "balancecontroller.Kw", Kw);
+
+    S_.setZero();
+    W_.setZero();
+    U_.setZero();
+    for (int i = 0; i < s.size(); i++)
+    {
+        S_(i, i) = s[i];
+    }
+    for (int i = 0; i < w.size(); i++)
+    {
+        W_(i, i) = w[i];
+    }
+    for (int i = 0; i < u.size(); i++)
+    {
+        U_(i, i) = u[i];
+    }
+    Kp_p_ = Vec3<double>(Kp[0], Kp[1], Kp[2]).asDiagonal();
+    Kd_p_ = Vec3<double>(Kd[0], Kd[1], Kd[2]).asDiagonal();
+    Kp_w_ = Vec3<double>(KR[0], KR[1], KR[2]).asDiagonal();
+    Kd_w_ = Vec3<double>(Kw[0], Kw[1], Kw[2]).asDiagonal();
+    friction_mat_ << -1, 0, -mu_, 1, 0, -mu_, 0, -1, -mu_, 0, 1,
+            -mu_, 0, 0, -1;
+
     Hessian_.resize((STATE_DIM + CONTROL_DIM) * N_, (STATE_DIM + CONTROL_DIM) * N_);
     Hessian_.setZero();
     gradient_.resize((STATE_DIM + CONTROL_DIM) * N_);
@@ -67,6 +100,11 @@ ManifoldMPC::ManifoldMPC(rclcpp::Node::SharedPtr node) : MPCBase(node)
     //     grf_ref.col(3 * i + 2).fill(mass_ * 9.81 / 4); 
     // }
     // RCLCPP_INFO(node_->get_logger(), "Initial successfully");
+    F_prev_.setZero();
+    for (int i = 0; i < 12; i++)
+    {
+        F_prev_(i) = mass_ * 9.81 / 4;
+    }
 }
 
 bool ManifoldMPC::computeLegPlan(
@@ -81,7 +119,8 @@ bool ManifoldMPC::computeLegPlan(
      Eigen::MatrixXd &state_traj,
     Eigen::MatrixXd &control_traj) 
 {
-    update_grf_ref(contact_schedule);
+    // update_grf_ref(contact_schedule);
+    update_grf_ref2(initial_state, ref_traj, contact_schedule, foot_positions_body);
 
     // 求解
     bool success = this->computePlan(initial_state, ref_traj, contact_schedule,
@@ -302,6 +341,123 @@ void ManifoldMPC::update_grf_ref(const std::vector<std::vector<bool>> &contact_s
     //     RCLCPP_INFO(node_->get_logger(), "grf_ref[%d]: %s", i, grf_ref_ss.str().c_str());
     // }
 }
+
+void ManifoldMPC::update_grf_ref2(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj,
+      const std::vector<std::vector<bool>> &contact_schedule, const Eigen::MatrixXd &foot_positions_body)
+{
+    grf_ref.setZero();
+    Vec3<double> pos = initial_state.segment<3>(0);
+    Vec3<double> rpy = initial_state.segment<3>(3);
+    RotMat<double> rot_matrix = math::rpyToRotMat(rpy);
+    Vec3<double> vel = initial_state.segment<3>(6);
+    Vec3<double> omega = initial_state.segment<3>(9);
+    Vec3<double> ref_p = ref_traj.block(1, 0, 1, 3).transpose();
+    Vec3<double> ref_rpy = ref_traj.block(1, 3, 1, 3).transpose();
+    RotMat<double> rotd_matrix = math::rpyToRotMat(ref_rpy);
+    Vec3<double> ref_v = ref_traj.block(1, 6, 1, 3).transpose();
+    Vec3<double> ref_w = ref_traj.block(1, 9, 1, 3).transpose();
+    // expected body acceleration
+    Vec3<double> ddPcd = Kp_p_ * (ref_p - pos) + Kd_p_ * (ref_v - vel);
+    Vec3<double> dWbd =  Kp_w_ * math::rotMatToExp(rotd_matrix * rot_matrix.transpose()) +
+                        Kd_w_ * (ref_w - omega);
+    QP *balanceQP = nullptr;
+    for (int j = 0; j < 3; j++)
+    {
+        get_A_b(foot_positions_body.row(j).transpose(), ddPcd, dWbd, rot_matrix);
+        calConstraints(contact_schedule.at(j));
+        Hessianqp_ = A_.transpose() * S_ * A_ + alpha_ * W_ + beta_ * U_;
+        gradientqp_ = -A_.transpose() * S_ * b_ - beta_ * U_.transpose() * F_prev_;
+        balanceQP = QP_SETUP_dense(Hessianqp_.rows(), Cineq_.rows(), Ceq_.rows(), Hessianqp_.data(), Ceq_.data(), Cineq_.data(), gradientqp_.data(), cineq_.data(), ceq_.data(), NULL, COLUMN_MAJOR_ORDERING);
+        qp_int ExitCode = QP_SOLVE(balanceQP);
+        F_ = get_control_var_from_QPSolver(balanceQP->x, 0);
+        for (int i = 0; i < NUM_LEG; ++i) {
+            if (!contact_schedule.at(j).at(i) || F_(3 * i + 2) < 1e-8) {
+                F_(3 * i) = 0.0;
+                F_(3 * i + 1) = 0.0;
+                F_(3 * i + 2) = 0.0;
+            }
+        }
+        F_prev_ = F_;
+        // std::stringstream F_ss;
+        // F_ss << F_.transpose();
+        // RCLCPP_INFO(node_->get_logger(), "F_: %s", F_ss.str().c_str());
+        grf_ref.row(j) = F_.transpose();
+    }
+    QP_CLEANUP_dense(balanceQP);
+    double contact_count;
+    double grf_ref_z_;
+    for (int i = 3; i < N_; i++) {
+        contact_count = 0.0;
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) contact_count += 1.0;
+        }
+        if (contact_count == 0.0) {
+            grf_ref_z_ = 0.0;
+            RCLCPP_INFO(node_->get_logger(), "No contact detected");
+        } else {
+            grf_ref_z_ = mass_ * 9.81 / contact_count; 
+        }
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) {
+                grf_ref(i, 3 * j + 2) = grf_ref_z_;
+            }
+        }
+    }
+}
+
+void ManifoldMPC::calConstraints(const std::vector<bool> &contact)
+{
+    int contactLegNum = 0;
+    for (int i(0); i < contact.size(); ++i) {
+        if (contact.at(i)) {
+            contactLegNum += 1;
+        }
+    }
+    // 触地足摩擦约束， 每个触地足有5个约束， 12为接触力的维度
+    Cineq_.resize(5 * contactLegNum, 12);
+    cineq_.resize(5 * contactLegNum);
+    // 非接触足支撑约束 [fx fy fz] = 0， 每个非接触足有3个约束
+    Ceq_.resize(3 * (4 - contactLegNum), 12);
+    ceq_.resize(3 * (4 - contactLegNum));
+
+    Cineq_.setZero();
+    cineq_.setZero(); // 右边的0向量
+    Ceq_.setZero();
+    ceq_.setZero(); // 右边的0向量
+
+    int ceID = 0;
+    int ciID = 0;
+    for (int i(0); i < 4; ++i) {
+        if (contact[i] == 1) { // 接触足
+            Cineq_.block(5 * ciID, 3 * i, 5, 3) = friction_mat_;
+            ++ciID;
+        } else {    // 非接触足
+            Ceq_.block(3 * ceID, 3 * i, 3, 3) = I3;
+            ++ceID;
+        }
+    }
+
+}
+
+void ManifoldMPC::get_A_b(const Eigen::VectorXd &foot_positions_body_vec, 
+      const Vec3<double> &ddPcd, const Vec3<double> &dWbd, const RotMat<double> &rotM)
+{
+    /*
+        A_ = [    I3       I3       I3         I3   ]
+             [  (r1d)x   (r2d)x    (r3d)x    (r4d)x ]
+    */
+    /*
+        bd_ = [mass*(ddPc_d-g_)]
+              [    IG*dWb_d    ]
+    */
+   for (int i = 0; i < 4; ++i) {
+        A_.block<3, 3>(0, 3 * i) = Eigen::MatrixXd::Identity(3, 3);
+        A_.block<3, 3>(3, 3 * i) = math::skew(foot_positions_body_vec.segment<3>(3 * i));
+    }
+    b_.head(3) = mass_ * (ddPcd - g_);
+    b_.tail(3) = rotM * Ib_ * rotM.transpose() * dWbd;
+}
+
 
 void ManifoldMPC::get_FxFu(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj, 
     Eigen::MatrixXd &foot_positions_world)

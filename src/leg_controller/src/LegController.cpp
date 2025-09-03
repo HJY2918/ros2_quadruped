@@ -103,7 +103,10 @@ void LegController::controlModeCallback(const quad_msgs::msg::Inputs::SharedPtr 
   } else if (control_mode_ == ControlMode::FIXSTAND && control_inputs_.command == 2)
   {
     control_mode_ = ControlMode::FIXDOWN;
-  } 
+  } else if (control_mode_ == ControlMode::FIXSTAND && control_inputs_.command == 3) // 步态
+  {
+    control_mode_ = ControlMode::READY; // FIXSTAND状态，输入3，进入READY状态
+  }
   // 其他不做任何改变
 }
 
@@ -150,7 +153,10 @@ controller_interface::CallbackReturn LegController::on_configure(
       last_local_plan_msg_ = msg;
       rclcpp::Time t_now = clock.now();
       leg_controller_->updateLocalPlanMsg(last_local_plan_msg_, t_now);
-      control_mode_ = ControlMode::READY; // 接收到轨迹后，进入READY状态
+      // if (control_mode_ == ControlMode::FIXSTAND)
+      // {
+      //   control_mode_ = ControlMode::READY; // 接收到轨迹后，进入READY状态
+      // }
     });
   // 创建一个发布者
   robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", 1);
@@ -471,18 +477,22 @@ bool LegController::updateControl()
           abs(fb_component) / (abs(fb_component) + abs(cmd.torque_ff));
       if (abs(cmd.torque_ff) >= torque_limits_[j]) {
         RCLCPP_WARN(get_node()->get_logger(),
-            "Leg %d motor %d: ff effort = %5.3f Nm exceeds threshold of %5.3f "
-            "Nm",
+            "Leg %d motor %d: ff effort = %5.3f Nm exceeds threshold of %5.3f Nm,"
+            "protection activated",
             i, j, cmd.torque_ff, torque_limits_[j]);
+        control_mode_ = ControlMode::INVALID;
+        return false;
       }
 
       if (abs(effort) >= torque_limits_[j]) {
         RCLCPP_WARN(get_node()->get_logger(),
             "Leg %d motor %d: total effort = %5.3f Nm exceeds threshold of "
-            "%5.3f Nm",
+            "%5.3f Nm, protection activated",
             i, j, effort, torque_limits_[j]);
         effort =
             std::min(std::max(effort, -torque_limits_[j]), torque_limits_[j]);
+        control_mode_ = ControlMode::INVALID;
+        return false;
       }
       leg_command_array_msg_.leg_commands.at(i)
           .motor_commands.at(j)

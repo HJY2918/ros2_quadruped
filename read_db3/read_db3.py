@@ -131,6 +131,6 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
     rclpy.shutdown()
 
 if __name__ == "__main__":
-    db_path = '/home/hjy/ros2_quadruped/data/2025-09-01-16-25-35/2025-09-01-16-25-35_0.db3'
+    db_path = '/home/hjy/ros2_quadruped/data/2025-09-02-15-27-42/2025-09-02-15-27-42_0.db3'
     output_directory = './output_csvs'
     read_and_process_db3_multiple_files(db_path, output_directory)

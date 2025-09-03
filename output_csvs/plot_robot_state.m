@@ -31,9 +31,9 @@ omega_z = data.omega_z;
 quaternions = [orientation_w, orientation_x, orientation_y, orientation_z];
 euler_angles = quat2eul(quaternions);  % 返回 [roll, pitch, yaw]，单位为弧度
 
-roll = euler_angles(:, 1);   % 滚转角（roll）
-pitch = euler_angles(:, 2);  % 俯仰角（pitch）
-yaw = euler_angles(:, 3);    % 偏航角（yaw）
+roll = euler_angles(:, 3);   % 偏航角（yaw） z
+pitch = euler_angles(:, 2);  % 俯仰角（pitch）y
+yaw = euler_angles(:, 1);    % 滚转角（roll）x
 
 % 提取参考轨迹数据
 traj_timestamps = traj_data.timestamp;  % 参考轨迹时间戳
@@ -63,9 +63,9 @@ traj_quaternions = [traj_orientation_w, traj_orientation_x, traj_orientation_y, 
 traj_euler_angles = quat2eul(traj_quaternions);  % 返回 [roll, pitch, yaw]，单位为弧度
 
 
-traj_roll = traj_euler_angles(:, 1);   % 参考轨迹滚转角（roll）
-traj_pitch = traj_euler_angles(:, 2);  % 参考轨迹俯仰角（pitch）
-traj_yaw = traj_euler_angles(:, 3);    % 参考轨迹偏航角（yaw）
+traj_roll = traj_euler_angles(:, 3);   
+traj_pitch = traj_euler_angles(:, 2);  
+traj_yaw = traj_euler_angles(:, 1);    
 
 % 使用线性插值对参考轨迹进行时间对齐
 traj_position_x_interp = interp1(traj_time_in_seconds, traj_position_x, time_in_seconds, 'linear', 'extrap');
@@ -93,8 +93,8 @@ plot(time_in_seconds, position_x, 'r', 'DisplayName', '$p_x$'); hold on;
 plot(time_in_seconds, position_y, 'g', 'DisplayName', '$p_y$'); hold on;
 plot(time_in_seconds, position_z, 'b', 'DisplayName', '$p_z$'); hold on;
 % 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_position_x_interp, 'r--', 'DisplayName', '$p_{x_{ref}}$'); hold on;
-plot(time_in_seconds, traj_position_y_interp, 'g--', 'DisplayName', '$p_{y_{ref}}$'); hold on;
+% plot(time_in_seconds, traj_position_x_interp, 'r--', 'DisplayName', '$p_{x_{ref}}$'); hold on;
+% plot(time_in_seconds, traj_position_y_interp, 'g--', 'DisplayName', '$p_{y_{ref}}$'); hold on;
 plot(time_in_seconds, traj_position_z_interp, 'b--', 'DisplayName', '$p_{z_{ref}}$'); hold off;
 xlabel('Time [s]');
 ylabel('Position [m]');
@@ -110,15 +110,15 @@ plot(time_in_seconds, pitch, 'g', 'DisplayName', '$\theta$'); hold on;
 plot(time_in_seconds, yaw, 'b', 'DisplayName', '$\psi$'); hold on;
 % 绘制参考轨迹（虚线）
 plot(time_in_seconds, traj_roll_interp, 'r--', 'DisplayName', '$\phi_{ref}$'); hold on;
-plot(time_in_seconds, traj_pitch_interp, 'g--', 'DisplayName', '$\theta_{ref}$'); hold on;
-plot(time_in_seconds, traj_yaw_interp, 'b--', 'DisplayName', '$\psi_{ref}$'); hold off;
+plot(time_in_seconds, traj_pitch_interp, 'g--', 'DisplayName', '$\theta_{ref}$'); hold off;
+% plot(time_in_seconds, traj_yaw_interp, 'b--', 'DisplayName', '$\psi_{ref}$'); hold off;
 xlabel('Time [s]');
 ylabel('Orientation [rad]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
 % legend('Interpreter', 'latex');
 % title('Orientation');
 grid on;
-fmtfig(20, 2, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
+fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
 
 figure;
 subplot(2,1,1)
@@ -153,7 +153,7 @@ legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
 % title('Angular Velocity');
 grid on;
 
-fmtfig(20, 2, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
+fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
 
 
 force_data = readtable('leg_controller_grf_array.csv');
@@ -202,4 +202,4 @@ xlabel('Time [s]');
 ylabel('Ground Reaction Force [N]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
 grid on;
-fmtfig(20, 2, 'Times'); 
+fmtfig(20, 1, 'Times'); 

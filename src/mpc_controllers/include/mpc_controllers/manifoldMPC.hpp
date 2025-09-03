@@ -38,6 +38,9 @@ public:
 
 private:
     void update_grf_ref(const std::vector<std::vector<bool>> &contact_schedule);
+
+    void update_grf_ref2(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj,
+      const std::vector<std::vector<bool>> &contact_schedule, const Eigen::MatrixXd &foot_positions_body);
     // Private member variables and methods
     void get_FxFu(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj, 
                   Eigen::MatrixXd &foot_positions_world); // Compute the Fx and Fu matrices
@@ -48,6 +51,7 @@ private:
                    const Eigen::MatrixXd &ref_traj,
                    Eigen::MatrixXd &foot_positions,
                    Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj);
+  
 
     // QP Matrix interface to qpSWIFT
     DMat<double> Hessian_;
@@ -73,6 +77,29 @@ private:
 
     // 期望地面反作用力
     DMat<double> grf_ref;
+
+    MatMN<double, 6, CONTROL_DIM> A_;
+    VecM<double, 6> b_;
+    VecM<double,12> F_, F_prev_;
+    
+    void get_A_b(const Eigen::VectorXd &foot_positions_body_vec, 
+      const Vec3<double> &ddPcd, const Vec3<double> &dWbd, const RotMat<double> &rotM);
+    void calConstraints(const std::vector<bool> &contact);
+
+    Eigen::MatrixXd Ceq_, Cineq_;
+    Eigen::VectorXd ceq_, cineq_;
+    MatMN<double, 12, 12> Hessianqp_;
+    VecM<double, 12> gradientqp_;
+
+    MatMN<double,12,12> W_, U_;
+    MatMN<double,6,6> S_;
+    Eigen::Matrix<double, 5, 3> friction_mat_;
+
+    double alpha_, beta_;
+    Mat3<double> Kp_p_;
+    Mat3<double> Kd_p_;
+    Mat3<double> Kp_w_;
+    Mat3<double> Kd_w_;
 
     
 

@@ -195,8 +195,8 @@ bool ManifoldMPCOSQP::computeLegPlan(
      Eigen::MatrixXd &state_traj,
     Eigen::MatrixXd &control_traj) 
 {
-    update_grf_ref2(contact_schedule);
-    // update_grf_ref3(initial_state, ref_traj, contact_schedule, foot_positions_body);
+    // update_grf_ref2(contact_schedule);
+    update_grf_ref3(initial_state, ref_traj, contact_schedule, foot_positions_body);
 
     // 求解
     bool success = this->computePlan(initial_state, ref_traj, contact_schedule,
@@ -340,7 +340,7 @@ void ManifoldMPCOSQP::update_grf_ref3(const Eigen::VectorXd &initial_state, cons
     RotMat<double> rot_matrix = math::rpyToRotMat(rpy);
     Vec3<double> vel = initial_state.segment<3>(6);
     Vec3<double> omega = initial_state.segment<3>(9);
-    for (int j = 0; j < N_; j++)
+    for (int j = 0; j < 3; j++)
     {
         Vec3<double> ref_p = ref_traj.block(j, 0, 1, 3).transpose();
         Vec3<double> ref_rpy = ref_traj.block(j, 3, 1, 3).transpose();
@@ -375,6 +375,28 @@ void ManifoldMPCOSQP::update_grf_ref3(const Eigen::VectorXd &initial_state, cons
         F_prev_ = F_;
         grf_ref.row(j) = F_.transpose();
     }
+
+    double contact_count;
+    double grf_ref_z_;
+    for (int i = 3; i < N_; i++) {
+        contact_count = 0.0;
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) contact_count += 1.0;
+        }
+        if (contact_count == 0.0) {
+            grf_ref_z_ = 0.0;
+            RCLCPP_INFO(node_->get_logger(), "No contact detected");
+        } else {
+            grf_ref_z_ = mass_ * 9.81 / contact_count; 
+        }
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) {
+                grf_ref(i, 3 * j + 2) = grf_ref_z_;
+            }
+        }
+    }
+
+
 
     
     // std::stringstream ddPcd_ss, dWbd_ss;

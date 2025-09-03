@@ -41,10 +41,10 @@ Go2BasicKF::Go2BasicKF(rclcpp_lifecycle::LifecycleNode::SharedPtr node_) {
 
     quadKD_ = std::make_shared<quad_utils::QUADKD>();
 
-    // low_pass_filters_.resize(3);
-    // low_pass_filters_[0] = std::make_shared<LowPassFilter>(dt_, 3.0);
-    // low_pass_filters_[1] = std::make_shared<LowPassFilter>(dt_, 3.0);
-    // low_pass_filters_[2] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    low_pass_filters_.resize(3);
+    low_pass_filters_[0] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    low_pass_filters_[1] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    low_pass_filters_[2] = std::make_shared<LowPassFilter>(dt_, 3.0);
 
     // // constructor
     // if (ssume_flat_ground == false)
