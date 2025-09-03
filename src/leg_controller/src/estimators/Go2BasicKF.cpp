@@ -11,7 +11,7 @@ Go2BasicKF::Go2BasicKF(rclcpp_lifecycle::LifecycleNode::SharedPtr node_) {
         C.block<3,3>(i*3,0) = -I3;  //-pos
         C.block<3,3>(i*3,6+i*3) = I3;  //foot pos
         C.block<3,3>(NUM_LEG*3+i*3,3) = I3;  // vel
-        C(NUM_LEG*6+i,6+i*3+2) = 1;  // height z of foot
+        C(NUM_LEG*6+i, 6+i*3+2) = 1;  // height z of foot
     }
 
     // Q R are fixed
@@ -42,9 +42,9 @@ Go2BasicKF::Go2BasicKF(rclcpp_lifecycle::LifecycleNode::SharedPtr node_) {
     quadKD_ = std::make_shared<quad_utils::QUADKD>();
 
     low_pass_filters_.resize(3);
-    low_pass_filters_[0] = std::make_shared<LowPassFilter>(dt_, 3.0);
-    low_pass_filters_[1] = std::make_shared<LowPassFilter>(dt_, 3.0);
-    low_pass_filters_[2] = std::make_shared<LowPassFilter>(dt_, 3.0);
+    low_pass_filters_[0] = std::make_shared<LowPassFilter>(dt_, 5.0);
+    low_pass_filters_[1] = std::make_shared<LowPassFilter>(dt_, 5.0);
+    low_pass_filters_[2] = std::make_shared<LowPassFilter>(dt_, 5.0);
 
     // // constructor
     // if (ssume_flat_ground == false)
@@ -203,7 +203,7 @@ void Go2BasicKF::update(quad_msgs::msg::RobotState& last_robot_state_msg_,
     }
 
     // ---------------------------------------------low filter--------------------------------
-    // // Using low pass filter to smooth the velocity
+    // Using low pass filter to smooth the velocity
     // low_pass_filters_[0]->addValue(x(3));
     // low_pass_filters_[1]->addValue(x(4));
     // low_pass_filters_[2]->addValue(x(5));

@@ -8,11 +8,11 @@ local_planner: #包名
     cmd_vel_filter_const: 0.50 # 越大，越不保持当前速度，越小越保持当前速度
     cmd_vel_scale: 0.6
     last_cmd_vel_msg_time_max: 2.0
-    stand_vel_threshold: 0.1
-    stand_cmd_vel_threshold: 0.1 
-    stand_pos_error_threshold: 0.05
+    stand_vel_threshold: 0.1 # 0.1
+    stand_cmd_vel_threshold: 0.1 # 0.1
+    stand_pos_error_threshold: 0.05 # 0.05
     use_twist_input: true
-    controller_choose: 0  
+    controller_choose: 1  
     # 0:nmpc, 1: ManifoldMPC_qpSWIFT, 2: ManifoldMPCOSQP 3:balancecontroller_osqp 4:balancecontroller_qp
 
     local_footstep_planner:

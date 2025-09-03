@@ -118,6 +118,7 @@ protected:
   sensor_msgs::msg::JointState last_joint_state_msg_;                                           // 最新传感器关节数据
   sensor_msgs::msg::Imu last_imu_msg_;                                                          // 最新传感器IMU数据
   quad_msgs::msg::ContactMode last_contact_msg_;                                                // 最新足端传感器数据
+  rclcpp::Publisher<quad_msgs::msg::ContactMode>::SharedPtr contact_msg_publisher_ = nullptr; // 足端接触模式发布者
 
   rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr robot_plan_subscription_ = nullptr;          // 订阅机器人的规划消息（包括：RobotState, GRF）
   std::shared_ptr<quad_msgs::msg::RobotPlan> last_local_plan_msg_;                                               // 机器人规划消息

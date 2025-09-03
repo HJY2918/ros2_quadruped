@@ -161,6 +161,7 @@ controller_interface::CallbackReturn LegController::on_configure(
   // 创建一个发布者
   robot_state_publisher_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/robot_state_topic", 1);
 
+  contact_msg_publisher_ = get_node()->create_publisher<quad_msgs::msg::ContactMode>("~/contact_msg_topic", 1);
   // // ------------------------------------------------------------------------------------------------
   // 发布者用于发布参考轨迹进行绘图
   trajectry_robot_state_pub_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/trajectry_robot_state", 1);
@@ -320,8 +321,8 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
           contact_msg_.leg_contacts[i].header.stamp = now;
           contact_msg_.leg_contacts[i].contact_forces = foot_state_interface_[i].get().get_value();
           // RCLCPP_INFO(get_node()->get_logger(), "Foot contact forces [%d]: %.2f", i, contact_msg_.leg_contacts[i].contact_forces);
-          contact_msg_.leg_contacts[i].contact_prob = std::min(std::max((last_contact_msg_.leg_contacts[i].contact_forces) / (100.0 - 0.0), 0.0), 1.0); 
-          if (control_mode_ == ControlMode::READY)
+          contact_msg_.leg_contacts[i].contact_prob = std::min(std::max((last_contact_msg_.leg_contacts[i].contact_forces) / (30.0 - 0.0), 0.0), 1.0); 
+          if (control_mode_ == ControlMode::READY || control_mode_ == ControlMode::FIXSTAND)
           {
             if (contact_msg_.leg_contacts[i].contact_prob < 0.5) {
                 last_robot_state_msg_.feet.feet[i].contact = false; // 不接触
@@ -334,7 +335,8 @@ void LegController::recv_sensor_msg(sensor_msgs::msg::JointState& joint_state_ms
             contact_msg_.leg_contacts[i].contact_prob = 1.0;
           }
         }
-  
+        // 发布足端接触模式消息
+        contact_msg_publisher_->publish(contact_msg_);
 }
 
 

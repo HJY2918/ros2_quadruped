@@ -19,12 +19,12 @@
 // state estimator parameters
 #define STATE_SIZE 18
 #define MEAS_SIZE 28
-#define PROCESS_NOISE_PIMU 0.01
-#define PROCESS_NOISE_VIMU 0.01
-#define PROCESS_NOISE_PFOOT 0.01
-#define SENSOR_NOISE_PIMU_REL_FOOT 0.001
-#define SENSOR_NOISE_VIMU_REL_FOOT 0.1
-#define SENSOR_NOISE_ZFOOT 0.001
+#define PROCESS_NOISE_PIMU 0.01 // 过程噪声协方差，位置部分
+#define PROCESS_NOISE_VIMU 0.01  // 过程噪声协方差，速度部分
+#define PROCESS_NOISE_PFOOT 0.01 // 过程噪声协方差，足部位置部分；基于足端始终接触的假设，腾空时不可靠，需要增大
+#define SENSOR_NOISE_PIMU_REL_FOOT 0.001 // 测量噪声协方差，足端到IMU的位置
+#define SENSOR_NOISE_VIMU_REL_FOOT 0.1 // 测量噪声协方差，足端到IMU的速度；基于足端始终接触的假设，腾空时不可靠，需要增大
+#define SENSOR_NOISE_ZFOOT 0.001 // 测量噪声协方差，足端到IMU的高度；基于足端始终接触的假设，腾空时不可靠，需要增大
 
 // Go2 Para
 #define NUM_LEG 4
