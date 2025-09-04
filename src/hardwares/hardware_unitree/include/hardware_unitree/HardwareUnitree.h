@@ -56,11 +56,11 @@ protected:
     // unitree_go::msg::dds_::SportModeState_ high_state_{}; // default init
 
     // 仿真
-    // std::string network_interface_ = "lo";
-    // int domain_ = 1;
+    std::string network_interface_ = "lo";
+    int domain_ = 1;
     // // 实物
-    std::string network_interface_ = "eno1";
-    int domain_ = 0;
+    // std::string network_interface_ = "eno1";
+    // int domain_ = 0;
     bool show_foot_force_ = false;
 
     /*publisher*/

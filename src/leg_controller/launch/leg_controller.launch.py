@@ -60,6 +60,7 @@ def launch_setup(context, *args, **kwargs):
         package='robot_state_publisher',    # 节点所在 ROS 2 包名
         executable='robot_state_publisher', # 要执行的程序名
         name='robot_state_publisher',       # 节点名字
+        remappings=[('joint_states', 'visualization/estimate_joint_states')],
         parameters=[                        # 参数列表，传递给节点的配置
             {
                 'publish_frequency': 20.0,                  # TF 发布频率，单位 Hz

@@ -65,7 +65,7 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
         this->robotStateCallback(msg, ESTIMATE);
       });
   state_estimate_trace_pub_ = nh_->create_publisher<visualization_msgs::msg::Marker>("/state_estimate_trace", 1); // 发布估计的实际机器人状态轨迹
-
+  estimate_joint_states_viz_pub_ = nh_->create_publisher<sensor_msgs::msg::JointState>("/visualization/estimate_joint_states", 1); // 发布估计的关节状态
   // trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>("/leg_controller/trajectry_robot_state", 1, 
   // std::bind(&RVizInterface::robotStateTrajectoryCallback, this, std::placeholders::_1)); // 规划的机器人状态
   trajectory_state_sub_ = nh_->create_subscription<quad_msgs::msg::RobotState>(
@@ -471,7 +471,7 @@ void RVizInterface::robotStateCallback(
       transformStamped.child_frame_id = "base";
 
       estimate_base_tf_br_->sendTransform(transformStamped);
-      // estimate_joint_states_viz_pub_->publish(joint_msg); // 注释掉，不发布关节状态, 已经由joint_broadcast发布
+      estimate_joint_states_viz_pub_->publish(joint_msg); // 注释掉，不发布关节状态, 已经由joint_broadcast发布
 
       quad_utils::pointMsgToEigen(state_estimate_trace_msg_.points.back(), last_pos);
 
