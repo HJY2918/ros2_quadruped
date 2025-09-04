@@ -1,7 +1,10 @@
-% Load the data
-data = readtable('leg_controller_robot_state_topic.csv');  % 这里假设文件名为 leg_controller_robot_state_topic.csv
-traj_data = readtable('local_planner_reference_state.csv');  % 参考轨迹数据
 
+% 定义数据文件夹路径
+data_folder = './go2_data/';
+
+% 加载数据
+data = readtable(fullfile(data_folder, 'leg_controller_robot_state_topic.csv'));  % 加载 leg_controller_robot_state_topic.csv
+traj_data = readtable(fullfile(data_folder, 'local_planner_reference_state.csv'));  % 加载参考轨迹数据
 % ROS2 时间戳转换为相对时间（单位：秒）
 timestamps = data.timestamp;
 start_time = timestamps(1);  % 获取第一个时间戳
@@ -124,12 +127,12 @@ figure;
 subplot(2,1,1)
 plot(time_in_seconds,velocity_x,'r','DisplayName','$v_x$'); hold on;
 plot(time_in_seconds,velocity_y,'g','DisplayName','$v_y$'); hold on;
-plot(time_in_seconds,velocity_z,'b','DisplayName','$v_z$'); hold on;
+%plot(time_in_seconds,velocity_z,'b','DisplayName','$v_z$'); hold on;
 
 % 绘制参考轨迹（虚线）
 plot(time_in_seconds, traj_velocity_x_interp, 'r--', 'DisplayName', '$v_{x_{ref}}$'); hold on;
-plot(time_in_seconds, traj_velocity_y_interp, 'g--', 'DisplayName', '$v_{y_{ref}}$'); hold on;
-plot(time_in_seconds, traj_velocity_z_interp, 'b--', 'DisplayName', '$v_{z_{ref}}$'); hold off;
+plot(time_in_seconds, traj_velocity_y_interp, 'g--', 'DisplayName', '$v_{y_{ref}}$'); hold off;
+% plot(time_in_seconds, traj_velocity_z_interp, 'b--', 'DisplayName', '$v_{z_{ref}}$'); hold off;
 xlabel('Time [s]');
 ylabel('Velocity [m/s]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
@@ -155,8 +158,8 @@ grid on;
 
 fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
 
+force_data = readtable(fullfile(data_folder, 'leg_controller_grf_array.csv'));
 
-force_data = readtable('leg_controller_grf_array.csv');
 % 提取参考轨迹数据
 grf_timestamps = force_data.timestamp;  % 参考轨迹时间戳
 grf_time_in_seconds = (grf_timestamps - start_time) / 1e9;  % 转换为秒
