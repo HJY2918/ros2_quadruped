@@ -227,7 +227,7 @@ void LocalPlanner::cmdVelCallback(
                   cmd_vel_filter_const_ * cmd_vel_scale_ * msg->ly;
     // y方向线性速度
     cmd_vel_[1] = (1 - cmd_vel_filter_const_) * cmd_vel_[1] +
-                  cmd_vel_filter_const_ * cmd_vel_scale_ * msg->lx;
+                  cmd_vel_filter_const_ * cmd_vel_scale_ * (-msg->lx);
     // z方向线性速度
     cmd_vel_[2] = 0.0; // 不处理z方向速度
 
