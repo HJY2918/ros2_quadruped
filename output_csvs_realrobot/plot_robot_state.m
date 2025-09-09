@@ -1,6 +1,9 @@
 
 % 定义数据文件夹路径
 data_folder = './go2_data/';
+% 定义时间区间
+start_time_interval = 10;  % 设置起始时间（单位：秒）
+end_time_interval = 13;    % 设置结束时间（单位：秒）
 
 % 加载数据
 data = readtable(fullfile(data_folder, 'leg_controller_robot_state_topic.csv'));  % 加载 leg_controller_robot_state_topic.csv
@@ -87,77 +90,6 @@ traj_omega_x_interp = interp1(traj_time_in_seconds, omega_d_x, time_in_seconds, 
 traj_omega_y_interp = interp1(traj_time_in_seconds, omega_d_y, time_in_seconds, 'linear', 'extrap');
 traj_omega_z_interp = interp1(traj_time_in_seconds, omega_d_z, time_in_seconds, 'linear', 'extrap');
 
-% 创建子图，绘制位置和方向数据
-figure;
-
-% 第一个子图：绘制位置数据
-subplot(2, 1, 1);
-plot(time_in_seconds, position_x, 'r', 'DisplayName', '$p_x$'); hold on;
-plot(time_in_seconds, position_y, 'g', 'DisplayName', '$p_y$'); hold on;
-plot(time_in_seconds, position_z, 'b', 'DisplayName', '$p_z$'); hold on;
-% 绘制参考轨迹（虚线）
-% plot(time_in_seconds, traj_position_x_interp, 'r--', 'DisplayName', '$p_{x_{ref}}$'); hold on;
-% plot(time_in_seconds, traj_position_y_interp, 'g--', 'DisplayName', '$p_{y_{ref}}$'); hold on;
-plot(time_in_seconds, traj_position_z_interp, 'b--', 'DisplayName', '$p_{z_{ref}}$'); hold off;
-xlabel('Time [s]');
-ylabel('Position [m]');
-legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
-% legend('Interpreter', 'latex');
-% title('Position');
-grid on;
-
-% 第二个子图：绘制姿态数据（四元数转换为RPY角度）
-subplot(2, 1, 2);
-plot(time_in_seconds, roll, 'r', 'DisplayName', '$\phi$'); hold on;
-plot(time_in_seconds, pitch, 'g', 'DisplayName', '$\theta$'); hold on;
-plot(time_in_seconds, yaw, 'b', 'DisplayName', '$\psi$'); hold on;
-% 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_roll_interp, 'r--', 'DisplayName', '$\phi_{ref}$'); hold on;
-plot(time_in_seconds, traj_pitch_interp, 'g--', 'DisplayName', '$\theta_{ref}$'); hold off;
-% plot(time_in_seconds, traj_yaw_interp, 'b--', 'DisplayName', '$\psi_{ref}$'); hold off;
-xlabel('Time [s]');
-ylabel('Orientation [rad]');
-legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
-% legend('Interpreter', 'latex');
-% title('Orientation');
-grid on;
-fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
-
-figure;
-subplot(2,1,1)
-plot(time_in_seconds,velocity_x,'r','DisplayName','$v_x$'); hold on;
-plot(time_in_seconds,velocity_y,'g','DisplayName','$v_y$'); hold on;
-%plot(time_in_seconds,velocity_z,'b','DisplayName','$v_z$'); hold on;
-
-% 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_velocity_x_interp, 'r--', 'DisplayName', '$v_{x_{ref}}$'); hold on;
-plot(time_in_seconds, traj_velocity_y_interp, 'g--', 'DisplayName', '$v_{y_{ref}}$'); hold off;
-% plot(time_in_seconds, traj_velocity_z_interp, 'b--', 'DisplayName', '$v_{z_{ref}}$'); hold off;
-xlabel('Time [s]');
-ylabel('Velocity [m/s]');
-legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
-% legend('Interpreter', 'latex');
-% title('Velocity');
-grid on;
-
-subplot(2,1,2)
-plot(time_in_seconds,omega_x,'r','DisplayName','$\omega_x$'); hold on;
-plot(time_in_seconds,omega_y,'g','DisplayName','$\omega_y$'); hold on;
-plot(time_in_seconds,omega_z,'b','DisplayName','$\omega_z$'); hold on;
-
-% 绘制参考轨迹（虚线）
-plot(time_in_seconds, traj_omega_x_interp, 'r--', 'DisplayName', '$\omega_{x_{ref}}$'); hold on;
-plot(time_in_seconds, traj_omega_y_interp, 'g--', 'DisplayName', '$\omega_{y_{ref}}$'); hold on;
-plot(time_in_seconds, traj_omega_z_interp, 'b--', 'DisplayName', '$\omega_{z_{ref}}$'); hold off;
-xlabel('Time [s]');
-ylabel('Angular Velocity [rad/s]');
-legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
-% legend('Interpreter', 'latex');
-% title('Angular Velocity');
-grid on;
-
-fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
-
 force_data = readtable(fullfile(data_folder, 'leg_controller_grf_array.csv'));
 
 % 提取参考轨迹数据
@@ -196,13 +128,187 @@ grf_3_x_interp = interp1(grf_time_in_seconds, grf_3_x, time_in_seconds, 'linear'
 grf_3_y_interp = interp1(grf_time_in_seconds, grf_3_y, time_in_seconds, 'linear');
 grf_3_z_interp = interp1(grf_time_in_seconds, grf_3_z, time_in_seconds, 'linear');
 
+% 创建子图，绘制位置和方向数据
 figure;
-plot(time_in_seconds, grf_0_z_interp, 'r', 'DisplayName', '$F_{0_z}$'); hold on;
-plot(time_in_seconds, grf_1_z_interp, 'g', 'DisplayName', '$F_{1_z}$'); hold on;
-plot(time_in_seconds, grf_2_z_interp, 'b', 'DisplayName', '$F_{2_z}$'); hold on;
-plot(time_in_seconds, grf_3_z_interp, 'k', 'DisplayName', '$F_{3_z}$'); hold on;
+% 第一个子图：绘制位置数据
+subplot(2, 1, 1);
+plot(time_in_seconds, position_x, 'r', 'DisplayName', '$p_x$'); hold on;
+plot(time_in_seconds, position_y, 'g', 'DisplayName', '$p_y$'); hold on;
+plot(time_in_seconds, position_z, 'b', 'DisplayName', '$p_z$'); hold on;
+% 绘制参考轨迹（虚线）
+% plot(time_in_seconds, traj_position_x_interp, 'r--', 'DisplayName', '$p_{x}^{d}$'); hold on;
+% plot(time_in_seconds, traj_position_y_interp, 'g--', 'DisplayName', '$p_{y}^{d}$'); hold on;
+plot(time_in_seconds, traj_position_z_interp, 'b--', 'DisplayName', '$p_{z}^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Position [m]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+% legend('Interpreter', 'latex');
+% title('Position');
+grid on;
+
+% 第二个子图：绘制姿态数据（四元数转换为RPY角度）
+subplot(2, 1, 2);
+plot(time_in_seconds, roll, 'r', 'DisplayName', '$\phi$'); hold on;
+plot(time_in_seconds, pitch, 'g', 'DisplayName', '$\theta$'); hold on;
+plot(time_in_seconds, yaw, 'b', 'DisplayName', '$\psi$'); hold on;
+% 绘制参考轨迹（虚线）
+plot(time_in_seconds, traj_roll_interp, 'r--', 'DisplayName', '$\phi^{d}$'); hold on;
+plot(time_in_seconds, traj_pitch_interp, 'g--', 'DisplayName', '$\theta^{d}$'); hold off;
+% plot(time_in_seconds, traj_yaw_interp, 'b--', 'DisplayName', '$\psi^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Orientation [rad]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+% legend('Interpreter', 'latex');
+% title('Orientation');
+grid on;
+fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
+
+figure;
+subplot(2,1,1)
+plot(time_in_seconds,velocity_x,'r','DisplayName','$v_x$'); hold on;
+plot(time_in_seconds,velocity_y,'g','DisplayName','$v_y$'); hold on;
+%plot(time_in_seconds,velocity_z,'b','DisplayName','$v_z$'); hold on;
+
+% 绘制参考轨迹（虚线）
+plot(time_in_seconds, traj_velocity_x_interp, 'r--', 'DisplayName', '$v_{x}^{d}$'); hold on;
+plot(time_in_seconds, traj_velocity_y_interp, 'g--', 'DisplayName', '$v_{y}^{d}$'); hold off;
+% plot(time_in_seconds, traj_velocity_z_interp, 'b--', 'DisplayName', '$v_{z}^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Velocity [m/s]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+% legend('Interpreter', 'latex');
+% title('Velocity');
+grid on;
+
+subplot(2,1,2)
+plot(time_in_seconds,omega_x,'r','DisplayName','$\omega_x$'); hold on;
+plot(time_in_seconds,omega_y,'g','DisplayName','$\omega_y$'); hold on;
+plot(time_in_seconds,omega_z,'b','DisplayName','$\omega_z$'); hold on;
+
+% 绘制参考轨迹（虚线）
+plot(time_in_seconds, traj_omega_x_interp, 'r--', 'DisplayName', '$\omega_{x}^{d}$'); hold on;
+plot(time_in_seconds, traj_omega_y_interp, 'g--', 'DisplayName', '$\omega_{y}^{d}$'); hold on;
+plot(time_in_seconds, traj_omega_z_interp, 'b--', 'DisplayName', '$\omega_{z}^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Angular Velocity [rad/s]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+% legend('Interpreter', 'latex');
+% title('Angular Velocity');
+grid on;
+
+fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
+
+figure;
+plot(time_in_seconds, grf_0_z_interp, 'r', 'DisplayName', '$F_{0z}$'); hold on;
+plot(time_in_seconds, grf_1_z_interp, 'g', 'DisplayName', '$F_{1z}$'); hold on;
+plot(time_in_seconds, grf_2_z_interp, 'b', 'DisplayName', '$F_{2z}$'); hold on;
+plot(time_in_seconds, grf_3_z_interp, 'k', 'DisplayName', '$F_{3z}$'); hold on;
 xlabel('Time [s]');
 ylabel('Ground Reaction Force [N]');
 legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
 grid on;
 fmtfig(20, 1, 'Times'); 
+
+
+% 筛选时间区间内的数据
+valid_indices = (time_in_seconds >= start_time_interval) & (time_in_seconds <= end_time_interval);
+% 筛选出在指定时间区间内的所有数据
+time_in_seconds_filtered = time_in_seconds(valid_indices);
+position_x_filtered = position_x(valid_indices);
+position_y_filtered = position_y(valid_indices);
+position_z_filtered = position_z(valid_indices);
+
+roll_filtered = roll(valid_indices);
+pitch_filtered = pitch(valid_indices);
+yaw_filtered = yaw(valid_indices);
+
+velocity_x_filtered = velocity_x(valid_indices);
+velocity_y_filtered = velocity_y(valid_indices);
+velocity_z_filtered = velocity_z(valid_indices);
+omega_x_filtered = omega_x(valid_indices);
+omega_y_filtered = omega_y(valid_indices);
+omega_z_filtered = omega_z(valid_indices);
+
+% 使用线性插值筛选参考轨迹数据
+traj_position_x_interp_filtered = traj_position_x_interp(valid_indices);
+traj_position_y_interp_filtered = traj_position_y_interp(valid_indices);
+traj_position_z_interp_filtered = traj_position_z_interp(valid_indices);
+
+traj_roll_interp_filtered = traj_roll_interp(valid_indices);
+traj_pitch_interp_filtered = traj_pitch_interp(valid_indices);
+traj_yaw_interp_filtered = traj_yaw_interp(valid_indices);
+
+traj_velocity_x_interp_filtered = traj_velocity_x_interp(valid_indices);
+traj_velocity_y_interp_filtered = traj_velocity_y_interp(valid_indices);
+traj_velocity_z_interp_filtered = traj_velocity_z_interp(valid_indices);
+
+traj_omega_x_interp_filtered = traj_omega_x_interp(valid_indices);
+traj_omega_y_interp_filtered = traj_omega_y_interp(valid_indices);
+traj_omega_z_interp_filtered = traj_omega_z_interp(valid_indices);
+
+grf_0_z_interp_filtered = grf_0_z_interp(valid_indices);
+grf_1_z_interp_filtered = grf_1_z_interp(valid_indices);
+grf_2_z_interp_filtered = grf_2_z_interp(valid_indices);
+grf_3_z_interp_filtered = grf_3_z_interp(valid_indices);
+
+% 绘图
+figure;
+subplot(2,1,1);
+plot(time_in_seconds_filtered, position_x_filtered, 'r', 'DisplayName', '$p_x$'); hold on;
+plot(time_in_seconds_filtered, position_y_filtered, 'g', 'DisplayName', '$p_y$'); hold on;
+plot(time_in_seconds_filtered, position_z_filtered, 'b', 'DisplayName', '$p_z$'); hold on;
+plot(time_in_seconds_filtered, traj_position_z_interp_filtered, 'b--', 'DisplayName', '$p_{z}^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Position [m]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+grid on;
+
+subplot(2,1,2);
+plot(time_in_seconds_filtered, roll_filtered, 'r', 'DisplayName', '$\phi$'); hold on;
+plot(time_in_seconds_filtered, pitch_filtered, 'g', 'DisplayName', '$\theta$'); hold on;
+plot(time_in_seconds_filtered, yaw_filtered, 'b', 'DisplayName', '$\psi$'); hold on;
+plot(time_in_seconds_filtered, traj_roll_interp_filtered, 'r--', 'DisplayName', '$\phi^{d}$'); hold on;
+plot(time_in_seconds_filtered, traj_pitch_interp_filtered, 'g--', 'DisplayName', '$\theta^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Orientation [rad]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+grid on;
+fmtfig(20, 1, 'Times');  % 例如：字体大小14，线宽2，字体为Times New Roman
+
+figure;
+subplot(2,1,1)
+plot(time_in_seconds_filtered,velocity_x_filtered,'r','DisplayName','$v_x$'); hold on;
+plot(time_in_seconds_filtered,velocity_y_filtered,'g','DisplayName','$v_y$'); hold on;
+% plot(time_in_seconds_filtered,velocity_z_filtered,'b','DisplayName','$v_z$'); hold on;
+plot(time_in_seconds_filtered, traj_velocity_x_interp_filtered, 'r--', 'DisplayName', '$v_{x}^{d}$'); hold on;
+plot(time_in_seconds_filtered, traj_velocity_y_interp_filtered, 'g--', 'DisplayName', '$v_{y}^{d}$'); hold off;
+% plot(time_in_seconds_filtered, traj_velocity_z_interp_filtered, 'b--', 'DisplayName', '$v_{z}^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Velocity [m/s]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+grid on;  % 例如：字体大小14，线宽2，字体为Times New Roman 
+
+subplot(2,1,2)
+plot(time_in_seconds_filtered,omega_x_filtered,'r','DisplayName','$\omega_x$'); hold on;
+plot(time_in_seconds_filtered,omega_y_filtered,'g','DisplayName','$\omega_y$'); hold on;
+plot(time_in_seconds_filtered,omega_z_filtered,'b','DisplayName','$\omega_z$'); hold on;
+plot(time_in_seconds_filtered, traj_omega_x_interp_filtered, 'r--', 'DisplayName', '$\omega_{x}^{d}$'); hold on;   
+plot(time_in_seconds_filtered, traj_omega_y_interp_filtered, 'g--', 'DisplayName', '$\omega_{y}^{d}$'); hold on;
+plot(time_in_seconds_filtered, traj_omega_z_interp_filtered, 'b--', 'DisplayName', '$\omega_{z}^{d}$'); hold off;
+xlabel('Time [s]');
+ylabel('Angular Velocity [rad/s]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+grid on;  % 例如：字体大小14，线宽2，字体为Times
+fmtfig(20, 1, 'Times');
+
+
+figure;
+plot(time_in_seconds_filtered, grf_0_z_interp_filtered, 'r', 'DisplayName', '$F_{0z}$'); hold on;
+plot(time_in_seconds_filtered, grf_1_z_interp_filtered, 'g', 'DisplayName', '$F_{1z}$'); hold on;
+plot(time_in_seconds_filtered, grf_2_z_interp_filtered, 'b', 'DisplayName', '$F_{2z}$'); hold on;
+plot(time_in_seconds_filtered, grf_3_z_interp_filtered, 'k', 'DisplayName', '$F_{3z}$'); hold off; 
+xlabel('Time [s]');
+ylabel('Ground Reaction Force [N]');
+legend('Interpreter','latex','Location','eastoutside');  % 放在图右边
+grid on;
+fmtfig(20, 1, 'Times');
