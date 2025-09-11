@@ -10,8 +10,8 @@ from quad_msgs.msg import GRFArray
 TOPIC_TYPE_MAP = {
     '/leg_controller/grf_array': GRFArray,
     '/leg_controller/robot_state_topic': RobotState,
-    # '/leg_controller/trajectry_robot_state': RobotState
-    '/local_planner/reference_state': RobotState
+    '/local_planner/reference_state': RobotState,
+    '/leg_controller/trajectry_robot_state': RobotState
 }
 
 def read_and_process_db3_multiple_files(db_path, output_dir):
@@ -46,9 +46,17 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             'position_x', 'position_y', 'position_z',
                             'orientation_x', 'orientation_y', 'orientation_z', 'orientation_w',
                             'velocity_x', 'velocity_y', 'velocity_z',
-                            'omega_x', 'omega_y', 'omega_z'
+                            'omega_x', 'omega_y', 'omega_z',
+                            'FL_hip_joint', 'FL_thigh_joint', 'FL_calf_joint',
+                            'FR_hip_joint', 'FR_thigh_joint', 'FR_calf_joint',
+                            'RL_hip_joint', 'RL_thigh_joint', 'RL_calf_joint',
+                            'RR_hip_joint', 'RR_thigh_joint', 'RR_calf_joint',
+                            'FL_hip_jointv', 'FL_thigh_jointv', 'FL_calf_jointv',
+                            'FR_hip_jointv', 'FR_thigh_jointv', 'FR_calf_jointv',
+                            'RL_hip_jointv', 'RL_thigh_jointv', 'RL_calf_jointv',
+                            'RR_hip_jointv', 'RR_thigh_jointv', 'RR_calf_jointv'
                         ]
-                    else: # '/local_planner/reference_state'
+                    elif topic_name == '/local_planner/reference_state': # '/local_planner/reference_state'
                         fieldnames = [
                             'timestamp', 
                             'position_d_x', 'position_d_y', 'position_d_z',
@@ -56,6 +64,20 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             'velocity_d_x', 'velocity_d_y', 'velocity_d_z',
                             'omega_d_x', 'omega_d_y', 'omega_d_z'
                         ]
+                    elif topic_name == '/leg_controller/trajectry_robot_state': # '/leg_controller/trajectry_robot_state' 参考关节位置
+                        fieldnames = [
+                            'timestamp', 
+                            'FL_hip_joint_d', 'FL_thigh_joint_d', 'FL_calf_joint_d',
+                            'FR_hip_joint_d', 'FR_thigh_joint_d', 'FR_calf_joint_d',
+                            'RL_hip_joint_d', 'RL_thigh_joint_d', 'RL_calf_joint_d',
+                            'RR_hip_joint_d', 'RR_thigh_joint_d', 'RR_calf_joint_d',
+                            'FL_hip_jointv_d', 'FL_thigh_jointv_d', 'FL_calf_jointv_d',
+                            'FR_hip_jointv_d', 'FR_thigh_jointv_d', 'FR_calf_jointv_d',
+                            'RL_hip_jointv_d', 'RL_thigh_jointv_d', 'RL_calf_jointv_d',
+                            'RR_hip_jointv_d', 'RR_thigh_jointv_d', 'RR_calf_jointv_d'
+                        ]
+                    else:
+                        fieldnames = ['timestamp']  # 默认只包含时间戳
 
                 writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
                 writer.writeheader()
@@ -106,7 +128,33 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             row_dict['omega_x'] = msg.body.twist.angular.x
                             row_dict['omega_y'] = msg.body.twist.angular.y
                             row_dict['omega_z'] = msg.body.twist.angular.z
-                        else:
+                            # position
+                            row_dict['FL_hip_joint'] = msg.joints.position[0]
+                            row_dict['FL_thigh_joint'] = msg.joints.position[1]
+                            row_dict['FL_calf_joint'] = msg.joints.position[2]
+                            row_dict['FR_hip_joint'] = msg.joints.position[3]
+                            row_dict['FR_thigh_joint'] = msg.joints.position[4]
+                            row_dict['FR_calf_joint'] = msg.joints.position[5]
+                            row_dict['RL_hip_joint'] = msg.joints.position[6]
+                            row_dict['RL_thigh_joint'] = msg.joints.position[7]
+                            row_dict['RL_calf_joint'] = msg.joints.position[8]
+                            row_dict['RR_hip_joint'] = msg.joints.position[9]
+                            row_dict['RR_thigh_joint'] = msg.joints.position[10]
+                            row_dict['RR_calf_joint'] = msg.joints.position[11]
+                            # velocity
+                            row_dict['FL_hip_jointv'] = msg.joints.velocity[0]
+                            row_dict['FL_thigh_jointv'] = msg.joints.velocity[1]
+                            row_dict['FL_calf_jointv'] = msg.joints.velocity[2]
+                            row_dict['FR_hip_jointv'] = msg.joints.velocity[3]
+                            row_dict['FR_thigh_jointv'] = msg.joints.velocity[4]
+                            row_dict['FR_calf_jointv'] = msg.joints.velocity[5]
+                            row_dict['RL_hip_jointv'] = msg.joints.velocity[6]
+                            row_dict['RL_thigh_jointv'] = msg.joints.velocity[7]
+                            row_dict['RL_calf_jointv'] = msg.joints.velocity[8]
+                            row_dict['RR_hip_jointv'] = msg.joints.velocity[9]
+                            row_dict['RR_thigh_jointv'] = msg.joints.velocity[10]
+                            row_dict['RR_calf_jointv'] = msg.joints.velocity[11]
+                        elif topic_name == '/local_planner/reference_state': # '/local_planner/reference_state'
                             row_dict['position_d_x'] = msg.body.pose.position.x
                             row_dict['position_d_y'] = msg.body.pose.position.y
                             row_dict['position_d_z'] = msg.body.pose.position.z
@@ -120,7 +168,34 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             row_dict['omega_d_x'] = msg.body.twist.angular.x
                             row_dict['omega_d_y'] = msg.body.twist.angular.y
                             row_dict['omega_d_z'] = msg.body.twist.angular.z
-
+                        elif topic_name == '/leg_controller/trajectry_robot_state': # '/leg_controller/trajectry_robot_state' 参考关节位置
+                            row_dict['FL_hip_joint_d'] = msg.joints.position[0]
+                            row_dict['FL_thigh_joint_d'] = msg.joints.position[1]
+                            row_dict['FL_calf_joint_d'] = msg.joints.position[2]
+                            row_dict['FR_hip_joint_d'] = msg.joints.position[3]
+                            row_dict['FR_thigh_joint_d'] = msg.joints.position[4]
+                            row_dict['FR_calf_joint_d'] = msg.joints.position[5]
+                            row_dict['RL_hip_joint_d'] = msg.joints.position[6]
+                            row_dict['RL_thigh_joint_d'] = msg.joints.position[7]
+                            row_dict['RL_calf_joint_d'] = msg.joints.position[8]
+                            row_dict['RR_hip_joint_d'] = msg.joints.position[9]
+                            row_dict['RR_thigh_joint_d'] = msg.joints.position[10]
+                            row_dict['RR_calf_joint_d'] = msg.joints.position[11]
+                            # velocity
+                            row_dict['FL_hip_jointv_d'] = msg.joints.velocity[0]
+                            row_dict['FL_thigh_jointv_d'] = msg.joints.velocity[1]
+                            row_dict['FL_calf_jointv_d'] = msg.joints.velocity[2]
+                            row_dict['FR_hip_jointv_d'] = msg.joints.velocity[3]
+                            row_dict['FR_thigh_jointv_d'] = msg.joints.velocity[4]
+                            row_dict['FR_calf_jointv_d'] = msg.joints.velocity[5]
+                            row_dict['RL_hip_jointv_d'] = msg.joints.velocity[6]
+                            row_dict['RL_thigh_jointv_d'] = msg.joints.velocity[7]
+                            row_dict['RL_calf_jointv_d'] = msg.joints.velocity[8]
+                            row_dict['RR_hip_jointv_d'] = msg.joints.velocity[9]
+                            row_dict['RR_thigh_jointv_d'] = msg.joints.velocity[10]
+                            row_dict['RR_calf_jointv_d'] = msg.joints.velocity[11]                
+                        else:
+                            pass  # 其他 RobotState 话题的处理（如果有）
                     writer.writerow(row_dict)
         
         conn.close()
@@ -131,6 +206,6 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
     rclpy.shutdown()
 
 if __name__ == "__main__":
-    db_path = '/home/hjy/ros2_quadruped/data/go2_data_balance/go2_data_balance_0.db3'
-    output_directory = './output_csvs_realrobot/go2_data_balance'
+    db_path = '/home/hjy/ros2_quadruped/data/go2_data2/go2_data2_0.db3'
+    output_directory = './output_csvs_realrobot/go2_data2'
     read_and_process_db3_multiple_files(db_path, output_directory)
