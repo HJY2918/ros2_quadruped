@@ -1,5 +1,5 @@
 % 定义数据文件夹路径
-data_folder = './go2_data2/';
+data_folder = './go2_data2_sim/';
 % 定义时间区间
 start_time_interval = 8;  % 设置起始时间（单位：秒）
 end_time_interval = 12;    % 设置结束时间（单位：秒）

@@ -206,6 +206,6 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
     rclpy.shutdown()
 
 if __name__ == "__main__":
-    db_path = '/home/hjy/ros2_quadruped/data/go2_data2/go2_data2_0.db3'
-    output_directory = './output_csvs_realrobot/go2_data2'
+    db_path = '/home/hjy/ros2_quadruped/data/go2_data2_sim/go2_data2_sim_0.db3'
+    output_directory = './output_csvs_realrobot/go2_data2_sim'
     read_and_process_db3_multiple_files(db_path, output_directory)
