@@ -101,9 +101,9 @@ ManifoldMPC::ManifoldMPC(rclcpp::Node::SharedPtr node) : MPCBase(node)
     // }
     // RCLCPP_INFO(node_->get_logger(), "Initial successfully");
     F_prev_.setZero();
-    for (int i = 0; i < 12; i++)
+    for (int i = 0; i < 4; i++)
     {
-        F_prev_(i) = mass_ * 9.81 / 4;
+        F_prev_(3 * i + 2) = mass_ * 9.81 / 4;
     }
 }
 

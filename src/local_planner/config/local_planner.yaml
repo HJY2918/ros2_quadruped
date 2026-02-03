@@ -12,8 +12,9 @@ local_planner: #包名
     stand_cmd_vel_threshold: 0.1 # 0.1
     stand_pos_error_threshold: 0.05 # 0.05
     use_twist_input: true
-    controller_choose: 1  
+    controller_choose: 5  
     # 0:nmpc, 1: ManifoldMPC_qpSWIFT, 2: ManifoldMPCOSQP 3:balancecontroller_osqp 4:balancecontroller_qp
+    # 5:RFMPC
 
     local_footstep_planner:
         grf_weight: 0.5
@@ -46,9 +47,10 @@ local_planner: #包名
 
     rfmpc:
       mu: 0.4
-      Q_weight: [10.0, 10.0, 10.0, 2.0, 2.0, 10.0, 8.0, 8.0, 10.0, 4.0, 4.0, 10.0]
-      Qf_weight: [10.0, 10.0, 10.0, 2.0, 2.0, 10.0, 8.0, 8.0, 10.0, 4.0, 4.0, 10.0]
-      R_weight: [0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0.5, 0.5, 1.0]
+      decay_rate: 0.95 # 0-1之间
+      Q_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
+      Qf_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
+      R_weight: [!!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5]
 
     balancecontroller:
       alpha: 0.001

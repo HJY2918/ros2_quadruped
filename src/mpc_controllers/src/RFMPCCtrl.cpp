@@ -1,19 +1,57 @@
 #include <mpc_controllers/RFMPCCtrl.hpp>
 
 RFMPCCtrl::RFMPCCtrl(rclcpp::Node::SharedPtr node) : MPCBase(node) {
-    decayRate_ = 1.0;
 
+    quad_utils::loadROS2Param(node_, "rfmpc.decay_rate", decayRate_);
     quad_utils::loadROS2Param(node_, "rfmpc.mu", mu_);
+    std::vector<double> Q_weights_, R_weights_, Qf_weights_;
+    quad_utils::loadROS2Param(node_, "rfmpc.Q_weight", Q_weights_);
+    quad_utils::loadROS2Param(node_, "rfmpc.Qf_weight", Qf_weights_);
+    quad_utils::loadROS2Param(node_, "rfmpc.R_weight", R_weights_);
+
+    std::vector<double> s,u,w,Kp,Kd,KR,Kw;
+    quad_utils::loadROS2Param(node_, "balancecontroller.alpha", alpha_);
+    quad_utils::loadROS2Param(node_, "balancecontroller.beta", beta_);
+    quad_utils::loadROS2Param(node_, "balancecontroller.S", s);
+    quad_utils::loadROS2Param(node_, "balancecontroller.U", u);
+    quad_utils::loadROS2Param(node_, "balancecontroller.W", w);
+    quad_utils::loadROS2Param(node_, "balancecontroller.Kp", Kp);
+    quad_utils::loadROS2Param(node_, "balancecontroller.Kd", Kd);
+    quad_utils::loadROS2Param(node_, "balancecontroller.KR", KR);
+    quad_utils::loadROS2Param(node_, "balancecontroller.Kw", Kw);
+    S_.setZero();
+    W_.setZero();
+    U_.setZero();
+    for (int i = 0; i < s.size(); i++)
+    {
+        S_(i, i) = s[i];
+    }
+    for (int i = 0; i < w.size(); i++)
+    {
+        W_(i, i) = w[i];
+    }
+    for (int i = 0; i < u.size(); i++)
+    {
+        U_(i, i) = u[i];
+    }
+    Kp_p_ = Vec3<double>(Kp[0], Kp[1], Kp[2]).asDiagonal();
+    Kd_p_ = Vec3<double>(Kd[0], Kd[1], Kd[2]).asDiagonal();
+    Kp_w_ = Vec3<double>(KR[0], KR[1], KR[2]).asDiagonal();
+    Kd_w_ = Vec3<double>(Kw[0], Kw[1], Kw[2]).asDiagonal();
+
     kronN_ << 0,0,0,
-        0,0,1,
-        0,-1,0,
-        0,0,-1,
-        0,0,0,
-        1,0,0,
-        0,1,0,
-        -1,0,0,
-        0,0,0; // N矩阵
-    invkronN_ = kronN_.completeOrthogonalDecomposition().pseudoInverse();
+              0,0,1,
+              0,-1,0,
+              0,0,-1,
+              0,0,0,
+              1,0,0,
+              0,1,0,
+              -1,0,0,
+              0,0,0; // N矩阵
+    // invkronN_ = kronN_.completeOrthogonalDecomposition().pseudoInverse();
+    invkronN_ << 0,0,0,0,0,0.5,0,-0.5,0,
+                 0,0,-0.5,0,0,0,0.5,0,0,
+                 0,0.5,0,-0.5,0,0,0,0,0,
 
     friction_mat_ << 1, 0, -mu_,
                     -1, 0, -mu_, 
@@ -22,11 +60,9 @@ RFMPCCtrl::RFMPCCtrl(rclcpp::Node::SharedPtr node) : MPCBase(node) {
                     0, 0, 1, 
                     0, 0, -1;  // 摩擦系数矩阵
     
-    std::vector<double> Q_weights_, R_weights_, Qf_weights_;
-    quad_utils::loadROS2Param(node_, "rfmpc.Q_weight", Q_weights_);
-    quad_utils::loadROS2Param(node_, "rfmpc.Qf_weight", Qf_weights_);
-    quad_utils::loadROS2Param(node_, "rfmpc.R_weight", R_weights_);
-
+    friction_balance_mat_ << -1, 0, -mu_, 1, 0, -mu_, 0, -1, -mu_, 0, 1,
+            -mu_, 0, 0, -1;
+    
     Q_.setZero();
     Qf_.setZero();
     R_.setZero();
@@ -42,15 +78,15 @@ RFMPCCtrl::RFMPCCtrl(rclcpp::Node::SharedPtr node) : MPCBase(node) {
     Cw_u.resize(3,12);
     Cw_u.setZero();
 
+    grf_ref.resize(N_, 12);
     F_prev_.setZero();
+    F_balance.setZero();
+    F_.setZero();
     for (int i = 0; i < 4; i++) {
         F_prev_(3 * i + 2) = mass_ * 9.81 / 4; // 默认值 15.097 * 9.81 / num_feet_，15.097为Go2理想总重量
+        F_balance_prev_(3 * i + 2) = mass_ * 9.81 / 4;
     }
 
-    grf_ref_ = Eigen::MatrixXd::Zero(N_, 12);
-    for (int i = 0; i < 4; i++) {
-        grf_ref_.col(3 * i + 2).fill(mass_ * 9.81 / 4); 
-    }
 }
 
 bool RFMPCCtrl::computeLegPlan(
@@ -65,6 +101,9 @@ bool RFMPCCtrl::computeLegPlan(
      Eigen::MatrixXd &state_traj,
     Eigen::MatrixXd &control_traj) 
 {
+    // update_grf_ref(contact_schedule);
+    update_grf_ref2(initial_state, ref_traj, contact_schedule, foot_positions_body);
+
     // -----------更新求解器---------------
     r1_ = foot_positions_body.block<1, 3>(0, 0).transpose();
     r2_ = foot_positions_body.block<1, 3>(0, 3).transpose();
@@ -80,27 +119,6 @@ bool RFMPCCtrl::computeLegPlan(
     vop = initial_state.segment<3>(6);
     // 提取角速度向量 (索引 9–11)
     wop = initial_state.segment<3>(9); // IMU读取的为局部坐标系下的角速度
-
-    // 根据接触状态更新grf_ref_
-    grf_ref_.setZero();
-    int contact_count;
-    double grf_ref_z_;
-    for (int i = 0; i < N_; i++) {
-        contact_count = 0;
-        for (int j = 0; j < 4; j++) {
-            if (contact_schedule[i][j]) {
-                contact_count++;
-            }
-        }
-        grf_ref_z_ = mass_ * 9.81 / contact_count;
-        for (int j = 0; j < 4; j++) {
-            if (contact_schedule[i][j]) {
-                grf_ref_(i, 3 * j + 2) = grf_ref_z_;
-            }
-        }
-    }
-    //-----------------------------------
-
 
     // 求解
     bool success = this->computePlan(initial_state, ref_traj, contact_schedule,
@@ -157,23 +175,174 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
 
 
 
-    for (int i = 0; i < 12; ++i)
-	{
-		F_(i) = F_prev_(i) +  myQP->x[i] ;
-	}
-    // 输出x[0]到x[11]
-    RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "x: [%f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f]",
-        myQP->x[0], myQP->x[1], myQP->x[2], myQP->x[3], myQP->x[4], myQP->x[5], myQP->x[6], myQP->x[7], myQP->x[8], myQP->x[9], myQP->x[10], myQP->x[11]);
-
-    RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "F: [%f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f, %f]",
-        F_(0), F_(1), F_(2), F_(3), F_(4), F_(5), F_(6), F_(7), F_(8), F_(9), F_(10), F_(11));
+    F_ = F_prev_ + get_control_var_from_QPSolver(myQP->x, 0);
     F_prev_ = F_; // 保存上一次的F
+    // update state_traj and control_traj
+    for (int ihor = 0; ihor < N_ - 1; ihor++) {
+        if (ihor == 0)
+        {
+            control_traj.row(ihor) = F_.transpose();
+            
+        } else
+        {
+            // control_traj.row(ihor) = grf_ref.row(ihor) + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
+            control_traj.row(ihor) = F_prev_.transpose() + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
+        }
+        // state_traj.row(ihor + 1) = get_state_var_from_QPSolver(myQP->x, ihor).transpose();
+        state_traj.block<1, 3>(ihor + 1, 0) = get_state_pos_from_QPSolver(myQP->x, ihor).transpose();
+        state_traj.block<1, 3>(ihor + 1, 6) = get_state_vel_from_QPSolver(myQP->x, ihor).transpose();
+        Vec3<double> delta_theta = get_state_ori_from_QPSolver(myQP->x, ihor);
+        RotMat<double> Rot = Rop * math::Exp(delta_theta);
+        Vec3<double> rpy_qp = math::rotMatToRPY(Rot);
+        state_traj.block<1, 3>(ihor + 1, 3) = rpy_qp.transpose(); // orientation
+        state_traj.block<1, 3>(ihor + 1, 9) = get_state_angvel_from_QPSolver(myQP->x, ihor);
+    }
 
 	QP_CLEANUP_dense(myQP);
 
     return true;
 
 }
+
+void RFMPCCtrl::update_grf_ref(const std::vector<std::vector<bool>> &contact_schedule)
+{
+    grf_ref.setZero();
+    double contact_count;
+    double grf_ref_z_;
+    for (int i = 0; i < N_; i++) {
+        contact_count = 0.0;
+        for (int j = 0; j < 4; j++) {
+            if (contact_schedule.at(i).at(j)) contact_count += 1.0;
+        }
+        if (contact_count == 0.0) {
+            grf_ref_z_ = 0.0;
+            RCLCPP_INFO(node_->get_logger(), "No contact detected");
+        } else {
+            grf_ref_z_ = mass_ * 9.81 / contact_count; 
+        }
+        for (int j = 0; j < 4; j++) {
+            if (contact_schedule.at(i).at(j)) {
+                grf_ref(i, 3 * j + 2) = grf_ref_z_;
+            }
+        }
+    }
+
+}
+
+void RFMPCCtrl::update_grf_ref2(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd &ref_traj,
+      const std::vector<std::vector<bool>> &contact_schedule, const Eigen::MatrixXd &foot_positions_body)
+{
+    grf_ref.setZero();
+    Vec3<double> pos = initial_state.segment<3>(0);
+    Vec3<double> rpy = initial_state.segment<3>(3);
+    RotMat<double> rot_matrix = math::rpyToRotMat(rpy);
+    Vec3<double> vel = initial_state.segment<3>(6);
+    Vec3<double> omega = initial_state.segment<3>(9);
+    Vec3<double> ref_p = ref_traj.block(1, 0, 1, 3).transpose();
+    Vec3<double> ref_rpy = ref_traj.block(1, 3, 1, 3).transpose();
+    RotMat<double> rotd_matrix = math::rpyToRotMat(ref_rpy);
+    Vec3<double> ref_v = ref_traj.block(1, 6, 1, 3).transpose();
+    Vec3<double> ref_w = ref_traj.block(1, 9, 1, 3).transpose();
+    // expected body acceleration
+    Vec3<double> ddPcd = Kp_p_ * (ref_p - pos) + Kd_p_ * (ref_v - vel);
+    Vec3<double> dWbd =  Kp_w_ * math::rotMatToExp(rotd_matrix * rot_matrix.transpose()) +
+                        Kd_w_ * (ref_w - omega);
+    QP *balanceQP = nullptr;
+    for (int j = 0; j < 3; j++)
+    {
+        get_A_b(foot_positions_body.row(j).transpose(), ddPcd, dWbd, rot_matrix);
+        calConstraints(contact_schedule.at(j));
+        Hessianqp_ = A_.transpose() * S_ * A_ + alpha_ * W_ + beta_ * U_;
+        gradientqp_ = -A_.transpose() * S_ * b_ - beta_ * U_.transpose() * F_balance_prev_;
+        balanceQP = QP_SETUP_dense(Hessianqp_.rows(), Cineq_.rows(), Ceq_.rows(), Hessianqp_.data(), Ceq_.data(), Cineq_.data(), gradientqp_.data(), cineq_.data(), ceq_.data(), NULL, COLUMN_MAJOR_ORDERING);
+        qp_int ExitCode = QP_SOLVE(balanceQP);
+        F_balance = get_control_var_from_QPSolver(balanceQP->x, 0);
+        for (int i = 0; i < NUM_LEG; ++i) {
+            if (!contact_schedule.at(j).at(i) || F_balance(3 * i + 2) < 1e-8) {
+                F_balance(3 * i) = 0.0;
+                F_balance(3 * i + 1) = 0.0;
+                F_balance(3 * i + 2) = 0.0;
+            }
+        }
+        F_balance_prev_ = F_balance;
+        grf_ref.row(j) = F_balance.transpose();
+    }
+    QP_CLEANUP_dense(balanceQP);
+    double contact_count;
+    double grf_ref_z_;
+    for (int i = 3; i < N_; i++) {
+        contact_count = 0.0;
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) contact_count += 1.0;
+        }
+        if (contact_count == 0.0) {
+            grf_ref_z_ = 0.0;
+            RCLCPP_INFO(node_->get_logger(), "No contact detected");
+        } else {
+            grf_ref_z_ = mass_ * 9.81 / contact_count; 
+        }
+        for (int j = 0; j < NUM_LEG; j++) {
+            if (contact_schedule.at(i).at(j)) {
+                grf_ref(i, 3 * j + 2) = grf_ref_z_;
+            }
+        }
+    }
+}
+
+void RFMPCCtrl::calConstraints(const std::vector<bool> &contact)
+{
+    int contactLegNum = 0;
+    for (int i(0); i < contact.size(); ++i) {
+        if (contact.at(i)) {
+            contactLegNum += 1;
+        }
+    }
+    // 触地足摩擦约束， 每个触地足有5个约束， 12为接触力的维度
+    Cineq_.resize(5 * contactLegNum, 12);
+    cineq_.resize(5 * contactLegNum);
+    // 非接触足支撑约束 [fx fy fz] = 0， 每个非接触足有3个约束
+    Ceq_.resize(3 * (4 - contactLegNum), 12);
+    ceq_.resize(3 * (4 - contactLegNum));
+
+    Cineq_.setZero();
+    cineq_.setZero(); // 右边的0向量
+    Ceq_.setZero();
+    ceq_.setZero(); // 右边的0向量
+
+    int ceID = 0;
+    int ciID = 0;
+    for (int i(0); i < 4; ++i) {
+        if (contact[i] == 1) { // 接触足
+            Cineq_.block(5 * ciID, 3 * i, 5, 3) = friction_balance_mat_;
+            ++ciID;
+        } else {    // 非接触足
+            Ceq_.block(3 * ceID, 3 * i, 3, 3) = I3;
+            ++ceID;
+        }
+    }
+
+}
+
+void RFMPCCtrl::get_A_b(const Eigen::VectorXd &foot_positions_body_vec, 
+      const Vec3<double> &ddPcd, const Vec3<double> &dWbd, const RotMat<double> &rotM)
+{
+    /*
+        A_ = [    I3       I3       I3         I3   ]
+             [  (r1d)x   (r2d)x    (r3d)x    (r4d)x ]
+    */
+    /*
+        bd_ = [mass*(ddPc_d-g_)]
+              [    IG*dWb_d    ]
+    */
+   for (int i = 0; i < 4; ++i) {
+        A_.block<3, 3>(0, 3 * i) = Eigen::MatrixXd::Identity(3, 3);
+        A_.block<3, 3>(3, 3 * i) = math::skew(foot_positions_body_vec.segment<3>(3 * i));
+    }
+    b_.head(3) = mass_ * (ddPcd - g_);
+    b_.tail(3) = rotM * Ib_ * rotM.transpose() * dWbd;
+}
+
+
 
 void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
 {
@@ -197,10 +366,10 @@ void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
 
     // lb <= Fz <= ub
     Eigen::MatrixXd Fzd_ = Eigen::MatrixXd::Zero(4, N_);
-    Fzd_.row(0) = grf_ref_.col(2).transpose();
-    Fzd_.row(1) = grf_ref_.col(5).transpose();
-    Fzd_.row(2) = grf_ref_.col(8).transpose();
-    Fzd_.row(3) = grf_ref_.col(11).transpose();
+    Fzd_.row(0) = grf_ref.col(2).transpose();
+    Fzd_.row(1) = grf_ref.col(5).transpose();
+    Fzd_.row(2) = grf_ref.col(8).transpose();
+    Fzd_.row(3) = grf_ref.col(11).transpose();
     Eigen::MatrixXd lb_ = Eigen::MatrixXd::Zero(4, N_);
     lb_ = Fzd_ * (-1.0);
     Eigen::MatrixXd ub_ = Eigen::MatrixXd::Zero(4, N_);
@@ -247,7 +416,7 @@ void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
             f.segment(idx_x + 9,3) = -Qw * wd * std::pow(decayRate_, i_hor);
         }
         H.block<12, 12>(idx_u, idx_u) = R_ * std::pow(decayRate_, i_hor);
-        f.segment(idx_u, 12) = R_.transpose() * (F_prev_-grf_ref_.row(i_hor).transpose()) * std::pow(decayRate_, i_hor);
+        f.segment(idx_u, 12) = R_.transpose() * (F_prev_-grf_ref.row(i_hor).transpose()) * std::pow(decayRate_, i_hor);
 
         if (i_hor == 0)
         {
@@ -273,8 +442,8 @@ void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
                              mu_*F_prev_(idx_h + 2)+ F_prev_(idx_h),
                              mu_*F_prev_(idx_h + 2)- F_prev_(idx_h + 1),
                              mu_*F_prev_(idx_h + 2)+ F_prev_(idx_h + 1),
-                             ub_(i_leg, i_hor) - F_prev_(idx_h + 2) + grf_ref_(i_hor, idx_h + 2),
-                             -lb_(i_leg, i_hor) + F_prev_(idx_h + 2) - grf_ref_(i_hor, idx_h + 2);
+                             ub_(i_leg, i_hor) - F_prev_(idx_h + 2) + grf_ref(i_hor, idx_h + 2),
+                             -lb_(i_leg, i_hor) + F_prev_(idx_h + 2) - grf_ref(i_hor, idx_h + 2);
             hi.segment(idx_F, friction_vec_.size()) = friction_vec_;
         }
         int idx_A = i_hor * 4 * nAineq_unit;
@@ -344,7 +513,8 @@ void RFMPCCtrl::eta_co_R() {
 
     
     CE_eta = I3 + invkronN_ * dt_ * math::kron(I3, Rop.transpose()) * C_eta; 
-    CE_w = invkronN_ * dt_ * math::kron(I3, Rop.transpose()) * C_w;  
+    CE_w = invkronN_ * dt_ * math::kron(I3, Rop.transpose()) * C_w; 
+    CE_c = invkronN_ * dt_ * math::kron(I3, Rop.transpose()) * C_c;
 }
 
 
