@@ -195,7 +195,7 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
         RotMat<double> Rot = Rop * math::Exp(delta_theta);
         Vec3<double> rpy_qp = math::rotMatToRPY(Rot);
         state_traj.block<1, 3>(ihor + 1, 3) = rpy_qp.transpose(); // orientation
-        state_traj.block<1, 3>(ihor + 1, 9) = get_state_angvel_from_QPSolver(myQP->x, ihor);
+        state_traj.block<1, 3>(ihor + 1, 9) = get_state_angvel_from_QPSolver(myQP->x, ihor).transpose();
     }
 
 	QP_CLEANUP_dense(myQP);

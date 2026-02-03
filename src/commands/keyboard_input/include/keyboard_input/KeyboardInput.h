@@ -10,6 +10,13 @@ public:
     ~KeyboardInput() override;
 
 private:
+    // -----------------自动发布控制指令-----------------
+    enum class ControlMode { MANUAL, AUTO_BENCHMARK };
+    ControlMode current_mode_{ControlMode::MANUAL};
+    rclcpp::Time auto_start_time_;
+    void run_auto_sequence(); // 新增：自动序列逻辑
+    // -----------------------------------------------
+
     void timer_callback();     // 定时器回调
     static bool kbhit();       // 检查是否有键盘输入
 

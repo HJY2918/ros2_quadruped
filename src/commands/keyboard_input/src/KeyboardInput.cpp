@@ -44,15 +44,20 @@ KeyboardInput::KeyboardInput() : Node("keyboard_input_node") {
     last_key_time_ = this->now();
 
     RCLCPP_INFO(get_logger(),
-    "\n=============== Keyboard Teleop ===============\n"
-    "Left stick (WASD)         Right stick (IJKL)\n"
-    "\n"
-    "     W                         I\n"
-    "     ↑                         ↑\n"
-    " A ← S → D                J ← K → L\n"
-    "\n"
-    "SPACE = stop,  [1-0] = commands,  Ctrl+C = quit\n"
-    "==============================================\n");
+    "\n┌──────────────────────────────────────────────────────┐"
+    "\n│                GO2 CONTROL INTERFACE                 │"
+    "\n├──────────────────────────┬───────────────────────────┤"
+    "\n│ [ OPERATION MODES ]      │ [ MANUAL CONTROL ]        │"
+    "\n│  1: INVALID / IDLE       │  WASD : Linear Velocity   │"
+    "\n│  2: SIT / STAND Toggle   │  IJKL : Angular Velocity  │"
+    "\n│  3: GAIT MODE (Walk)     │                           │"
+    "\n│  4: AUTO BENCHMARK* │ [ SYSTEM ]                │"
+    "\n│     (*Start from Mode 3) │  SPACE: EMERGENCY STOP    │"
+    "\n│                          │  CTRL+C: EXIT             │"
+    "\n├──────────────────────────┴───────────────────────────┤"
+    "\n│ TEST SEQUENCE:                                       │"
+    "\n│ [2]Sit ➔ [2]Stand ➔ [3]Gait ➔ [4]Auto ➔ [Back to 3]  │"
+    "\n└──────────────────────────────────────────────────────┘");
 }
 
 KeyboardInput::~KeyboardInput() {
@@ -77,80 +82,122 @@ void KeyboardInput::timer_callback() {
         saw_key = true;
 
         switch (key) {
-            // 左摇杆
-            case 'w': case 'W': dir_ly = +1; break;
-            case 's': case 'S': dir_ly = -1; break;
-            case 'd': case 'D': dir_lx = +1; break;
-            case 'a': case 'A': dir_lx = -1; break;
-
-            // 右摇杆
-            case 'i': case 'I': dir_ry = +1; break;
-            case 'k': case 'K': dir_ry = -1; break;
-            case 'l': case 'L': dir_rx = +1; break;
-            case 'j': case 'J': dir_rx = -1; break;
-
+            case '4': 
+                if (current_mode_ == ControlMode::MANUAL) {
+                    current_mode_ = ControlMode::AUTO_BENCHMARK;
+                    auto_start_time_ = this->now();
+                    RCLCPP_INFO(get_logger(), ">>> Switching to AUTO BENCHMARK mode!");
+                }
+                inputs_.command = 4; 
+                break;
             // 空格：全停
             case ' ':
+                current_mode_ = ControlMode::MANUAL;
                 inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
                 dir_lx = dir_ly = dir_rx = dir_ry = 0;
                 inputs_.command = 0;
                 break;
 
-            // 数字键命令
-            case '1': inputs_.command = 1; break;
-            case '2': inputs_.command = 2; break;
-            case '3': inputs_.command = 3; break;
-            case '4': inputs_.command = 4; break;
-            case '5': inputs_.command = 5; break;
-            case '6': inputs_.command = 6; break;
-            case '7': inputs_.command = 7; break;
-            case '8': inputs_.command = 8; break;
-            case '9': inputs_.command = 9; break;
-            case '0': inputs_.command = 10; break;
-
+            // 如果是手动模式，处理 WASD/IJKL
             default:
+                if (current_mode_ == ControlMode::MANUAL) {
+                    // 左摇杆 (平移)
+                    if (key == 'w' || key == 'W') dir_ly = +1;
+                    else if (key == 's' || key == 'S') dir_ly = -1;
+                    else if (key == 'd' || key == 'D') dir_lx = +1;
+                    else if (key == 'a' || key == 'A') dir_lx = -1;
+                    // 右摇杆 (旋转/姿态)
+                    else if (key == 'i' || key == 'I') dir_ry = +1;
+                    else if (key == 'k' || key == 'K') dir_ry = -1;
+                    else if (key == 'l' || key == 'L') dir_rx = +1;
+                    else if (key == 'j' || key == 'J') dir_rx = -1;
+                    // 数字键命令
+                    else if (key >= '0' && key <= '9') {
+                        inputs_.command = key - '0';
+                    }
+                }
                 break;
         }
     }
 
-    // 记录最近一次看到方向键的时间（有任何方向键才刷新）
-    if (saw_key) {
-        last_key_time_ = this->now();
+    // 3. 根据当前模式更新控制量
+    if (current_mode_ == ControlMode::AUTO_BENCHMARK) {
+        // --- 自动模式：基于时间轴执行预设指令 ---
+        double t = (this->now() - auto_start_time_).seconds();
+        
+        // 重置轴值，由序列重新定义
+        inputs_.lx = 0.0f; inputs_.ly = 0.0f; 
+        inputs_.rx = 0.0f; inputs_.ry = 0.0f;
+        // inputs_.command = 4; // 持续发布自动测试对应的 command 信号
+        
+        if (t < 1.0) {
+        // 保持原地不动，可以用来记录静止漂移
+        } else if (t < 6.0) {
+            // 阶段1：长距离直线巡航 (0-6s)
+            // 测试稳态下的速度跟踪精度和俯仰角控制
+            inputs_.ly = 0.5f; // 0.5m/s 前进
+            RCLCPP_INFO_ONCE(get_logger(), ">>> AUTO: Straight Cruise (0-6s)");
+        } else if (t < 16.0) {
+            // 阶段2：长时动态绕圈 (6-16s)
+            // 同时给定前进速度和偏航角速度，形成一个圆周轨迹
+            // 这是 MPC 鲁棒性对比的关键：观察在向心力作用下身体的侧倾和轨迹偏离
+            inputs_.ly = 0.4f; // 前进速度
+            inputs_.rx = 0.3f; // 偏航角速度 (rad/s)
+            RCLCPP_INFO_ONCE(get_logger(), ">>> AUTO: Dynamic Circling (6-16s)");
+        } 
+        else {
+            // 阶段3：结束测试 (16s后)
+            RCLCPP_INFO(get_logger(), ">>> AUTO BENCHMARK FINISHED.");
+            current_mode_ = ControlMode::MANUAL;
+            inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
+            dir_lx = dir_ly = dir_rx = dir_ry = 0;
+        }
+    } else
+    {
+        // --- 手动模式：执行原有的平滑累加逻辑 ---
+        // 记录最近一次看到方向键的时间（有任何方向键才刷新）
+        if (saw_key) {
+            last_key_time_ = this->now();
+        }
+
+        // —— 是否仍处于“按住的宽限期” ——（用来桥接系统按键重发的间隔）
+        const double since_ms = (this->now() - last_key_time_).nanoseconds() / 1e6;
+        const bool active_hold = (dir_lx || dir_ly || dir_rx || dir_ry) &&
+                                (since_ms <= hold_grace_ms_);
+
+        if (active_hold) {
+            // 在宽限内：每周期按步长累加，并做限幅
+            // 左摇杆
+            inputs_.lx = clampf(prev_lx + static_cast<float>(dir_lx) * static_cast<float>(sensitivity_left_),
+                                -static_cast<float>(max_speed_left_),
+                                +static_cast<float>(max_speed_left_));
+            inputs_.ly = clampf(prev_ly + static_cast<float>(dir_ly) * static_cast<float>(sensitivity_left_),
+                                -static_cast<float>(max_speed_left_),
+                                +static_cast<float>(max_speed_left_));
+            // 右摇杆
+            inputs_.rx = clampf(prev_rx + static_cast<float>(dir_rx) * static_cast<float>(sensitivity_right_),
+                                -static_cast<float>(max_speed_right_),
+                                +static_cast<float>(max_speed_right_));
+            inputs_.ry = clampf(prev_ry + static_cast<float>(dir_ry) * static_cast<float>(sensitivity_right_),
+                                -static_cast<float>(max_speed_right_),
+                                +static_cast<float>(max_speed_right_));
+        } else {
+            // 超过宽限：认为已经松开，清方向 & 轴值=0
+            dir_lx = dir_ly = dir_rx = dir_ry = 0;
+            inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
+        }
+
     }
 
-    // —— 是否仍处于“按住的宽限期” ——（用来桥接系统按键重发的间隔）
-    const double since_ms = (this->now() - last_key_time_).nanoseconds() / 1e6;
-    const bool active_hold = (dir_lx || dir_ly || dir_rx || dir_ry) &&
-                             (since_ms <= hold_grace_ms_);
-
-    if (active_hold) {
-        // 在宽限内：每周期按步长累加，并做限幅
-        // 左摇杆
-        inputs_.lx = clampf(prev_lx + static_cast<float>(dir_lx) * static_cast<float>(sensitivity_left_),
-                            -static_cast<float>(max_speed_left_),
-                            +static_cast<float>(max_speed_left_));
-        inputs_.ly = clampf(prev_ly + static_cast<float>(dir_ly) * static_cast<float>(sensitivity_left_),
-                            -static_cast<float>(max_speed_left_),
-                            +static_cast<float>(max_speed_left_));
-        // 右摇杆
-        inputs_.rx = clampf(prev_rx + static_cast<float>(dir_rx) * static_cast<float>(sensitivity_right_),
-                            -static_cast<float>(max_speed_right_),
-                            +static_cast<float>(max_speed_right_));
-        inputs_.ry = clampf(prev_ry + static_cast<float>(dir_ry) * static_cast<float>(sensitivity_right_),
-                            -static_cast<float>(max_speed_right_),
-                            +static_cast<float>(max_speed_right_));
-    } else {
-        // 超过宽限：认为已经松开，清方向 & 轴值=0
-        dir_lx = dir_ly = dir_rx = dir_ry = 0;
-        inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
-    }
+    
 
     // 如有变化或刚有键，发布
     const bool changed =
         saw_key ||
         inputs_.lx != prev_lx || inputs_.ly != prev_ly ||
         inputs_.rx != prev_rx || inputs_.ry != prev_ry ||
-        inputs_.command != prev_cmd;
+        inputs_.command != prev_cmd ||
+        current_mode_ == ControlMode::AUTO_BENCHMARK; // 自动模式下建议持续发布以保证频率稳定性;
 
     if (changed) {
         publisher_->publish(inputs_);

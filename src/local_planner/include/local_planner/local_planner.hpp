@@ -53,11 +53,11 @@ private:
      */
     void initLocalFootstepPlanner();
 
-    // /**
-    //  * @brief Callback function to handle new plans
-    //  * @param[in] msg Robot state trajectory message
-    //  */
-    // void robotPlanCallback(std::shared_ptr<const quad_msgs::msg::RobotPlan> msg);
+    /**
+     * @brief Callback function to handle new plans
+     * @param[in] msg Robot state trajectory message
+     */
+    void robotPlanCallback(const quad_msgs::msg::RobotPlan::SharedPtr msg);
 
     /**
      * @brief Callback function to handle new state estimates
@@ -100,7 +100,8 @@ private:
 
     /// ROS2 subscriber for incoming body plans
     rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr body_plan_sub_;
-    std::shared_ptr<const quad_msgs::msg::RobotPlan> body_plan_msg_;
+    /// Most recent robot plan
+    quad_msgs::msg::RobotPlan::SharedPtr body_plan_msg_;
     // std::shared_ptr<const quad_msgs::msg::RobotPlan> 表示 指向常量对象的智能指针,
     // 指向常量对象意味着您不能通过该智能指针修改它所指向的对象的内容，但是您可以修改指针本身
     // const quad_msgs::msg::RobotPlan::SharedPtr 是一个指向 quad_msgs::msg::RobotPlan 的 常量智能指针

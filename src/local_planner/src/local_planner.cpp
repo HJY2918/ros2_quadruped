@@ -113,7 +113,8 @@ void LocalPlanner::spin() {
         rclcpp::spin_some(node);  
 
         // Wait until all required data has been received
-        if (robot_state_msg_ == nullptr) {
+        if ((body_plan_msg_ == NULL && !use_twist_input_) || 
+            robot_state_msg_ == nullptr) {
             continue;
         }
 
@@ -212,6 +213,11 @@ void LocalPlanner::initLocalFootstepPlanner() {
 
     past_footholds_msg_.feet.resize(num_feet_);
 
+}
+
+void LocalPlanner::robotPlanCallback(
+    const quad_msgs::msg::RobotPlan::SharedPtr msg) {
+    body_plan_msg_ = msg;
 }
 
 void LocalPlanner::robotStateCallback(std::shared_ptr<const quad_msgs::msg::RobotState> msg) 
