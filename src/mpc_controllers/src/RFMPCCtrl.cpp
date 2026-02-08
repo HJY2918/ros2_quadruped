@@ -39,6 +39,8 @@ RFMPCCtrl::RFMPCCtrl(rclcpp::Node::SharedPtr node) : MPCBase(node) {
     Kp_w_ = Vec3<double>(KR[0], KR[1], KR[2]).asDiagonal();
     Kd_w_ = Vec3<double>(Kw[0], Kw[1], Kw[2]).asDiagonal();
 
+    kronN_.setZero();
+    invkronN_.setZero();
     kronN_ << 0,0,0,
               0,0,1,
               0,-1,0,
@@ -48,10 +50,11 @@ RFMPCCtrl::RFMPCCtrl(rclcpp::Node::SharedPtr node) : MPCBase(node) {
               0,1,0,
               -1,0,0,
               0,0,0; // N矩阵
-    // invkronN_ = kronN_.completeOrthogonalDecomposition().pseudoInverse();
-    invkronN_ << 0,0,0,0,0,0.5,0,-0.5,0,
-                 0,0,-0.5,0,0,0,0.5,0,0,
-                 0,0.5,0,-0.5,0,0,0,0,0,
+    invkronN_ = kronN_.completeOrthogonalDecomposition().pseudoInverse();
+    
+    // invkronN_ << 0,0,0,0,0,0.5,0,-0.5,0,
+    //              0,0,-0.5,0,0,0,0.5,0,0,
+    //              0,0.5,0,-0.5,0,0,0,0,0;
 
     friction_mat_ << 1, 0, -mu_,
                     -1, 0, -mu_, 
@@ -66,9 +69,21 @@ RFMPCCtrl::RFMPCCtrl(rclcpp::Node::SharedPtr node) : MPCBase(node) {
     Q_.setZero();
     Qf_.setZero();
     R_.setZero();
-    Q_ = Eigen::Map<const Eigen::VectorXd>(Q_weights_.data(), Q_weights_.size()).asDiagonal();
-    Qf_ = Eigen::Map<const Eigen::VectorXd>(Qf_weights_.data(), Qf_weights_.size()).asDiagonal();
+    // Q_ = Eigen::Map<const Eigen::VectorXd>(Q_weights_.data(), Q_weights_.size()).asDiagonal();
+    // Qf_ = Eigen::Map<const Eigen::VectorXd>(Qf_weights_.data(), Qf_weights_.size()).asDiagonal();
+    const Eigen::Map<const Eigen::VectorXd> Qw(Q_weights_.data(),  Q_weights_.size());
+    const Eigen::Map<const Eigen::VectorXd> Qfw(Qf_weights_.data(), Qf_weights_.size());
+    Q_.block<3,3>(0,0)   = Qw.segment<3>(0).asDiagonal();
+    Q_.block<3,3>(3,3)   = Qw.segment<3>(6).asDiagonal();
+    Q_.block<3,3>(6,6)   = Qw.segment<3>(3).asDiagonal();
+    Q_.block<3,3>(9,9)   = Qw.segment<3>(9).asDiagonal();
+
+    Qf_.block<3,3>(0,0)  = Qfw.segment<3>(0).asDiagonal();
+    Qf_.block<3,3>(3,3)  = Qfw.segment<3>(6).asDiagonal();
+    Qf_.block<3,3>(6,6)  = Qfw.segment<3>(3).asDiagonal();
+    Qf_.block<3,3>(9,9)  = Qfw.segment<3>(9).asDiagonal();
     R_ = Eigen::Map<const Eigen::VectorXd>(R_weights_.data(), R_weights_.size()).asDiagonal();
+    
 
     CE_eta.setZero();
     CE_w.setZero();
@@ -176,13 +191,11 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
 
 
     F_ = F_prev_ + get_control_var_from_QPSolver(myQP->x, 0);
-    F_prev_ = F_; // 保存上一次的F
     // update state_traj and control_traj
     for (int ihor = 0; ihor < N_ - 1; ihor++) {
         if (ihor == 0)
         {
             control_traj.row(ihor) = F_.transpose();
-            
         } else
         {
             // control_traj.row(ihor) = grf_ref.row(ihor) + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
@@ -197,6 +210,7 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
         state_traj.block<1, 3>(ihor + 1, 3) = rpy_qp.transpose(); // orientation
         state_traj.block<1, 3>(ihor + 1, 9) = get_state_angvel_from_QPSolver(myQP->x, ihor).transpose();
     }
+    F_prev_ = F_; // 保存上一次的F
 
 	QP_CLEANUP_dense(myQP);
 
@@ -420,13 +434,21 @@ void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
 
         if (i_hor == 0)
         {
-            Aeq_.block<12, 24>(0, 0) << -Bd_, Eigen::MatrixXd::Identity(nX, nX);
+            // Aeq_.block<12, 24>(0, 0) << -Bd_, Eigen::MatrixXd::Identity(nX, nX);
+            Aeq_.block(0, 0, nX, nU) = -Bd_;
+            Aeq_.block(0, nU, nX, nX) = Eigen::MatrixXd::Identity(nX, nX);
             beq_.segment<12>(0) << Ad_ * qt_ + d_;
         }
         else
         {
-            Aeq_.block<12, 36>(i_hor * 12, (i_hor - 1) * 24 + 12) << -Ad_, -Bd_, Eigen::MatrixXd::Identity(nX, nX);
-            beq_.segment<12>(i_hor * 12) <<  d_;
+            // Aeq_.block<12, 36>(i_hor * 12, (i_hor - 1) * 24 + 12) << -Ad_, -Bd_, Eigen::MatrixXd::Identity(nX, nX);
+            // beq_.segment<12>(i_hor * 12) <<  d_;
+            int rowAeq = i_hor * nX;
+            int colAeq = (i_hor - 1) * (nX + nU) + nU;   // 指向 x_i
+            Aeq_.block(rowAeq, colAeq, nX, nX) = -Ad_;
+            Aeq_.block(rowAeq, colAeq + nX, nX, nU) = -Bd_;
+            Aeq_.block(rowAeq, colAeq + nX + nU, nX, nX) = Eigen::MatrixXd::Identity(nX,nX);
+            beq_.segment(rowAeq, nX) = d_;
         }
 
         // Inequality constraints

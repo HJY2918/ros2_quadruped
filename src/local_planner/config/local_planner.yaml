@@ -12,7 +12,7 @@ local_planner: #包名
     stand_cmd_vel_threshold: 0.1 # 0.1
     stand_pos_error_threshold: 0.05 # 0.05
     use_twist_input: true
-    controller_choose: 5  
+    controller_choose: 1 
     # 0:nmpc, 1: ManifoldMPC_qpSWIFT, 2: ManifoldMPCOSQP 3:balancecontroller_osqp 4:balancecontroller_qp
     # 5:RFMPC
 
@@ -48,9 +48,16 @@ local_planner: #包名
     rfmpc:
       mu: 0.4
       decay_rate: 0.95 # 0-1之间
-      Q_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
-      Qf_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
-      R_weight: [!!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5]
+      Q_weight:  [30.0, 30.0, 100.0,  200.0, 200.0, 25.0,  200.0, 200.0, 40.0,  10.0, 10.0, 2.0]
+      Qf_weight: [150.0,150.0,500.0, 1000.0,1000.0,125.0, 1200.0,1200.0,240.0,  30.0, 30.0, 6.0]
+      R_weight:  [1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3]
+      # Q_weight:  [160.0, 160.0, 240.0,   200.0, 200.0, 25.0,   900.0, 900.0, 140.0,   10.0, 10.0, 2.0]
+      # Qf_weight: [400.0,400.0,700.0,  1000.0,1000.0,125.0,  2000.0,2000.0,200.0,   30.0, 30.0, 6.0]
+      # R_weight:  [6.0e-4, 6.0e-4, 2.0e-3,  6.0e-4, 6.0e-4, 2.0e-3,  6.0e-4, 6.0e-4, 2.0e-3,  6.0e-4, 6.0e-4, 2.0e-3]
+
+
+  
+
 
     balancecontroller:
       alpha: 0.001
@@ -68,11 +75,11 @@ local_planner: #包名
       mu: 0.4
       decay_rate: 0.95 # 0-1之间
       # Q_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
-      # Qf_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 2.0, 50.0, 50.0, 5.0, 5.0, 5.0, 1.0]
+      # Qf_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
       # R_weight: [!!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5]
-      Q_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
-      Qf_weight: [5.0, 5.0, 50.0, 1.0, 1.0, 10.0, 100.0, 100.0, 25.0, 5.0, 5.0, 1.0]
-      R_weight: [!!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5, !!float 1e-5, !!float 1e-5, !!float 2e-5]
+      Q_weight:  [30.0, 30.0, 100.0,  200.0, 200.0, 25.0,  200.0, 200.0, 40.0,  10.0, 10.0, 2.0]
+      Qf_weight: [150.0,150.0,500.0, 1000.0,1000.0,125.0, 1200.0,1200.0,240.0,  30.0, 30.0, 6.0]
+      R_weight:  [1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3]
     
     manifoldmpcosqp:
       mu: 0.3
@@ -100,9 +107,10 @@ local_planner: #包名
         x_dim: 12.0  # 3位置+3姿态+3线速度+3角速度
         u_dim: 12.0
         g_dim: 28.0  # 12个运动方程约束+16个摩擦锥约束（4x4，每只脚只考虑了4个摩擦锥约束xy方向，<=0）
-        # x_weights: [5.0, 5.0, 5.0, 1000.0, 1000.0, 100.0, 0.1, 0.1, 0.2, 0.5, 0.5, 0.1]
-        x_weights: [5.0, 5.0, 5.0, 0.5, 0.5, 0.5, 0.1, 0.1, 0.2, 0.05, 0.05, 0.01]
-        u_weights: [!!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5]
+        # x_weights: [5.0, 5.0, 5.0, 0.5, 0.5, 0.5, 0.1, 0.1, 0.2, 0.05, 0.05, 0.01]
+        x_weights:  [30.0, 30.0, 100.0,  200.0, 200.0, 25.0,  200.0, 200.0, 40.0,  10.0, 10.0, 2.0]
+        # u_weights: [!!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5, !!float 5e-5]
+        u_weights:  [1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3,  1.0e-3, 1.0e-3, 2.0e-3]
         x_lb: [!!float -2e19, !!float -2e19, 0.0, -3.14159, -3.14159, -3.14159, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19]
         x_ub: [!!float 2e19, !!float 2e19, !!float 2e19, 3.14159, 3.14159, 3.14159, !!float 2e19, !!float 2e19, !!float 2e19, !!float 2e19, !!float 2e19, !!float 2e19]
         x_lb_soft: [!!float -2e19, !!float -2e19, 0.0, -3.14159, -3.14159, -3.14159, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19, !!float -2e19]
