@@ -4,6 +4,7 @@ import rclpy
 import csv
 import os  # 用于文件路径操作
 from quad_msgs.msg import RobotState
+from quad_msgs.msg import RobotPlan
 from quad_msgs.msg import GRFArray
 
 # 映射话题名到消息类型
@@ -11,7 +12,8 @@ TOPIC_TYPE_MAP = {
     '/leg_controller/grf_array': GRFArray,
     '/leg_controller/robot_state_topic': RobotState,
     '/local_planner/reference_state': RobotState,
-    '/leg_controller/trajectry_robot_state': RobotState
+    '/leg_controller/trajectry_robot_state': RobotState,
+    '/local_planner/robot_plan': RobotPlan
 }
 
 def read_and_process_db3_multiple_files(db_path, output_dir):
@@ -78,6 +80,10 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                         ]
                     else:
                         fieldnames = ['timestamp']  # 默认只包含时间戳
+
+                # --- 新增 RobotPlan 逻辑 ---
+                elif msg_type == RobotPlan:
+                    fieldnames = ['timestamp', 'compute_time']
 
                 writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
                 writer.writeheader()
@@ -193,9 +199,13 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                             row_dict['RL_calf_jointv_d'] = msg.joints.velocity[8]
                             row_dict['RR_hip_jointv_d'] = msg.joints.velocity[9]
                             row_dict['RR_thigh_jointv_d'] = msg.joints.velocity[10]
-                            row_dict['RR_calf_jointv_d'] = msg.joints.velocity[11]                
+                            row_dict['RR_calf_jointv_d'] = msg.joints.velocity[11]  
                         else:
                             pass  # 其他 RobotState 话题的处理（如果有）
+                    elif msg_type == RobotPlan:
+                        # 提取 compute_time，单位通常是秒或毫秒，取决于你在 C++ 里的实现
+                        row_dict['compute_time'] = msg.compute_time
+
                     writer.writerow(row_dict)
         
         conn.close()
@@ -206,6 +216,12 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
     rclpy.shutdown()
 
 if __name__ == "__main__":
-    db_path = '/home/hjy/ros2_quadruped/data/go2_data2_sim/go2_data2_sim_0.db3'
-    output_directory = './output_csvs_realrobot/go2_data2_sim'
+    # db_path = '/home/hjy/ros2_quadruped/data/go2_data2_sim/go2_data2_sim_0.db3'
+    # output_directory = './output_csvs_realrobot/go2_data2_sim'
+    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim/manifoldmpc_sim_0.db3'
+    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim'
+    db_path = '/home/hjy/ros2_quadruped/data/rfmpc_sim/rfmpc_sim_0.db3'
+    output_directory = './output_csvs_sim_compare/rfmpc_sim'
+    # db_path = '/home/hjy/ros2_quadruped/data/nmpc_sim/nmpc_sim_0.db3'
+    # output_directory = './output_csvs_sim_compare/nmpc_sim'
     read_and_process_db3_multiple_files(db_path, output_directory)

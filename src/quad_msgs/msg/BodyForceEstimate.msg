@@ -4,5 +4,4 @@
 # Accurate timing information is stored in the header
 
 std_msgs/Header header
-
-float64[] joint_torques # 关节力矩
+float64[] joint_torques 
