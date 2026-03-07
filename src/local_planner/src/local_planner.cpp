@@ -168,6 +168,9 @@ void LocalPlanner::initLocalBodyPlanner() {
     case 5:
         local_body_planner_nonlinear_ = std::make_shared<RFMPCCtrl>(node);
         break;
+    case 6:
+        local_body_planner_nonlinear_ = std::make_shared<ConvexMPC>(node);
+        break;
     default:
         RCLCPP_INFO(node->get_logger(), "Invalid controller choice, defaulting to ConvexMPC");
         local_body_planner_nonlinear_ = std::make_shared<ManifoldMPC>(node);

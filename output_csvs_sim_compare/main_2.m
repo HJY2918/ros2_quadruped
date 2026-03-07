@@ -18,7 +18,8 @@ PlotCfg.lw_base = 3.0; % 中间层略细
 PlotCfg.lw_ours = 2.5; % 顶层最细，边缘能透出下面的蓝色
 
 % xlim
-PlotCfg.t_win = [3, 24];
+PlotCfg.t_win = [0, 5];
+
 
 v_th = 0.02;     
 K    = 1;        
