@@ -3,8 +3,8 @@ PlotCfg.fs = 20;   % 字号 (稍微调小一点防止重叠)
 PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
-folders = { './manifoldmpc_sim_push/', './cmpc_sim_push/'};
-names   = { 'Ours', 'C-MPC'};
+folders = { './manifoldmpc_sim_push/', './rfmpc_sim_push/'};
+names   = { 'Ours', 'RF-MPC'};
 Num = numel(folders);
 
 % 黄金配色方案 (RGB + Alpha)
@@ -18,7 +18,7 @@ PlotCfg.lw_base = 3.0; % 中间层略细
 PlotCfg.lw_ours = 2.5; % 顶层最细，边缘能透出下面的蓝色
 
 % xlim
-PlotCfg.t_win = [0, 5];
+PlotCfg.t_win = [0, 3];
 
 
 v_th = 0.02;     
@@ -28,24 +28,37 @@ t_max_cap = inf;
 use_window = true;
 
 % ---------------- Load, find ref-start, shift time ----------------
+% ---------------- Load, find push-start, shift time ----------------
 S = cell(1,Num);      
 Ref = cell(1,Num);    
 t_end_each = nan(1,Num);
 
+% 【受击检测阈值】当机器人的实际合速度超过 0.05 m/s 时，判定为受击瞬间
+% 如果你的推力比较小，可以把这个值改小(如 0.03)；如果推力很大，可以改大(如 0.1)
+push_th = 0.05; 
+
 for i = 1:Num
-    % 先单独读取 state 文件，获取全局基准时间 t0_base
+    % 1. 读取数据
     state_table = readtable(fullfile(folders{i}, 'leg_controller_robot_state_topic.csv'));
     t0_base = state_table.timestamp(1);
     
     Ref{i} = load_reference_raw(folders{i}, t0_base); 
     S{i}   = load_method_state_grf_raw(folders{i}, t0_base); 
     
-    idx0 = find_ref_start_index(Ref{i}, v_th, K); 
-    t0_ref = Ref{i}.t(idx0);
+    % 2. 【核心修改】在实际状态 S 中寻找受击瞬间的 index
+    idx_push = find_push_start_index(S{i}, push_th)-500; 
     
-    Ref{i}.t0 = t0_ref;
-    Ref{i} = shift_ref_time(Ref{i}, t0_ref); 
-    S{i} = shift_method_time(S{i}, t0_ref);
+    if isnan(idx_push)
+        warning(['在 ', names{i}, ' 的数据中未检测到大于 ', num2str(push_th), ' m/s 的速度突变，请检查数据或调低 push_th！']);
+        t0_align = S{i}.t(1); % 兜底：如果没找到，就用第一帧
+    else
+        t0_align = S{i}.t(idx_push);
+    end
+    
+    % 3. 以"受击瞬间"作为相对时间 t=0，强制两组数据对齐
+    Ref{i}.t0 = t0_align;
+    Ref{i} = shift_ref_time(Ref{i}, t0_align); 
+    S{i}   = shift_method_time(S{i}, t0_align);
     
     t_end_each(i) = min( max(Ref{i}.t,[],'omitnan'), max(S{i}.t,[],'omitnan') );
 end
@@ -129,7 +142,7 @@ else
 end
 
 % ---------------- Plots ----------------
-plot_compare_pose(t_plot, RefPlot, M, PlotCfg);
+% plot_compare_pose(t_plot, RefPlot, M, PlotCfg);
 % plot_compare_twist(t_plot, RefPlot, M, PlotCfg);
 plot_compare_xyz_dot(t_plot, RefPlot, M, PlotCfg);                 
 plot_compare_oritation(t_plot, RefPlot, M, PlotCfg);      
@@ -137,6 +150,9 @@ plot_compare_oritation(t_plot, RefPlot, M, PlotCfg);
 
 % 新增：X-Y 平面空间轨迹对比图
 % plot_compare_xy_path(RefPlot, M, PlotCfg);
+
+% 新增：综合状态跟踪误差的正则化二范数 (针对抗冲击恢复)
+plot_compare_normalized_error(t_plot, M, PlotCfg);
 
 % ---------------- 重新设计的绘图辅助函数 ----------------
 function plot_compare_pose(t, RefPlot, M, PlotCfg)
@@ -298,7 +314,7 @@ end
 function plot_compare_oritation(t, RefPlot, M, PlotCfg)
     figure;
     % Subplot 3: Roll
-    subplot(3,1,1); hold on; grid on;
+    subplot(2,1,1); hold on; grid on;
     plot(t, RefPlot.roll, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\phi^d$');
     plot(t, M{2}.roll, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.roll, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
@@ -309,7 +325,7 @@ function plot_compare_oritation(t, RefPlot, M, PlotCfg)
     legend('Interpreter','latex','Location','eastoutside');
 
     % Subplot 3: Pitch
-    subplot(3,1,2); hold on; grid on;
+    subplot(2,1,2); hold on; grid on;
     plot(t, RefPlot.pitch, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\theta^d$');
     plot(t, M{2}.pitch, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.pitch, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
@@ -319,20 +335,68 @@ function plot_compare_oritation(t, RefPlot, M, PlotCfg)
     ylabel('Pitch [rad]');
     legend('Interpreter','latex','Location','eastoutside');
 
-    % Subplot 3: Yaw
-    subplot(3,1,3); hold on; grid on;
-    plot(t, RefPlot.zero, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\psi^d$');
-    plot(t, M{2}.yaw, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
-    plot(t, M{1}.yaw, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
-    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    ylim([-0.4 0.4]);
-    xlabel('Time [s]');
-    ylabel('Yaw $\psi$ [rad]', 'Interpreter', 'latex');
-    legend('Interpreter','latex','Location','eastoutside');
+    % % Subplot 3: Yaw
+    % subplot(3,1,3); hold on; grid on;
+    % plot(t, RefPlot.zero, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\psi^d$');
+    % plot(t, M{2}.yaw, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
+    % plot(t, M{1}.yaw, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    % xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    % ylim([-0.4 0.4]);
+    % xlabel('Time [s]');
+    % ylabel('Yaw $\psi$ [rad]', 'Interpreter', 'latex');
+    % legend('Interpreter','latex','Location','eastoutside');
     
     apply_format(PlotCfg);
 end
 
+function plot_compare_normalized_error(t, M, PlotCfg)
+    figure; hold on; grid on;
+    
+    % ==========================================================
+    % 【正则化权重设置】
+    % 因为速度(m/s)和角度(rad)量级不同，我们需要将其正则化。
+    % 假设允许的最大速度偏差是 0.5 m/s，最大角度偏差是 0.2 rad
+    % 那么我们通过除以最大偏差，将其转化为无量纲的百分比误差。
+    % 你可以根据你受到冲击时的实际最大值来微调这两个因子。
+    % ==========================================================
+    max_v_dev = 1.0;  % 线速度的归一化基准 (m/s)
+    max_a_dev = 0.5;  % 欧拉角的归一化基准 (rad)
+    
+    w_v = 1.0 / max_v_dev; 
+    w_a = 1.0 / max_a_dev;
+    
+    % 权重向量: [vx, vy, vz, roll, pitch, yaw]
+    % weights = [w_v, w_v, w_v, w_a, w_a, w_a];
+    weights = [w_v, w_v, w_v, w_a, w_a];
+    % 为了防止 Z-Order 遮挡，先画基线方法(C-MPC)，再画 Ours
+    for i = 2:-1:1
+        % 提取当前方法的 6 个状态 (参考轨迹默认为 0)
+        err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch];
+        % err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch, M{i}.yaw];
+        
+        % 乘以正则化权重
+        weighted_err = err_matrix .* weights;
+        
+        % 计算每一时刻的 2 范数: norm = sqrt(e1^2 + e2^2 + ... + e6^2)
+        % 按照列维度求和 (参数 2 表示按行内求和)
+        norm_error = sqrt(sum(weighted_err.^2, 2));
+        
+        % 画图
+        plot(t, norm_error, '-', 'Color', M{i}.color, 'LineWidth', M{i}.lw, 'DisplayName', M{i}.name);
+    end
+    
+    % 坐标轴设置
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    % ylim([0, max_norm * 1.2]); % 视实际情况取消注释以锁定Y轴
+    
+    xlabel('Time [s]');
+    ylabel('Normalized Error 2-Norm $||e||_W$', 'Interpreter', 'latex');
+    
+    legend('Interpreter', 'latex', 'Location', 'best'); % 自动寻找不遮挡的位置
+    
+    % 应用全局格式
+    apply_format(PlotCfg);
+end
 
 
 % ---------------- 自定义格式化函数 ----------------
@@ -400,23 +464,17 @@ function S = load_method_state_grf_raw(folder, t0)
 end
 
 
-function idx0 = find_ref_start_index(Ref, v_th, K)
-vnorm = sqrt(Ref.vx.^2 + Ref.vy.^2 + Ref.vz.^2);
 
-flag = vnorm > v_th;
-% 找到第一个"连续K个为真"的位置
-idx0 = NaN;
-for i = 1:(numel(flag)-K+1)
-    if all(flag(i:i+K-1))
-        idx0 = i;
-        break;
+function idx0 = find_push_start_index(S, push_th)
+    % 计算机器人在每一个时刻的实际线速度模长
+    vnorm = sqrt(S.vx.^2 + S.vy.^2 + S.vz.^2);
+    
+    % 找到第一个速度超过受击阈值的时刻
+    idx0 = find(vnorm > push_th, 1);
+    
+    if isempty(idx0)
+        idx0 = NaN;
     end
-end
-
-if isnan(idx0)
-    % 兜底：如果一直没超过阈值，就取第一个样本
-    idx0 = 1;
-end
 end
 
 

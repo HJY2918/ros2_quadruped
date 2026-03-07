@@ -40,7 +40,7 @@ for i = 1:Num
     Ref{i} = load_reference_raw(folders{i}, t0_base); 
     S{i}   = load_method_state_grf_raw(folders{i}, t0_base); 
     
-    idx0 = find_ref_start_index(Ref{i}, v_th, K); 
+    % idx0 = find_ref_start_index(Ref{i}, v_th, K); 
     t0_ref = Ref{i}.t(idx0);
     
     Ref{i}.t0 = t0_ref;
@@ -114,6 +114,7 @@ RefPlot.vz    = M{1}.vz_d;
 RefPlot.wx    = M{1}.wx_d;
 RefPlot.wy    = M{1}.wy_d;
 RefPlot.wz    = M{1}.wz_d;
+RefPlot.zero  = M{1}.roll_d;
 
 % ---------------- Window slice ----------------
 if use_window
@@ -129,7 +130,7 @@ end
 
 % ---------------- Plots ----------------
 % plot_compare_pose(t_plot, RefPlot, M, PlotCfg);
-plot_compare_twist(t_plot, RefPlot, M, PlotCfg);
+% plot_compare_twist(t_plot, RefPlot, M, PlotCfg);
 plot_compare_xyz_dot(t_plot, RefPlot, M, PlotCfg);                 
 plot_compare_oritation(t_plot, RefPlot, M, PlotCfg);      
 % plot_compare_grf(t_plot, M, PlotCfg);
@@ -137,35 +138,10 @@ plot_compare_oritation(t_plot, RefPlot, M, PlotCfg);
 % 新增：X-Y 平面空间轨迹对比图
 % plot_compare_xy_path(RefPlot, M, PlotCfg);
 
-% ---------------- 重新设计的绘图辅助函数 ----------------
-function plot_compare_xy_path(RefPlot, M, PlotCfg)
-    figure;
-    hold on; grid on;
-    
-    % 1. 底层参考轨迹 (最粗，灰色虚线)
-    plot(RefPlot.px, RefPlot.py, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', 'Reference');
-    
-    % 2. 中层 RF-MPC (半透明蓝色)
-    plot(M{2}.px, M{2}.py, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
-    
-    % 3. 顶层 Ours (亮红色)
-    plot(M{1}.px, M{1}.py, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
-    
-    % 可选：标记起点，方便审稿人看出机器人的运动起点
-    plot(RefPlot.px(1), RefPlot.py(1), 'ko', 'MarkerSize', 8, 'LineWidth', 2, 'DisplayName', 'Start Point');
-    
-    % 坐标轴与图例设置
-    xlabel('$p_x$ [m]', 'Interpreter', 'latex');
-    ylabel('$p_y$ [m]', 'Interpreter', 'latex');
-    
-    % 【极其关键】保证 X 轴和 Y 轴的数据比例是 1:1，否则你的菱形会被拉伸成长方形
-    axis equal; 
-    
-    legend('Interpreter', 'latex', 'Location', 'best');
-    
-    apply_format(PlotCfg);
-end
+% 新增：综合状态跟踪误差的正则化二范数 (针对抗冲击恢复)
+plot_compare_normalized_error(t_plot, M, PlotCfg);
 
+% ---------------- 重新设计的绘图辅助函数 ----------------
 function plot_compare_pose(t, RefPlot, M, PlotCfg)
     figure;
     
@@ -322,21 +298,10 @@ function plot_compare_xyz_dot(t, RefPlot, M, PlotCfg)
     apply_format(PlotCfg);
 end
 
-function plot_compare_height_roll_pitch(t, RefPlot, M, PlotCfg)
+function plot_compare_oritation(t, RefPlot, M, PlotCfg)
     figure;
-    
-    % Subplot 1: pz (Height)
-    subplot(3,1,1); hold on; grid on;
-    plot(t, RefPlot.pz, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$p_z^d$');
-    plot(t, M{2}.pz, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
-    plot(t, M{1}.pz, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
-    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    ylim([0.2 0.35]);
-    ylabel('Height [m]');
-    legend('Interpreter','latex','Location','eastoutside');
-
     % Subplot 3: Roll
-    subplot(3,1,2); hold on; grid on;
+    subplot(3,1,1); hold on; grid on;
     plot(t, RefPlot.roll, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\phi^d$');
     plot(t, M{2}.roll, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.roll, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
@@ -347,7 +312,7 @@ function plot_compare_height_roll_pitch(t, RefPlot, M, PlotCfg)
     legend('Interpreter','latex','Location','eastoutside');
 
     % Subplot 3: Pitch
-    subplot(3,1,3); hold on; grid on;
+    subplot(3,1,2); hold on; grid on;
     plot(t, RefPlot.pitch, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\theta^d$');
     plot(t, M{2}.pitch, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.pitch, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
@@ -357,37 +322,69 @@ function plot_compare_height_roll_pitch(t, RefPlot, M, PlotCfg)
     ylabel('Pitch [rad]');
     legend('Interpreter','latex','Location','eastoutside');
 
-    
+    % Subplot 3: Yaw
+    subplot(3,1,3); hold on; grid on;
+    plot(t, RefPlot.zero, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\psi^d$');
+    plot(t, M{2}.yaw, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
+    plot(t, M{1}.yaw, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    ylim([-0.4 0.4]);
+    xlabel('Time [s]');
+    ylabel('Yaw $\psi$ [rad]', 'Interpreter', 'latex');
+    legend('Interpreter','latex','Location','eastoutside');
     
     apply_format(PlotCfg);
 end
 
-function plot_compare_grf(t, M, PlotCfg)
-    % GRF的图例较多，为了防止杂乱，我们用实线表示前腿/左腿，点划线表示后腿/右腿
-    figure;
+function plot_compare_normalized_error(t, M, PlotCfg)
+    figure; hold on; grid on;
     
-    % Subplot 1: Front Legs
-    subplot(2,1,1); hold on; grid on;
-    plot(t, M{2}.grf0z, '-',  'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' FL']);
-    plot(t, M{2}.grf1z, '-.', 'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' FR']);
-    plot(t, M{1}.grf0z, '-',  'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' FL']);
-    plot(t, M{1}.grf1z, '-.', 'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' FR']);
-    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    ylabel('Front GRF [N]');
-    legend('Location','eastoutside');
-
-    % Subplot 2: Rear Legs
-    subplot(2,1,2); hold on; grid on;
-    plot(t, M{2}.grf2z, '-',  'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' RL']);
-    plot(t, M{2}.grf3z, '-.', 'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' RR']);
-    plot(t, M{1}.grf2z, '-',  'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' RL']);
-    plot(t, M{1}.grf3z, '-.', 'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' RR']);
-    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    xlabel('Time [s]'); ylabel('Rear GRF [N]');
-    legend('Location','eastoutside');
+    % ==========================================================
+    % 【正则化权重设置】
+    % 因为速度(m/s)和角度(rad)量级不同，我们需要将其正则化。
+    % 假设允许的最大速度偏差是 0.5 m/s，最大角度偏差是 0.2 rad
+    % 那么我们通过除以最大偏差，将其转化为无量纲的百分比误差。
+    % 你可以根据你受到冲击时的实际最大值来微调这两个因子。
+    % ==========================================================
+    max_v_dev = 1.0;  % 线速度的归一化基准 (m/s)
+    max_a_dev = 0.5;  % 欧拉角的归一化基准 (rad)
     
+    w_v = 1.0 / max_v_dev; 
+    w_a = 1.0 / max_a_dev;
+    
+    % 权重向量: [vx, vy, vz, roll, pitch, yaw]
+    % weights = [w_v, w_v, w_v, w_a, w_a, w_a];
+    weights = [w_v, w_v, w_v, w_a, w_a];
+    % 为了防止 Z-Order 遮挡，先画基线方法(C-MPC)，再画 Ours
+    for i = 2:-1:1
+        % 提取当前方法的 6 个状态 (参考轨迹默认为 0)
+        err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch];
+        % err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch, M{i}.yaw];
+        
+        % 乘以正则化权重
+        weighted_err = err_matrix .* weights;
+        
+        % 计算每一时刻的 2 范数: norm = sqrt(e1^2 + e2^2 + ... + e6^2)
+        % 按照列维度求和 (参数 2 表示按行内求和)
+        norm_error = sqrt(sum(weighted_err.^2, 2));
+        
+        % 画图
+        plot(t, norm_error, '-', 'Color', M{i}.color, 'LineWidth', M{i}.lw, 'DisplayName', M{i}.name);
+    end
+    
+    % 坐标轴设置
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    % ylim([0, max_norm * 1.2]); % 视实际情况取消注释以锁定Y轴
+    
+    xlabel('Time [s]');
+    ylabel('Normalized Error 2-Norm $||e||_W$', 'Interpreter', 'latex');
+    
+    legend('Interpreter', 'latex', 'Location', 'best'); % 自动寻找不遮挡的位置
+    
+    % 应用全局格式
     apply_format(PlotCfg);
 end
+
 
 % ---------------- 自定义格式化函数 ----------------
 % 为了防止你原有的 fmtfig 强制覆盖掉我们精心设置的差异化线宽，这里用一个安全的格式化函数替代。
@@ -456,6 +453,20 @@ end
 
 function idx0 = find_ref_start_index(Ref, v_th, K)
 vnorm = sqrt(Ref.vx.^2 + Ref.vy.^2 + Ref.vz.^2);
+
+flag = vnorm > v_th;
+% 找到第一个"连续K个为真"的位置
+idx0 = NaN;
+for i = 1:(numel(flag)-K+1)
+    if all(flag(i:i+K-1))
+        idx0 = i;
+        break;
+    end
+end
+
+
+function idx0 = find_start_index(S, v_th, K)
+vnorm = sqrt(S.vx.^2 + S.vy.^2 + S.vz.^2);
 
 flag = vnorm > v_th;
 % 找到第一个"连续K个为真"的位置
