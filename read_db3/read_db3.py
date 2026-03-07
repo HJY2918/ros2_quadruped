@@ -220,8 +220,8 @@ if __name__ == "__main__":
     # output_directory = './output_csvs_realrobot/go2_data2_sim'
     # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim/manifoldmpc_sim_0.db3'
     # output_directory = './output_csvs_sim_compare/manifoldmpc_sim'
-    db_path = '/home/hjy/ros2_quadruped/data/rfmpc_sim/rfmpc_sim_0.db3'
-    output_directory = './output_csvs_sim_compare/rfmpc_sim'
-    # db_path = '/home/hjy/ros2_quadruped/data/nmpc_sim/nmpc_sim_0.db3'
-    # output_directory = './output_csvs_sim_compare/nmpc_sim'
+    # db_path = '/home/hjy/ros2_quadruped/data/rfmpc_sim/rfmpc_sim_0.db3'
+    # output_directory = './output_csvs_sim_compare/rfmpc_sim'
+    db_path = '/home/hjy/ros2_quadruped/data/nmpc_sim/nmpc_sim_0.db3'
+    output_directory = './output_csvs_sim_compare/nmpc_sim'
     read_and_process_db3_multiple_files(db_path, output_directory)

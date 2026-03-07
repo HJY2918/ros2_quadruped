@@ -120,10 +120,10 @@ bool RFMPCCtrl::computeLegPlan(
     update_grf_ref2(initial_state, ref_traj, contact_schedule, foot_positions_body);
 
     // -----------更新求解器---------------
-    r1_ = foot_positions_body.block<1, 3>(0, 0).transpose();
-    r2_ = foot_positions_body.block<1, 3>(0, 3).transpose();
-    r3_ = foot_positions_body.block<1, 3>(0, 6).transpose();
-    r4_ = foot_positions_body.block<1, 3>(0, 9).transpose();
+    // r1_ = foot_positions_body.block<1, 3>(0, 0).transpose();
+    // r2_ = foot_positions_body.block<1, 3>(0, 3).transpose();
+    // r3_ = foot_positions_body.block<1, 3>(0, 6).transpose();
+    // r4_ = foot_positions_body.block<1, 3>(0, 9).transpose();
 
     // 提取位置向量 (索引 0–2)
     xop = initial_state.segment<3>(0);
@@ -134,6 +134,12 @@ bool RFMPCCtrl::computeLegPlan(
     vop = initial_state.segment<3>(6);
     // 提取角速度向量 (索引 9–11)
     wop = initial_state.segment<3>(9); // IMU读取的为局部坐标系下的角速度
+
+    // 必须使用世界坐标系下的力臂： r_world = foot_pos_world - com_pos_world
+    r1_ = foot_positions_world.block<1, 3>(0, 0).transpose() - xop;
+    r2_ = foot_positions_world.block<1, 3>(0, 3).transpose() - xop;
+    r3_ = foot_positions_world.block<1, 3>(0, 6).transpose() - xop;
+    r4_ = foot_positions_world.block<1, 3>(0, 9).transpose() - xop;
 
     // 求解
     bool success = this->computePlan(initial_state, ref_traj, contact_schedule,

@@ -130,27 +130,45 @@ void KeyboardInput::timer_callback() {
         inputs_.rx = 0.0f; inputs_.ry = 0.0f;
         // inputs_.command = 4; // 持续发布自动测试对应的 command 信号
         
+        // if (t < 1.0) {
+        // // 保持原地不动，可以用来记录静止漂移
+        // } else if (t < 6.0) {
+        //     // 阶段1：长距离直线巡航 (0-6s)
+        //     // 测试稳态下的速度跟踪精度和俯仰角控制
+        //     inputs_.ly = 0.5f; // 0.5m/s 前进
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> AUTO: Straight Cruise (0-6s)");
+        // } else if (t < 16.0) {
+        //     // 阶段2：长时动态绕圈 (6-16s)
+        //     // 同时给定前进速度和偏航角速度，形成一个圆周轨迹
+        //     // 这是 MPC 鲁棒性对比的关键：观察在向心力作用下身体的侧倾和轨迹偏离
+        //     inputs_.ly = 0.4f; // 前进速度
+        //     inputs_.rx = 0.3f; // 偏航角速度 (rad/s)
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> AUTO: Dynamic Circling (6-16s)");
+        // } 
+
+        const float MAX_VEL = 1.0f; 
+        const float T_PERIOD = 8.0f; // 8秒走完一个循环
+
         if (t < 1.0) {
-        // 保持原地不动，可以用来记录静止漂移
-        } else if (t < 6.0) {
-            // 阶段1：长距离直线巡航 (0-6s)
-            // 测试稳态下的速度跟踪精度和俯仰角控制
-            inputs_.ly = 0.5f; // 0.5m/s 前进
-            RCLCPP_INFO_ONCE(get_logger(), ">>> AUTO: Straight Cruise (0-6s)");
-        } else if (t < 16.0) {
-            // 阶段2：长时动态绕圈 (6-16s)
-            // 同时给定前进速度和偏航角速度，形成一个圆周轨迹
-            // 这是 MPC 鲁棒性对比的关键：观察在向心力作用下身体的侧倾和轨迹偏离
-            inputs_.ly = 0.4f; // 前进速度
-            inputs_.rx = 0.3f; // 偏航角速度 (rad/s)
-            RCLCPP_INFO_ONCE(get_logger(), ">>> AUTO: Dynamic Circling (6-16s)");
+            inputs_.ly = 0.0f; inputs_.lx = 0.0f; inputs_.rx = 0.0f;
+        } else if (t < 25.0) {
+            float phase = 2.0f * M_PI * (t - 1.0f) / T_PERIOD;
+            float scale = 0.5f + 0.5f * (t - 1.0f) / 24.0f; // 速度渐增
+
+            // 1. 线速度：依然保持菱形/圆形的平移趋势
+            inputs_.ly = MAX_VEL * scale * cosf(phase);
+            inputs_.lx = MAX_VEL * scale * sinf(phase);
+
+            // 2. 角速度（核心修改）：让机头始终朝向运动方向
+            // 使用 cos 的导数项，使机器人在变向最剧烈时转向最快
+            inputs_.rx = 0.6f * scale * cosf(phase + M_PI/4.0f); 
+
+            RCLCPP_INFO_ONCE(get_logger(), ">>> HYBRID TRAJECTORY: Turning + Ramping");
         } 
         else {
-            // 阶段3：结束测试 (16s后)
-            RCLCPP_INFO(get_logger(), ">>> AUTO BENCHMARK FINISHED.");
+            inputs_.ly = 0.0f;
+            inputs_.rx = 0.0f;
             current_mode_ = ControlMode::MANUAL;
-            inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
-            dir_lx = dir_ly = dir_rx = dir_ry = 0;
         }
     } else
     {
