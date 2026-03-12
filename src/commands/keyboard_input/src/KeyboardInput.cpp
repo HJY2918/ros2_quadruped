@@ -82,6 +82,15 @@ void KeyboardInput::timer_callback() {
         saw_key = true;
 
         switch (key) {
+            // 【新增】：全局最高优先级，一键切入阻尼模式
+            case '1':
+                current_mode_ = ControlMode::MANUAL; // 强制打断并退出自动模式
+                inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
+                dir_lx = dir_ly = dir_rx = dir_ry = 0;
+                inputs_.command = 1;
+                RCLCPP_WARN(get_logger(), ">>> EMERGENCY DAMPING MODE (1) TRIGGERED!");
+                break;
+
             case '4': 
                 if (current_mode_ == ControlMode::MANUAL) {
                     current_mode_ = ControlMode::AUTO_BENCHMARK;
@@ -90,15 +99,17 @@ void KeyboardInput::timer_callback() {
                 }
                 inputs_.command = 4; 
                 break;
-            // 空格：全停
+
+            // 空格：全停 (保留 manual，但是把速度清零，command=0)
             case ' ':
                 current_mode_ = ControlMode::MANUAL;
                 inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
                 dir_lx = dir_ly = dir_rx = dir_ry = 0;
                 inputs_.command = 0;
+                RCLCPP_INFO(get_logger(), ">>> EMERGENCY STOP (SPACE) TRIGGERED!");
                 break;
 
-            // 如果是手动模式，处理 WASD/IJKL
+            // 如果是手动模式，处理 WASD/IJKL 及其他数字键
             default:
                 if (current_mode_ == ControlMode::MANUAL) {
                     // 左摇杆 (平移)
@@ -111,8 +122,8 @@ void KeyboardInput::timer_callback() {
                     else if (key == 'k' || key == 'K') dir_ry = -1;
                     else if (key == 'l' || key == 'L') dir_rx = +1;
                     else if (key == 'j' || key == 'J') dir_rx = -1;
-                    // 数字键命令
-                    else if (key >= '0' && key <= '9') {
+                    // 其他数字键命令 (2:Stand/Down, 3:Gait 等)
+                    else if (key >= '2' && key <= '9') {
                         inputs_.command = key - '0';
                     }
                 }
