@@ -139,6 +139,7 @@ protected:
   quad_msgs::msg::RobotState ref_state_msg_;                                                    // 机器人参考状态消息
 
   quad_msgs::msg::LegCommandArray leg_command_array_msg_;                                      // 腿部命令数组消息
+  rclcpp::Publisher<quad_msgs::msg::LegCommandArray>::SharedPtr leg_command_pub_;
   quad_msgs::msg::GRFArray grf_array_msg_;                                                    // 地面反作用力数组消息
   std::shared_ptr<rclcpp::Publisher<quad_msgs::msg::GRFArray>> grf_array_pub_;
 

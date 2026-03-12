@@ -146,29 +146,148 @@ void KeyboardInput::timer_callback() {
         //     RCLCPP_INFO_ONCE(get_logger(), ">>> AUTO: Dynamic Circling (6-16s)");
         // } 
 
-        const float MAX_VEL = 1.0f; 
-        const float T_PERIOD = 8.0f; // 8秒走完一个循环
+        // const float MAX_VEL = 1.0f; 
+        // const float T_PERIOD = 8.0f; // 8秒走完一个循环
 
-        if (t < 1.0) {
-            inputs_.ly = 0.0f; inputs_.lx = 0.0f; inputs_.rx = 0.0f;
-        } else if (t < 25.0) {
-            float phase = 2.0f * M_PI * (t - 1.0f) / T_PERIOD;
-            float scale = 0.5f + 0.5f * (t - 1.0f) / 24.0f; // 速度渐增
+        // if (t < 1.0) {
+        //     inputs_.ly = 0.0f; inputs_.lx = 0.0f; inputs_.rx = 0.0f;
+        // } else if (t < 25.0) {
+        //     float phase = 2.0f * M_PI * (t - 1.0f) / T_PERIOD;
+        //     float scale = 0.5f + 0.5f * (t - 1.0f) / 24.0f; // 速度渐增
 
-            // 1. 线速度：依然保持菱形/圆形的平移趋势
-            inputs_.ly = MAX_VEL * scale * cosf(phase);
-            inputs_.lx = MAX_VEL * scale * sinf(phase);
+        //     // 1. 线速度：依然保持菱形/圆形的平移趋势
+        //     inputs_.ly = MAX_VEL * scale * cosf(phase);
+        //     inputs_.lx = MAX_VEL * scale * sinf(phase);
 
-            // 2. 角速度（核心修改）：让机头始终朝向运动方向
-            // 使用 cos 的导数项，使机器人在变向最剧烈时转向最快
-            inputs_.rx = 0.6f * scale * cosf(phase + M_PI/4.0f); 
+        //     // 2. 角速度（核心修改）：让机头始终朝向运动方向
+        //     // 使用 cos 的导数项，使机器人在变向最剧烈时转向最快
+        //     inputs_.rx = 0.6f * scale * cosf(phase + M_PI/4.0f); 
 
-            RCLCPP_INFO_ONCE(get_logger(), ">>> HYBRID TRAJECTORY: Turning + Ramping");
-        } 
-        else {
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> HYBRID TRAJECTORY: Turning + Ramping");
+        // } 
+        // else {
+        //     inputs_.ly = 0.0f;
+        //     inputs_.rx = 0.0f;
+        //     current_mode_ = ControlMode::MANUAL;
+        // }
+
+
+        // // -----------------------------穿越障碍的速度指令-----------------------------
+        // const float MAX_VEL_FWD = 0.4f;  // 穿越障碍的速度指令，最大直线速度 (0.4 m/s)
+        // // 默认清空侧向和俯仰速度
+        // inputs_.lx = 0.0f; 
+        // inputs_.ry = 0.0f; 
+
+        // if (t < 1.0f) {
+        //     // 0 - 1s: 保持静止
+        //     inputs_.ly = 0.0f;
+        //     inputs_.rx = 0.0f;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 0-1s IDLE");
+        // } 
+        // else if (t < 3.0f) {
+        //     // 1 - 3s: 匀加速到 0.4 m/s
+        //     // 用时 2s, 线性插值
+        //     inputs_.ly = MAX_VEL_FWD * (t - 1.0f) / 2.0f;
+        //     inputs_.rx = 0.0f;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 1-3s LINEAR ACCEL");
+        // } 
+        // else if (t < 7.0f) {
+        //     // 3 - 7s: 维持 0.4 m/s 巡航
+        //     inputs_.ly = MAX_VEL_FWD;
+        //     inputs_.rx = 0.0f;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 3-7s LINEAR CRUISE");
+        // } 
+        // else if (t < 9.0f) {
+        //     // 7 - 9s: 匀减速到 0
+        //     // 用时 2s, 倒序插值
+        //     inputs_.ly = MAX_VEL_FWD * (1.0f - (t - 7.0f) / 2.0f);
+        //     inputs_.rx = 0.0f;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 7-9s LINEAR DECEL");
+        // } 
+        // else {
+        //     // > 9.0s: 彻底停止，退出基准测试模式
+        //     inputs_.ly = 0.0f;
+        //     inputs_.lx = 0.0f;
+        //     inputs_.rx = 0.0f;
+        //     current_mode_ = ControlMode::MANUAL;
+        //     RCLCPP_INFO(get_logger(), ">>> BENCHMARK: FINISHED! Returning to MANUAL.");
+        // }
+
+
+        // ----------------------------Trot步态测试-------------------------------
+        const float MAX_VEL_FWD = 1.0f;  // 第一阶段最大直线速度 (1.0 m/s)
+        const float MAX_VEL_TURN = 0.6f; // 第二阶段转弯时的线速度 (0.6 m/s)
+        const float MAX_YAW_RATE = 0.3f; // 最大转向角速度 (0.6 rad/s)
+
+        // 默认清空侧向和俯仰速度
+        inputs_.lx = 0.0f; 
+        inputs_.ry = 0.0f; 
+
+        if (t < 1.0f) {
+            // 0 - 1s: 保持静止
             inputs_.ly = 0.0f;
             inputs_.rx = 0.0f;
+            RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 0-1s IDLE");
+        } 
+        else if (t < 4.0f) {
+            // 1 - 4s: 匀加速到 1.0 m/s
+            // 用时 3s, 线性插值
+            inputs_.ly = MAX_VEL_FWD * (t - 1.0f) / 3.0f;
+            inputs_.rx = 0.0f;
+            RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 1-4s LINEAR ACCEL");
+        } 
+        else if (t < 6.0f) {
+            // 4 - 6s: 维持 1.0 m/s 巡航
+            inputs_.ly = MAX_VEL_FWD;
+            inputs_.rx = 0.0f;
+            RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 4-6s LINEAR CRUISE");
+        } 
+        else if (t < 9.0f) {
+            // 6 - 9s: 匀减速到 0
+            // 用时 3s, 倒序插值
+            inputs_.ly = MAX_VEL_FWD * (1.0f - (t - 6.0f) / 3.0f);
+            inputs_.rx = 0.0f;
+            RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 6-9s LINEAR DECEL");
+        } 
+        else if (t < 11.0f) {
+            // 9 - 11s: 保持静止为 0
+            inputs_.ly = 0.0f;
+            inputs_.rx = 0.0f;
+            RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 9-11s REST");
+        } 
+        else if (t < 24.0f) {
+            // -----------------------------------------------------------
+            // 11 - 24s 复合机动阶段 (线速度变化 + 偏航角正弦变化)
+            // -----------------------------------------------------------
+            
+            // 角速度正弦波：11s开始，24s结束，跨度为13秒。
+            // 周期 T_yaw = 13.0s，刚好在 t=24s 时相位达到 2*PI，平滑归零。
+            float yaw_phase = 2.0f * M_PI * (t - 11.0f) / 13.0f;
+            inputs_.rx = MAX_YAW_RATE * sinf(yaw_phase);
+
+            if (t < 15.0f) {
+                // 11 - 15s: 线速度匀加速到 0.6 m/s
+                inputs_.ly = MAX_VEL_TURN * (t - 11.0f) / 4.0f;
+                RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 11-15s TURN ACCEL");
+            } 
+            else if (t < 21.0f) {
+                // 15 - 21s: 维持线速度 0.6 m/s
+                inputs_.ly = MAX_VEL_TURN;
+                RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 15-21s TURN CRUISE");
+            } 
+            else { // 21.0 <= t < 24.0
+                // 21 - 24s: 线速度匀减速到 0
+                inputs_.ly = MAX_VEL_TURN * (1.0f - (t - 21.0f) / 3.0f);
+                RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 21-24s TURN DECEL");
+            }
+        } 
+        else {
+            // > 24s: 彻底停止，退出基准测试模式
+            inputs_.ly = 0.0f;
+            inputs_.lx = 0.0f;
+            inputs_.rx = 0.0f;
             current_mode_ = ControlMode::MANUAL;
+            RCLCPP_INFO(get_logger(), ">>> BENCHMARK: FINISHED! Returning to MANUAL.");
         }
     } else
     {

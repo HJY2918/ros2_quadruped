@@ -314,7 +314,7 @@ end
 function plot_compare_oritation(t, RefPlot, M, PlotCfg)
     figure;
     % Subplot 3: Roll
-    subplot(2,1,1); hold on; grid on;
+    subplot(3,1,1); hold on; grid on;
     plot(t, RefPlot.roll, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\phi^d$');
     plot(t, M{2}.roll, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.roll, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
@@ -325,26 +325,26 @@ function plot_compare_oritation(t, RefPlot, M, PlotCfg)
     legend('Interpreter','latex','Location','eastoutside');
 
     % Subplot 3: Pitch
-    subplot(2,1,2); hold on; grid on;
+    subplot(3,1,2); hold on; grid on;
     plot(t, RefPlot.pitch, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\theta^d$');
     plot(t, M{2}.pitch, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.pitch, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
     ylim([-0.4 0.4]);
-    xlabel('Time [s]');
+    % xlabel('Time [s]');
     ylabel('Pitch [rad]');
     legend('Interpreter','latex','Location','eastoutside');
 
-    % % Subplot 3: Yaw
-    % subplot(3,1,3); hold on; grid on;
-    % plot(t, RefPlot.zero, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\psi^d$');
-    % plot(t, M{2}.yaw, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
-    % plot(t, M{1}.yaw, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
-    % xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    % ylim([-0.4 0.4]);
-    % xlabel('Time [s]');
-    % ylabel('Yaw $\psi$ [rad]', 'Interpreter', 'latex');
-    % legend('Interpreter','latex','Location','eastoutside');
+    % Subplot 3: Yaw
+    subplot(3,1,3); hold on; grid on;
+    plot(t, RefPlot.yaw, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\psi^d$');
+    plot(t, M{2}.yaw, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
+    plot(t, M{1}.yaw, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    ylim([-0.4 0.4]);
+    xlabel('Time [s]');
+    ylabel('Yaw $\psi$ [rad]', 'Interpreter', 'latex');
+    legend('Interpreter','latex','Location','eastoutside');
     
     apply_format(PlotCfg);
 end
@@ -366,13 +366,13 @@ function plot_compare_normalized_error(t, M, PlotCfg)
     w_a = 1.0 / max_a_dev;
     
     % 权重向量: [vx, vy, vz, roll, pitch, yaw]
-    % weights = [w_v, w_v, w_v, w_a, w_a, w_a];
-    weights = [w_v, w_v, w_v, w_a, w_a];
+    weights = [w_v, w_v, w_v, w_a, w_a, w_a];
+    % weights = [w_v, w_v, w_v, w_a, w_a];
     % 为了防止 Z-Order 遮挡，先画基线方法(C-MPC)，再画 Ours
     for i = 2:-1:1
         % 提取当前方法的 6 个状态 (参考轨迹默认为 0)
-        err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch];
-        % err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch, M{i}.yaw];
+        % err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch,];
+        err_matrix = [M{i}.vx, M{i}.vy, M{i}.vz, M{i}.roll, M{i}.pitch, M{i}.yaw];
         
         % 乘以正则化权重
         weighted_err = err_matrix .* weights;

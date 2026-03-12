@@ -82,7 +82,7 @@ class RVizInterface{
                           const int pub_id);
 
   // Subscribers
-//   rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr global_plan_sub_;
+  rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr global_plan_sub_;
   rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr local_plan_sub_;                           /// ROS subscriber for the local plan
   rclcpp::Subscription<quad_msgs::msg::GRFArray>::SharedPtr grf_sub_;                                   /// ROS subscriber for the current
   rclcpp::Subscription<quad_msgs::msg::RobotPlan>::SharedPtr discrete_body_plan_sub_;                   /// ROS subscriber for the body plan

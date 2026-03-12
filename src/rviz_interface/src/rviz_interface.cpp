@@ -24,8 +24,8 @@ RVizInterface::RVizInterface(rclcpp::Node::SharedPtr nh)
   // -------------------------------------Setup plan subs and pubs------------------------------
   // local_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>("/local_planner/robot_plan", 1,
     // std::bind(&RVizInterface::robotPlanCallback, this, std::placeholders::_1)); 
-  // global_plan_sub_ = node_->create_subscription<quad_msgs::msg::RobotPlan>(
-  //     global_plan_topic, 1,
+  // global_plan_sub_ = nh_->create_subscription<quad_msgs::msg::RobotPlan>(
+  //     "/global_plan", 1,
   //     [this](const quad_msgs::msg::RobotPlan::SharedPtr msg) {
   //       this->robotPlanCallback(msg, GLOBAL);
   //     });

@@ -166,6 +166,7 @@ controller_interface::CallbackReturn LegController::on_configure(
   // 发布者用于发布参考轨迹进行绘图
   trajectry_robot_state_pub_ = get_node()->create_publisher<quad_msgs::msg::RobotState>("~/trajectry_robot_state", 1);
   grf_array_pub_ = get_node()->create_publisher<quad_msgs::msg::GRFArray>("~/grf_array", 1); 
+  leg_command_pub_ = get_node()->create_publisher<quad_msgs::msg::LegCommandArray>("~/leg_command_array", 1);
 
   // RCLCPP_INFO(get_node()->get_logger(), "configure successful");
   return controller_interface::CallbackReturn::SUCCESS;
@@ -245,6 +246,8 @@ controller_interface::return_type LegController::update(
   if (updateControl())
   {
     sendControl();
+    // 新增：把包含力矩指令的消息发布出去录 bag
+    leg_command_pub_->publish(leg_command_array_msg_);
   }
 
   // Publish state

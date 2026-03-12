@@ -5,7 +5,7 @@ data/
 src/nmpc_controller/scripts/utils/casadi # Ignore casadi files
 src/nmpc_controller/scripts/generated_codes # Ignore generated codes
 output_csvs_realrobot/go2_data*
-output_csvs_sim_compare/manifoldmpc_sim
-output_csvs_sim_compare/rfmpc_sim
-output_csvs_sim_compare/nmpc_sim
+output_csvs_sim_compare/manifoldmpc*
+output_csvs_sim_compare/rfmpc*
+output_csvs_sim_compare/nmpc*
 read_db3/_matlab_custom_msgs

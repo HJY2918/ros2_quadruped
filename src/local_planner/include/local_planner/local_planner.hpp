@@ -127,6 +127,7 @@ private:
     double last_cmd_vel_msg_time_max_;
     /// Boolean for using twist input instead of a global body plan
     bool use_twist_input_;
+    bool impact_experiment_;
     /// Control mode
     LocalPlannerMode control_mode_;
     /// Velocity threshold to enter stand mode

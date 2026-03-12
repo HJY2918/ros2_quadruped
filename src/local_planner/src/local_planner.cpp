@@ -17,6 +17,7 @@ LocalPlanner::LocalPlanner(rclcpp::Node::SharedPtr nh)
     quad_utils::loadROS2Param(node, "stand_cmd_vel_threshold", stand_cmd_vel_threshold_); // 默认值 0.1
     quad_utils::loadROS2Param(node, "stand_pos_error_threshold", stand_pos_error_threshold_); // 默认值 0.05
     quad_utils::loadROS2Param(node, "use_twist_input", use_twist_input_); // 默认值 true
+    quad_utils::loadROS2Param(node, "impact_experiment", impact_experiment_); // 默认值 true
     quad_utils::loadROS2Param(node, "controller_choose", controller_choose_); 
 
     // 设置订阅者和发布者
@@ -300,6 +301,15 @@ void LocalPlanner::getReference()
 
     // Get the current body and foot positions into Eigen
     current_state_ = quad_utils::bodyStateMsgToEigen(robot_state_msg_->body);
+    if (impact_experiment_)
+    {
+        // current_state_[0] = 0.0; // x
+        // current_state_[1] = 0.0; // y
+        current_state_[3] = 0.0; // roll
+        current_state_[4] = 0.0; // pitch
+        current_state_[5] = 0.0; // yaw
+
+    }
     current_state_timestamp_ = robot_state_msg_->header.stamp;
     quad_utils::multiFootStateMsgToEigen(robot_state_msg_->feet,
                                          current_foot_positions_world_,
@@ -368,7 +378,116 @@ void LocalPlanner::getReference()
             stand_pose_ = stand_pose_ * (1 - 1 / update_rate_) +
                           current_stand_pose * 1 / update_rate_;
         }
+        // // ==========================================================
+        // // 【核心修改：键盘触发的绝对数学解析轨迹】
+        // // ==========================================================
+        // bool use_fixed_analytical_traj = true; // 设为true开启数学轨迹，false退回纯手动遥控积分
+        
+        // if (use_fixed_analytical_traj) {
+        //     // 静态变量：用于记忆轨迹的起跑点和时间
+        //     static int traj_start_index = -1;
+        //     static bool traj_started = false;
+        //     static Eigen::Vector4d trigger_pose;
 
+        //     // 1. 触发逻辑：当接收到键盘的速度指令(is_stepping为true)时，触发轨迹起步
+        //     if (is_stepping && !traj_started) {
+        //         traj_started = true;
+        //         control_mode_ = LocalPlannerMode::STEP;
+        //         traj_start_index = current_plan_index_;
+        //         trigger_pose = stand_pose_; // 锁定按下键盘瞬间的狗位置作为轨迹原点
+        //         RCLCPP_INFO(node->get_logger(), ">>> Fixed Analytical Trajectory Triggered!");
+        //     }
+
+        //     // 计算轨迹运行的时间 t_start
+        //     double t_start = 0.0;
+        //     if (traj_started) {
+        //         t_start = (current_plan_index_ - traj_start_index) * dt_;
+        //     }
+
+        //     const double T_PERIOD = 100.0;  // 走完一圈的周期 (秒)
+        //     const double RADIUS = 10.0;    // 圆形轨迹半径 (米)
+
+        //     // 2. 预测域赋值
+        //     for (int i = 0; i < N_; i++) {
+        //         double t = t_start + i * dt_; 
+
+        //         // 如果还没触发，或者在触发后的前1秒（原地踏步热身准备）
+        //         if (!traj_started || t < 1.0) {
+        //             ref_body_plan_(i, 0) = stand_pose_[0];
+        //             ref_body_plan_(i, 1) = stand_pose_[1];
+        //             ref_body_plan_(i, 5) = stand_pose_[3]; // Yaw
+                    
+        //             ref_body_plan_(i, 6) = 0.0;  // vx
+        //             ref_body_plan_(i, 7) = 0.0;  // vy
+        //             ref_body_plan_(i, 11) = 0.0; // wz
+        //         } else {
+        //            // 1秒后，开始执行严格的旋转不变圆形轨迹
+        //             double t_move = t - 1.0;
+        //             double omega = 2.0 * M_PI / T_PERIOD; // 角速度
+                    
+        //             // 1. 当前期望的绝对偏航角 = 起步瞬间的真实偏航角 + 转过的角度
+        //             double target_yaw = trigger_pose[3] + omega * t_move;
+                    
+        //             // 2. 解析位置 (对真实机头方向速度进行积分的严谨结果)
+        //             // 保证狗不管起步时面朝哪里，都能完美向前走出一个圆
+        //             ref_body_plan_(i, 0) = trigger_pose[0] + RADIUS * (sin(target_yaw) - sin(trigger_pose[3]));
+        //             ref_body_plan_(i, 1) = trigger_pose[1] - RADIUS * (cos(target_yaw) - cos(trigger_pose[3]));
+                    
+        //             // 3. 解析速度 (世界坐标系下的绝对速度投影)
+        //             ref_body_plan_(i, 6) = RADIUS * omega * cos(target_yaw);
+        //             ref_body_plan_(i, 7) = RADIUS * omega * sin(target_yaw);
+                    
+        //             // 4. 解析姿态 (机头始终朝向运动轨迹的切线方向)
+        //             ref_body_plan_(i, 5) = target_yaw;
+                    
+        //             // 5. 解析角速度 (绕 Z 轴旋转速度)
+        //             ref_body_plan_(i, 11) = omega;
+        //         }
+
+        //         // 其他维度（高度、俯仰角等）锁定默认值
+        //         ref_ground_height_(i) = 0.0;
+        //         ref_body_plan_(i, 2) = z_des_ + ref_ground_height_(i); // pz
+        //         ref_body_plan_(i, 3) = 0.0; // roll
+        //         ref_body_plan_(i, 4) = 0.0; // pitch
+        //         ref_body_plan_(i, 8) = 0.0; // vz
+        //         ref_body_plan_(i, 9) = 0.0; // wx
+        //         ref_body_plan_(i, 10) = 0.0;// wy
+        //     }
+        // } else {
+        //     // ==========================================================
+        //     // 原来的前向欧拉代码 (保留，当你把 use_fixed_analytical_traj 改为 false 时生效)
+        //     // ==========================================================
+        //     ref_body_plan_(0, 0) = stand_pose_[0];  
+        //     ref_body_plan_(0, 1) = stand_pose_[1];  
+        //     ref_body_plan_(0, 2) = z_des_ + ref_ground_height_(0);
+        //     ref_body_plan_(0, 3) = 0;
+        //     ref_body_plan_(0, 4) = 0;   
+        //     ref_body_plan_(0, 5) = stand_pose_[3];  
+        //     ref_body_plan_(0, 6) = cmd_vel_[0] * cos(current_state_[5]) - cmd_vel_[1] * sin(current_state_[5]);
+        //     ref_body_plan_(0, 7) = cmd_vel_[0] * sin(current_state_[5]) + cmd_vel_[1] * cos(current_state_[5]);
+        //     ref_body_plan_(0, 8) = cmd_vel_[2];
+        //     ref_body_plan_(0, 9) = cmd_vel_[3];
+        //     ref_body_plan_(0, 10) = cmd_vel_[4];
+        //     ref_body_plan_(0, 11) = cmd_vel_[5];
+
+        //     for (int i = 1; i < N_; i++) {
+        //         Eigen::VectorXd current_cmd_vel = cmd_vel_;
+        //         double yaw = ref_body_plan_(i - 1, 5);
+        //         current_cmd_vel[0] = cmd_vel_[0] * cos(yaw) - cmd_vel_[1] * sin(yaw);
+        //         current_cmd_vel[1] = cmd_vel_[0] * sin(yaw) + cmd_vel_[1] * cos(yaw);
+
+        //         for (int j = 0; j < 6; j++) {
+        //             if (i == 1) {
+        //                 ref_body_plan_(i, j) = ref_body_plan_(i - 1, j) + current_cmd_vel[j] * first_element_duration_;
+        //             } else {
+        //                 ref_body_plan_(i, j) = ref_body_plan_(i - 1, j) + current_cmd_vel[j] * dt_;
+        //             }
+        //             ref_body_plan_(i, j + 6) = (current_cmd_vel[j]);
+        //         }
+        //         ref_ground_height_(i) = 0.0;
+        //         ref_body_plan_(i, 2) = z_des_ + ref_ground_height_(i);
+        //     }
+        // }
 
         // 初始 body参考轨迹
         ref_body_plan_(0, 0) = stand_pose_[0];  // support_center.x();
@@ -378,10 +497,12 @@ void LocalPlanner::getReference()
         ref_body_plan_(0, 4) = 0;   // pitch
         // ref_body_plan_(0, 4) = stand_pose_[2];  // pitch
         ref_body_plan_(0, 5) = stand_pose_[3];  // yaw
-        ref_body_plan_(0, 6) = cmd_vel_[0] * cos(current_state_[5]) -
-                               cmd_vel_[1] * sin(current_state_[5]);
-        ref_body_plan_(0, 7) = cmd_vel_[0] * sin(current_state_[5]) +
-                               cmd_vel_[1] * cos(current_state_[5]);
+        // ref_body_plan_(0, 6) = cmd_vel_[0] * cos(current_state_[5]) -
+        //                        cmd_vel_[1] * sin(current_state_[5]);
+        // ref_body_plan_(0, 7) = cmd_vel_[0] * sin(current_state_[5]) +
+        //                        cmd_vel_[1] * cos(current_state_[5]);
+        ref_body_plan_(0, 6) = cmd_vel_[0];
+        ref_body_plan_(0, 7) = cmd_vel_[1];
         ref_body_plan_(0, 8) = cmd_vel_[2];
         ref_body_plan_(0, 9) = cmd_vel_[3];
         ref_body_plan_(0, 10) = cmd_vel_[4];
@@ -397,11 +518,13 @@ void LocalPlanner::getReference()
             Eigen::VectorXd current_cmd_vel = cmd_vel_;
 
             double yaw = ref_body_plan_(i - 1, 5);
-            current_cmd_vel[0] =
-                cmd_vel_[0] * cos(yaw) - cmd_vel_[1] * sin(yaw);
-            current_cmd_vel[1] =
-                cmd_vel_[0] * sin(yaw) + cmd_vel_[1] * cos(yaw);
-
+            // current_cmd_vel[0] =
+            //     cmd_vel_[0] * cos(yaw) - cmd_vel_[1] * sin(yaw);
+            // current_cmd_vel[1] =
+            //     cmd_vel_[0] * sin(yaw) + cmd_vel_[1] * cos(yaw);
+            current_cmd_vel[0] = cmd_vel_[0];
+            current_cmd_vel[1] = cmd_vel_[1];
+            
             for (int j = 0; j < 6; j++) {
                 if (i == 1) {
                     ref_body_plan_(i, j) =

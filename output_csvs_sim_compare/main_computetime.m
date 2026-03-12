@@ -3,7 +3,7 @@
 clear; clc;
 
 % ---------------- Plot Configuration (统一视觉规范) ----------------
-PlotCfg.fs = 40;                 % 建议字号，兼顾清晰度与排版
+PlotCfg.fs = 48;                 % 建议字号，兼顾清晰度与排版
 PlotCfg.lw = 4;        
 PlotCfg.fn = 'Times New Roman';
 
@@ -13,14 +13,14 @@ PlotCfg.c_base  = [0.000, 0.447, 0.741];   % RF-MPC: 科技蓝
 PlotCfg.c_limit = [1.000, 0.000, 0.000];   
 
 % ---------------- Path & Folder Config ----------------
-folders = { './manifoldmpc_sim/', './rfmpc_sim/'};
+folders = { './manifoldmpc_sim1/', './rfmpc_sim1/'};
 names   = { 'Ours', 'RF-MPC'};
 Num = numel(folders);
 
 % ---------------- Window & Threshold Config ----------------
 v_th = 0.02;           % 运动检测阈值
 K    = 1;              % 连续 K 个点超过阈值
-t_win = [3, 24];       % 截取相对时间 3s - 25s
+t_win = [0, 25];       % 截取相对时间 3s - 25s
 use_window = true;     
 
 % ---------------- Load and Preprocess ----------------
@@ -100,7 +100,7 @@ for i = 1:Num
     % 标题和坐标轴
     title(['Algorithm: ', names{i}], 'FontSize', PlotCfg.fs, 'FontWeight', 'bold');
     ylabel('Counts', 'FontSize', PlotCfg.fs);
-    ylim([0 450]);
+    ylim([0 1000]);
     if i == Num
         xlabel('Computation Time [ms]', 'FontSize', PlotCfg.fs); 
     end
@@ -115,7 +115,7 @@ linkaxes(ax, 'x');
 max_latency = max([M{1}.worst_val, M{2}.worst_val]);
 
 % 设置 X 轴范围：为了给右侧的文字和限值线留出缓冲空间
-xlim([2.5, max(4.5, max_latency * 0.6)]);
+xlim([2.0, max(4.5, max_latency * 1.0)]);
 
 % 如果你有 fmtfig 函数，这里可以保留，或者使用上面 set(gca) 已经完成的优化
 fmtfig(PlotCfg.fs, PlotCfg.lw, PlotCfg.fn);

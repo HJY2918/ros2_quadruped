@@ -1,7 +1,7 @@
 % 定义数据文件夹路径
 % data_folder = './manifoldmpc_sim/';
 % data_folder = './nmpc_sim/';
-data_folder = './rfmpc_sim/';
+data_folder = './manifoldmpc_sim2/';
 % 定义时间区间
 start_time_interval = 8;  % 设置起始时间（单位：秒）
 end_time_interval = 12;    % 设置结束时间（单位：秒）

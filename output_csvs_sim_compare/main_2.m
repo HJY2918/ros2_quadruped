@@ -1,9 +1,9 @@
 clear; clc;
-PlotCfg.fs = 20;   % 字号 (稍微调小一点防止重叠)
+PlotCfg.fs = 40;   % 字号 (稍微调小一点防止重叠)
 PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
-folders = { './manifoldmpc_sim/', './rfmpc_sim/'};
+folders = { './manifoldmpc_sim1/', './rfmpc_sim1/'};
 names   = { 'Ours', 'RF-MPC'};
 Num = numel(folders);
 
@@ -14,14 +14,14 @@ PlotCfg.c_ours = [0.850, 0.325, 0.098, 1.0];   % Ours: 砖红色 (完全不透�
 
 % 差异化线宽
 PlotCfg.lw_ref  = 5; % 底层参考线最粗
-PlotCfg.lw_base = 3.0; % 中间层略细
-PlotCfg.lw_ours = 2.5; % 顶层最细，边缘能透出下面的蓝色
+PlotCfg.lw_base = 4.0; % 中间层略细
+PlotCfg.lw_ours = 3.0; % 顶层最细，边缘能透出下面的蓝色
 
 % xlim
-PlotCfg.t_win = [0, 5];
+PlotCfg.t_win = [0, 25];
 
 
-v_th = 0.02;     
+v_th = 0.1;     
 K    = 1;        
 dt_grid = 0.002; 
 t_max_cap = inf; 
@@ -40,7 +40,7 @@ for i = 1:Num
     Ref{i} = load_reference_raw(folders{i}, t0_base); 
     S{i}   = load_method_state_grf_raw(folders{i}, t0_base); 
     
-    idx0 = find_ref_start_index(Ref{i}, v_th, K); 
+    idx0 = find_ref_start_index(Ref{i}, v_th, K)-500; 
     t0_ref = Ref{i}.t(idx0);
     
     Ref{i}.t0 = t0_ref;
@@ -77,6 +77,7 @@ for i = 1:Num
     M{i}.yaw = interp1(S{i}.t, S{i}.yaw, t_grid, 'linear', NaN);
     M{i}.vx    = interp1(S{i}.t, S{i}.vx,    t_grid, 'linear', NaN);
     M{i}.vy    = interp1(S{i}.t, S{i}.vy,    t_grid, 'linear', NaN);
+    M{i}.vz    = interp1(S{i}.t, S{i}.vz,    t_grid, 'linear', NaN);
     M{i}.wx    = interp1(S{i}.t, S{i}.wx,    t_grid, 'linear', NaN);
     M{i}.wy    = interp1(S{i}.t, S{i}.wy,    t_grid, 'linear', NaN);
     M{i}.wz    = interp1(S{i}.t, S{i}.wz,    t_grid, 'linear', NaN);
@@ -94,6 +95,7 @@ for i = 1:Num
     M{i}.yaw_d = interp1(Ref{i}.t, Ref{i}.yaw, t_grid, 'linear', NaN);
     M{i}.vx_d    = interp1(Ref{i}.t, Ref{i}.vx,    t_grid, 'linear', NaN);
     M{i}.vy_d    = interp1(Ref{i}.t, Ref{i}.vy,    t_grid, 'linear', NaN);
+    M{i}.vz_d    = interp1(Ref{i}.t, Ref{i}.vz,    t_grid, 'linear', NaN);
     M{i}.wx_d    = interp1(Ref{i}.t, Ref{i}.wx,    t_grid, 'linear', NaN);
     M{i}.wy_d    = interp1(Ref{i}.t, Ref{i}.wy,    t_grid, 'linear', NaN);
     M{i}.wz_d    = interp1(Ref{i}.t, Ref{i}.wz,    t_grid, 'linear', NaN);
@@ -108,6 +110,7 @@ RefPlot.pitch = M{1}.pitch_d;
 RefPlot.yaw   = M{1}.yaw_d;
 RefPlot.vx    = M{1}.vx_d;
 RefPlot.vy    = M{1}.vy_d;
+RefPlot.vz    = M{1}.vz_d;
 RefPlot.wx    = M{1}.wx_d;
 RefPlot.wy    = M{1}.wy_d;
 RefPlot.wz    = M{1}.wz_d;
@@ -125,16 +128,19 @@ else
 end
 
 % ---------------- Plots ----------------
-plot_compare_pose(t_plot, RefPlot, M, PlotCfg);
-plot_compare_twist(t_plot, RefPlot, M, PlotCfg);
-plot_compare_xy_dot(t_plot, RefPlot, M, PlotCfg);                 
+% plot_compare_pose(t_plot, RefPlot, M, PlotCfg);
+% plot_compare_twist(t_plot, RefPlot, M, PlotCfg);
+plot_compare_xy_pitch_dot(t_plot, RefPlot, M, PlotCfg);  
+% plot_compare_xy_pitch_dot2(t_plot, RefPlot, M, PlotCfg);                 
 plot_compare_height_roll_pitch(t_plot, RefPlot, M, PlotCfg);      
 plot_compare_grf(t_plot, M, PlotCfg);
 
 % 新增：X-Y 平面空间轨迹对比图
-plot_compare_xy_path(RefPlot, M, PlotCfg);
+% plot_compare_xy_path(RefPlot, M, PlotCfg);
+% plot_compare_normalized_error(t_plot, M, PlotCfg);
 
 % ---------------- 重新设计的绘图辅助函数 ----------------
+
 function plot_compare_xy_path(RefPlot, M, PlotCfg)
     figure;
     hold on; grid on;
@@ -212,7 +218,6 @@ function plot_compare_pose(t, RefPlot, M, PlotCfg)
     plot(t, M{2}.roll, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.roll, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    xlabel('Time [s]');
     ylabel('Roll $\phi$ [rad]', 'Interpreter', 'latex');
     legend('Interpreter','latex','Location','eastoutside');
 
@@ -222,7 +227,6 @@ function plot_compare_pose(t, RefPlot, M, PlotCfg)
     plot(t, M{2}.pitch, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.pitch, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    xlabel('Time [s]');
     ylabel('Pitch $\theta$ [rad]', 'Interpreter', 'latex');
     legend('Interpreter','latex','Location','eastoutside');
 
@@ -281,11 +285,11 @@ function plot_compare_twist(t, RefPlot, M, PlotCfg)
     apply_format(PlotCfg);
 end
 
-function plot_compare_xy_dot(t, RefPlot, M, PlotCfg)
+function plot_compare_xy_pitch_dot(t, RefPlot, M, PlotCfg)
     figure;
     
     % Subplot 1: vx
-    subplot(2,1,1); hold on; grid on;
+    subplot(3,1,1); hold on; grid on;
     % 1. 先画底层的参考轨迹 (最粗，灰色虚线)
     plot(t, RefPlot.vx, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{x}^d$');
     % 2. 再画 RF-MPC (中间层，半透明蓝)
@@ -297,13 +301,62 @@ function plot_compare_xy_dot(t, RefPlot, M, PlotCfg)
     legend('Interpreter','latex','Location','eastoutside');
 
     % Subplot 2: vy
-    subplot(2,1,2); hold on; grid on;
+    subplot(3,1,2); hold on; grid on;
     plot(t, RefPlot.vy, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{y}^d$');
     plot(t, M{2}.vy, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.vy, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
-    xlabel('Time [s]');
     ylabel('$\dot{y}$ [m/s]', 'Interpreter','latex');
+    legend('Interpreter','latex','Location','eastoutside');
+
+    % Subplot 2: wz (Yaw rate)
+    subplot(3,1,3); hold on; grid on;
+    plot(t, RefPlot.wz, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\omega_z^d$');
+    plot(t, M{2}.wz, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
+    plot(t, M{1}.wz, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    xlabel('Time [s]');
+    ylabel('$\omega_z$ [rad/s]', 'Interpreter', 'latex');
+    legend('Interpreter','latex','Location','eastoutside');
+    
+    apply_format(PlotCfg);
+end
+
+function plot_compare_xy_pitch_dot2(t, RefPlot, M, PlotCfg)
+    figure;
+    
+    % Subplot 1: vx
+    subplot(3,1,1); hold on; grid on;
+    % 1. 先画底层的参考轨迹 (最粗，灰色虚线)
+    plot(t, M{2}.vx_d, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{x}^d$');
+    plot(t, M{1}.vx_d, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', 'Ours $\dot{x}^d$');
+    % 2. 再画 RF-MPC (中间层，半透明蓝)
+    plot(t, M{2}.vx, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
+    % 3. 最后画 Ours (最顶层，亮红)
+    plot(t, M{1}.vx, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    ylabel('$\dot{x}$ [m/s]', 'Interpreter','latex');
+    legend('Interpreter','latex','Location','eastoutside');
+
+    % Subplot 2: vy
+    subplot(3,1,2); hold on; grid on;
+    plot(t, M{2}.vy_d, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{y}^d$');
+    plot(t, M{1}.vy_d, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', 'Ours $\dot{y}^d$');
+    plot(t, M{2}.vy, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
+    plot(t, M{1}.vy, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    ylabel('$\dot{y}$ [m/s]', 'Interpreter','latex');
+    legend('Interpreter','latex','Location','eastoutside');
+
+    % Subplot 2: wz (Yaw rate)
+    subplot(3,1,3); hold on; grid on;
+    plot(t, M{2}.wz_d, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\omega_z^d$');
+    plot(t, M{1}.wz_d, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', 'Ours $\omega_z^d$');
+    plot(t, M{2}.wz, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
+    plot(t, M{1}.wz, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    xlabel('Time [s]');
+    ylabel('$\omega_z$ [rad/s]', 'Interpreter', 'latex');
     legend('Interpreter','latex','Location','eastoutside');
     
     apply_format(PlotCfg);
@@ -329,7 +382,6 @@ function plot_compare_height_roll_pitch(t, RefPlot, M, PlotCfg)
     plot(t, M{1}.roll, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
     ylim([-0.4 0.4]);
-    xlabel('Time [s]');
     ylabel('Roll $\phi$ [rad]', 'Interpreter', 'latex');
     legend('Interpreter','latex','Location','eastoutside');
 
@@ -355,20 +407,20 @@ function plot_compare_grf(t, M, PlotCfg)
     
     % Subplot 1: Front Legs
     subplot(2,1,1); hold on; grid on;
-    plot(t, M{2}.grf0z, '-',  'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' FL']);
-    plot(t, M{2}.grf1z, '-.', 'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' FR']);
-    plot(t, M{1}.grf0z, '-',  'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' FL']);
-    plot(t, M{1}.grf1z, '-.', 'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' FR']);
+    plot(t, M{2}.grf0z, '-',  'Color', M{2}.color, 'LineWidth', 3, 'DisplayName', ['FL ' M{2}.name]);
+    plot(t, M{2}.grf1z, '-.', 'Color', M{2}.color, 'LineWidth', 3, 'DisplayName', ['FR ' M{2}.name]);
+    plot(t, M{1}.grf0z, '-',  'Color', M{1}.color, 'LineWidth', 3, 'DisplayName', ['FL ' M{1}.name]);
+    plot(t, M{1}.grf1z, '-.', 'Color', M{1}.color, 'LineWidth', 3, 'DisplayName', ['FR ' M{1}.name]);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
     ylabel('Front GRF [N]');
     legend('Location','eastoutside');
 
     % Subplot 2: Rear Legs
     subplot(2,1,2); hold on; grid on;
-    plot(t, M{2}.grf2z, '-',  'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' RL']);
-    plot(t, M{2}.grf3z, '-.', 'Color', M{2}.color, 'LineWidth', 1.5, 'DisplayName', [M{2}.name ' RR']);
-    plot(t, M{1}.grf2z, '-',  'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' RL']);
-    plot(t, M{1}.grf3z, '-.', 'Color', M{1}.color, 'LineWidth', 1.5, 'DisplayName', [M{1}.name ' RR']);
+    plot(t, M{2}.grf2z, '-',  'Color', M{2}.color, 'LineWidth', 3, 'DisplayName', ['RL ' M{2}.name]);
+    plot(t, M{2}.grf3z, '-.', 'Color', M{2}.color, 'LineWidth', 3, 'DisplayName', ['RR ' M{2}.name]);
+    plot(t, M{1}.grf2z, '-',  'Color', M{1}.color, 'LineWidth', 3, 'DisplayName', ['RL ' M{1}.name]);
+    plot(t, M{1}.grf3z, '-.', 'Color', M{1}.color, 'LineWidth', 3, 'DisplayName', ['RR ' M{1}.name]);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
     xlabel('Time [s]'); ylabel('Rear GRF [N]');
     legend('Location','eastoutside');

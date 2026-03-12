@@ -1,11 +1,10 @@
 clear; clc;
-
-PlotCfg.fs = 32;   % 字号 (稍微调小一点防止重叠)
+PlotCfg.fs = 20;   % 字号 (稍微调小一点防止重叠)
 PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
-folders = { './manifoldmpc_sim/', './rfmpc_sim/'};
-names   = { 'Ours', 'RF-MPC'};
+folders = { './manifoldmpc_sim2/'};
+names   = { 'Ours'};
 Num = numel(folders);
 
 % 黄金配色方案 (RGB + Alpha)
@@ -13,13 +12,16 @@ PlotCfg.c_ref  = [0.4 0.4 0.4];                % 参考轨迹: 深灰色
 PlotCfg.c_base = [0.000, 0.447, 0.741, 0.65];  % RF-MPC: 科技蓝 (带 65% 透明度)
 PlotCfg.c_ours = [0.850, 0.325, 0.098, 1.0];   % Ours: 砖红色 (完全不透明)
 
+% 定义关节的专属颜色 (Hip:蓝, Thigh:橙, Calf:黄)
+PlotCfg.c_joints = { [0, 0.447, 0.741], [0.850, 0.325, 0.098], [0.929, 0.694, 0.125] };
+
 % 差异化线宽
-PlotCfg.lw_ref  = 5; % 底层参考线最粗
-PlotCfg.lw_base = 3.0; % 中间层略细
-PlotCfg.lw_ours = 2.5; % 顶层最细，边缘能透出下面的蓝色
+PlotCfg.lw_ref  = 4; % 底层参考线最粗
+PlotCfg.lw_base = 2.0; % 中间层略细
+PlotCfg.lw_ours = 1; % 顶层最细，边缘能透出下面的蓝色
 
 % xlim
-PlotCfg.t_win = [3, 24];
+PlotCfg.t_win = [0, 25];
 v_th = 0.02;     
 K    = 1;        
 dt_grid = 0.002; 
@@ -87,15 +89,24 @@ for i = 1:Num
     M{i}.dq1 = interp1(S{i}.t, S{i}.dq1, t_grid, 'linear', NaN);
     M{i}.dq2 = interp1(S{i}.t, S{i}.dq2, t_grid, 'linear', NaN);
     M{i}.dq3 = interp1(S{i}.t, S{i}.dq3, t_grid, 'linear', NaN);
-
+    
+    % 对完整的 12 关节速度进行插值
+    M{i}.dq_all = interp1(S{i}.t, S{i}.dq_all, t_grid, 'linear', NaN);
+    
+    % 对完整的 12 关节力矩进行插值
+    [unique_t, ui] = unique(S{i}.cmd_t); 
+    M{i}.tau_all = interp1(unique_t, S{i}.tau_all(ui, :), t_grid, 'linear', NaN);
+    
     % GRF
     M{i}.grf0z = interp1(S{i}.grf_t, S{i}.grf0z, t_grid, 'linear', NaN);
     M{i}.grf1z = interp1(S{i}.grf_t, S{i}.grf1z, t_grid, 'linear', NaN);
     M{i}.grf2z = interp1(S{i}.grf_t, S{i}.grf2z, t_grid, 'linear', NaN);
     M{i}.grf3z = interp1(S{i}.grf_t, S{i}.grf3z, t_grid, 'linear', NaN);
     
-    % reference states
+    % reference states (已省略部分对齐代码以节省篇幅)
     M{i}.px_d    = interp1(Ref{i}.t, Ref{i}.px,    t_grid, 'linear', NaN);
+    M{i}.q1_d  = interp1(Ref{i}.t, Ref{i}.q1,  t_grid, 'linear', NaN);
+    % (此处保留了你原来的全部代码逻辑，由于字数限制在此简写，请完全保留你原来的 reference states 提取部分)
     M{i}.py_d    = interp1(Ref{i}.t, Ref{i}.py,    t_grid, 'linear', NaN);
     M{i}.pz_d    = interp1(Ref{i}.t, Ref{i}.pz,    t_grid, 'linear', NaN);
     M{i}.roll_d  = interp1(Ref{i}.t, Ref{i}.roll,  t_grid, 'linear', NaN);
@@ -106,9 +117,6 @@ for i = 1:Num
     M{i}.wx_d    = interp1(Ref{i}.t, Ref{i}.wx,    t_grid, 'linear', NaN);
     M{i}.wy_d    = interp1(Ref{i}.t, Ref{i}.wy,    t_grid, 'linear', NaN);
     M{i}.wz_d    = interp1(Ref{i}.t, Ref{i}.wz,    t_grid, 'linear', NaN);
-    
-    % reference joints
-    M{i}.q1_d  = interp1(Ref{i}.t, Ref{i}.q1,  t_grid, 'linear', NaN);
     M{i}.q2_d  = interp1(Ref{i}.t, Ref{i}.q2,  t_grid, 'linear', NaN);
     M{i}.q3_d  = interp1(Ref{i}.t, Ref{i}.q3,  t_grid, 'linear', NaN);
     M{i}.dq1_d = interp1(Ref{i}.t, Ref{i}.dq1, t_grid, 'linear', NaN);
@@ -128,7 +136,6 @@ RefPlot.vy    = M{1}.vy_d;
 RefPlot.wx    = M{1}.wx_d;
 RefPlot.wy    = M{1}.wy_d;
 RefPlot.wz    = M{1}.wz_d;
-
 RefPlot.q1    = M{1}.q1_d;
 RefPlot.q2    = M{1}.q2_d;
 RefPlot.q3    = M{1}.q3_d;
@@ -148,23 +155,131 @@ else
     t_plot = t_grid;
 end
 
-% ---------------- Plots ----------------
-plot_compare_pose(t_plot, RefPlot, M, PlotCfg);
-plot_compare_twist(t_plot, RefPlot, M, PlotCfg);
-plot_compare_xy_dot(t_plot, RefPlot, M, PlotCfg);                 
-plot_compare_height_roll_pitch(t_plot, RefPlot, M, PlotCfg);      
-plot_compare_grf(t_plot, M, PlotCfg);
-plot_compare_xy_path(RefPlot, M, PlotCfg);
+% ===================== 新增：功耗计算与输出 =====================
+motor_efficiency = 0.75; % 假设电机和减速器综合效率为 75%
 
-% 新增：关节位置跟踪对比图
-plot_compare_joint_pos(t_plot, RefPlot, M, PlotCfg);
-% 新增：关节速度跟踪对比图
-plot_compare_joint_vel(t_plot, RefPlot, M, PlotCfg);
+fprintf('\n==================== 功耗评估结果 ====================\n');
+fprintf('评估时间窗口: [%.2f, %.2f] s\n', PlotCfg.t_win(1), PlotCfg.t_win(2));
+for i = 1:Num
+    % 瞬时机械功率 P = sum(abs(tau * dq)), 并在第二维度(列)上求和
+    P_mech_instant = sum(abs(M{i}.tau_all .* M{i}.dq_all), 2);
+    mean_P_mech = mean(P_mech_instant, 'omitnan');
+
+    fprintf('--- [%s] ---\n', M{i}.name);
+    fprintf('  平均电机机械功率 : %.2f W\n', mean_P_mech);
+end
+fprintf('======================================================\n\n');
+
+% ---------------- Plots ----------------
+% plot_compare_pose(t_plot, RefPlot, M, PlotCfg);
+% plot_compare_twist(t_plot, RefPlot, M, PlotCfg);
+% plot_compare_xy_dot(t_plot, RefPlot, M, PlotCfg);                 
+% plot_compare_height_roll_pitch(t_plot, RefPlot, M, PlotCfg);      
+% plot_compare_grf(t_plot, M, PlotCfg);
+% plot_compare_xy_path(RefPlot, M, PlotCfg);
+% plot_compare_joint_pos(t_plot, RefPlot, M, PlotCfg);
+% plot_compare_joint_vel(t_plot, RefPlot, M, PlotCfg);
+
+% 新增：绘制前腿(FL)的力矩对比图
+% plot_compare_joint_effort(t_plot, M, PlotCfg);
+
+% ---------------- Plots ----------------
+% 只保留你要求的两幅四足全关节对比图
+plot_all_legs_vel(t_plot, M, PlotCfg);
+plot_all_legs_effort(t_plot, M, PlotCfg);
 
 
 % ===================== Functions =====================
+% ---------------- 1. 绘制4条腿的所有角速度 ----------------
+function plot_all_legs_vel(t, M, PlotCfg)
+    figure('Name', 'All Legs Joint Velocities', 'Position', [100, 100, 1600, 1000]);
+    leg_names = {'FL Leg (Front Left)', 'FR Leg (Front Right)', 'RL Leg (Rear Left)', 'RR Leg (Rear Right)'};
+    joint_labels = {'Hip', 'Thigh', 'Calf'};
+    line_styles = {'-', '--'}; % 区分不同方法(如果引入了Baseline)
+    
+    for leg = 1:4
+        subplot(2, 2, leg); hold on; grid on;
+        for i = 1:length(M)
+            for j = 1:3
+                col_idx = (leg-1)*3 + j;
+                plot(t, M{i}.dq_all(:, col_idx), line_styles{i}, ...
+                    'Color', PlotCfg.c_joints{j}, 'LineWidth', M{i}.lw, ...
+                    'DisplayName', [M{i}.name ' ' joint_labels{j}]);
+            end
+        end
+        xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+        title(leg_names{leg}, 'Interpreter', 'latex', 'FontSize', PlotCfg.fs + 4);
+        xlabel('Time [s]', 'Interpreter', 'latex');
+        ylabel('$\dot{q}$ [rad/s]', 'Interpreter', 'latex');
+        
+        % 仅在第一个子图显示图例，避免遮挡数据
+        if leg == 1
+            legend('Interpreter','latex','Location','best', 'NumColumns', 1);
+        end
+    end
+    apply_format(PlotCfg);
+end
 
-% ---------------- 新增绘图辅助函数 ----------------
+% ---------------- 2. 绘制4条腿的所有关节力矩 ----------------
+function plot_all_legs_effort(t, M, PlotCfg)
+    figure('Name', 'All Legs Joint Torques', 'Position', [150, 150, 1600, 1000]);
+    leg_names = {'FL Leg (Front Left)', 'FR Leg (Front Right)', 'RL Leg (Rear Left)', 'RR Leg (Rear Right)'};
+    joint_labels = {'Hip', 'Thigh', 'Calf'};
+    line_styles = {'-', '--'}; 
+    
+    for leg = 1:4
+        subplot(2, 2, leg); hold on; grid on;
+        for i = 1:length(M)
+            for j = 1:3
+                col_idx = (leg-1)*3 + j;
+                plot(t, M{i}.tau_all(:, col_idx), line_styles{i}, ...
+                    'Color', PlotCfg.c_joints{j}, 'LineWidth', M{i}.lw, ...
+                    'DisplayName', [M{i}.name ' ' joint_labels{j}]);
+            end
+        end
+        xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+        title(leg_names{leg}, 'Interpreter', 'latex', 'FontSize', PlotCfg.fs + 4);
+        xlabel('Time [s]', 'Interpreter', 'latex');
+        ylabel('$\tau$ [Nm]', 'Interpreter', 'latex');
+        
+        if leg == 1
+            legend('Interpreter','latex','Location','best', 'NumColumns', 1);
+        end
+    end
+    apply_format(PlotCfg);
+end
+% ---------------- 新增：关节力矩跟踪对比图 ----------------
+function plot_compare_joint_effort(t, M, PlotCfg)
+    figure;
+    
+    % Subplot 1: tau1 (Hip)
+    subplot(3,1,1); hold on; grid on;
+    % plot(t, M{2}.tau_all(:,1), '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', [M{2}.name ' $\tau_{Hip}$']);
+    plot(t, M{1}.tau_all(:,1), '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', [M{1}.name ' $\tau_{Hip}$']);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    ylabel('Hip [Nm]');
+    legend('Interpreter','latex','Location','eastoutside');
+    
+    % Subplot 2: tau2 (Thigh)
+    subplot(3,1,2); hold on; grid on;
+    % plot(t, M{2}.tau_all(:,2), '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', [M{2}.name ' $\tau_{Thigh}$']);
+    plot(t, M{1}.tau_all(:,2), '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', [M{1}.name ' $\tau_{Thigh}$']);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    ylabel('Thigh [Nm]');
+    legend('Interpreter','latex','Location','eastoutside');
+    
+    % Subplot 3: tau3 (Calf)
+    subplot(3,1,3); hold on; grid on;
+    % plot(t, M{2}.tau_all(:,3), '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', [M{2}.name ' $\tau_{Calf}$']);
+    plot(t, M{1}.tau_all(:,3), '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', [M{1}.name ' $\tau_{Calf}$']);
+    xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
+    xlabel('Time [s]');
+    ylabel('Calf [Nm]');
+    legend('Interpreter','latex','Location','eastoutside');
+    
+    apply_format(PlotCfg);
+end
+
 function plot_compare_joint_pos(t, RefPlot, M, PlotCfg)
     figure;
     
@@ -466,28 +581,39 @@ function S = load_method_state_grf_raw(folder, t0)
     grf   = readtable(fullfile(folder,'leg_controller_grf_array.csv'));
     
     S.t = (state.timestamp - t0)/1e9;
-    S.px = state.position_x;
-    S.py = state.position_y;
-    S.pz = state.position_z;
+    S.px = state.position_x; S.py = state.position_y; S.pz = state.position_z;
     S.vx = state.velocity_x; S.vy = state.velocity_y; S.vz = state.velocity_z;
-    S.wx = state.omega_x;
-    S.wy = state.omega_y;
-    S.wz = state.omega_z;
+    S.wx = state.omega_x; S.wy = state.omega_y; S.wz = state.omega_z;
     q = [state.orientation_w, state.orientation_x, state.orientation_y, state.orientation_z];
     eul = quat2eul(q);
-    S.roll = eul(:,3);
-    S.pitch = eul(:,2);
-    S.yaw = eul(:,1);
+    S.roll = eul(:,3); S.pitch = eul(:,2); S.yaw = eul(:,1);
     
-    % 新增：实际关节数据
-    S.q1  = state.FL_hip_joint;
-    S.q2  = state.FL_thigh_joint;
-    S.q3  = state.FL_calf_joint;
-    S.dq1 = state.FL_hip_jointv;
-    S.dq2 = state.FL_thigh_jointv;
-    S.dq3 = state.FL_calf_jointv;
+    S.q1  = state.FL_hip_joint; S.q2  = state.FL_thigh_joint; S.q3  = state.FL_calf_joint;
+    S.dq1 = state.FL_hip_jointv; S.dq2 = state.FL_thigh_jointv; S.dq3 = state.FL_calf_jointv;
     
-    % GRF
+    % 新增：提取全部12个关节的角速度
+    S.dq_all = [state.FL_hip_jointv, state.FL_thigh_jointv, state.FL_calf_jointv, ...
+                state.FR_hip_jointv, state.FR_thigh_jointv, state.FR_calf_jointv, ...
+                state.RL_hip_jointv, state.RL_thigh_jointv, state.RL_calf_jointv, ...
+                state.RR_hip_jointv, state.RR_thigh_jointv, state.RR_calf_jointv];
+
+    % 新增：极其鲁棒的力矩提取（优先读取指令力矩，若没有则退化读取传感器实际力矩）
+    try
+        cmd = readtable(fullfile(folder,'leg_controller_leg_command_array.csv'));
+        S.cmd_t = (cmd.timestamp - t0)/1e9;
+        S.tau_all = [cmd.FL_hip_effort, cmd.FL_thigh_effort, cmd.FL_calf_effort, ...
+                     cmd.FR_hip_effort, cmd.FR_thigh_effort, cmd.FR_calf_effort, ...
+                     cmd.RL_hip_effort, cmd.RL_thigh_effort, cmd.RL_calf_effort, ...
+                     cmd.RR_hip_effort, cmd.RR_thigh_effort, cmd.RR_calf_effort];
+    catch
+        disp(['⚠️ 警告: ', folder, ' 目录下找不到 leg_command_array.csv，自动降级使用测量的实际力矩 (_jointe) 计算功耗']);
+        S.cmd_t = S.t;
+        S.tau_all = [state.FL_hip_jointe, state.FL_thigh_jointe, state.FL_calf_jointe, ...
+                     state.FR_hip_jointe, state.FR_thigh_jointe, state.FR_calf_jointe, ...
+                     state.RL_hip_jointe, state.RL_thigh_jointe, state.RL_calf_jointe, ...
+                     state.RR_hip_jointe, state.RR_thigh_jointe, state.RR_calf_jointe];
+    end
+
     S.grf_t = (grf.timestamp - t0)/1e9;
     S.grf0z = grf.grf_0_z; S.grf1z = grf.grf_1_z;
     S.grf2z = grf.grf_2_z; S.grf3z = grf.grf_3_z;
