@@ -154,7 +154,7 @@ ros2 run keyboard_input keyboard_input
 
 ```
 
-> **💡 安全提示**：在任何状态下，按下键盘 `1` 键，机器人将立即切入阻尼模式（紧急停止趴下）。
+> **💡 安全提示**：在任何状态下，按下键盘 `1` 键，机器人将立即切入阻尼模式（紧急停止趴下），按下键盘 `2`键，机器人将立即切入站立模式。
 
 ### 步骤 3：启动高层规划与控制
 
@@ -183,14 +183,13 @@ ros2 launch rviz_interface rvizview.launch.py
 
 ### 1. 录制 ROS 2 Bag 数据
 
-记录关键的动力学和状态话题：
+记录全部的动力学和状态话题：
 
 ```bash
-ros2 bag record -o ./data/go2_data /leg_controller/grf_array /leg_controller/robot_state_topic /leg_controller/trajectry_robot_state
-
+ros2 bag record -a -o ./data/go2_data
 ```
 
-*(或使用 `ros2 bag record -a` 记录全量数据)*
+*(或使用 `ros2 bag record -o ./data/go2_data /leg_controller/grf_array /leg_controller/robot_state_topic /leg_controller/trajectry_robot_state` 记录关键数据)*
 
 **回放数据及 RViz 可视化：**
 
