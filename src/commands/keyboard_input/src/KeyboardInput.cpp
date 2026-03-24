@@ -82,13 +82,12 @@ void KeyboardInput::timer_callback() {
         saw_key = true;
 
         switch (key) {
-            // 【新增】：全局最高优先级，一键切入阻尼模式
-            case '1':
+            case '3':
                 current_mode_ = ControlMode::MANUAL; // 强制打断并退出自动模式
                 inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
                 dir_lx = dir_ly = dir_rx = dir_ry = 0;
-                inputs_.command = 1;
-                RCLCPP_WARN(get_logger(), ">>> EMERGENCY DAMPING MODE (1) TRIGGERED!");
+                inputs_.command = 3;
+                RCLCPP_INFO(get_logger(), ">>> Switching to MANUAL (Gait) mode!");
                 break;
 
             case '4': 
@@ -111,7 +110,15 @@ void KeyboardInput::timer_callback() {
 
             // 如果是手动模式，处理 WASD/IJKL 及其他数字键
             default:
-                if (current_mode_ == ControlMode::MANUAL) {
+                // 其他数字键命令 (2:Stand/Down, 3:Gait 等) 放到外部，在任意模式下均生效
+                if (key >= '1' && key <= '9') {
+                    current_mode_ = ControlMode::INVALID; // 强制打断并退出自动模式
+                    inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
+                    dir_lx = dir_ly = dir_rx = dir_ry = 0;
+                    inputs_.command = key - '0';
+                    RCLCPP_INFO(get_logger(), ">>> Command %c triggered, switching to INVALID control mode.", key);
+                }
+                else if (current_mode_ == ControlMode::MANUAL) {
                     // 左摇杆 (平移)
                     if (key == 'w' || key == 'W') dir_ly = +1;
                     else if (key == 's' || key == 'S') dir_ly = -1;
@@ -122,10 +129,6 @@ void KeyboardInput::timer_callback() {
                     else if (key == 'k' || key == 'K') dir_ry = -1;
                     else if (key == 'l' || key == 'L') dir_rx = +1;
                     else if (key == 'j' || key == 'J') dir_rx = -1;
-                    // 其他数字键命令 (2:Stand/Down, 3:Gait 等)
-                    else if (key >= '2' && key <= '9') {
-                        inputs_.command = key - '0';
-                    }
                 }
                 break;
         }
@@ -300,7 +303,7 @@ void KeyboardInput::timer_callback() {
             current_mode_ = ControlMode::MANUAL;
             RCLCPP_INFO(get_logger(), ">>> BENCHMARK: FINISHED! Returning to MANUAL.");
         }
-    } else
+    } else if (current_mode_ == ControlMode::MANUAL)
     {
         // --- 手动模式：执行原有的平滑累加逻辑 ---
         // 记录最近一次看到方向键的时间（有任何方向键才刷新）
@@ -335,6 +338,10 @@ void KeyboardInput::timer_callback() {
             inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
         }
 
+    } else{
+        // 其他模式：保持指令不变，或根据需要设置特定指令
+        dir_lx = dir_ly = dir_rx = dir_ry = 0;
+        inputs_.lx = inputs_.ly = inputs_.rx = inputs_.ry = 0.0f;
     }
 
     

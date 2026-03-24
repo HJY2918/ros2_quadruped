@@ -13,7 +13,7 @@ local_planner: #包名
     stand_pos_error_threshold: 0.05 # 0.05
     use_twist_input: true # true
     impact_experiment: false # 修改为true来做impact实验
-    controller_choose: 1
+    controller_choose: 1 # 只有0，1，5可用，其他不要使用
     # 0:nmpc, 1: ManifoldMPC_qpSWIFT, 2: ManifoldMPCOSQP 3:balancecontroller_osqp 4:balancecontroller_qp
     # 5:RFMPC # 6:CMPC
 

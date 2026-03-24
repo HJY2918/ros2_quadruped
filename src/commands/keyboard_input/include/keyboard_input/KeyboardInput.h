@@ -11,8 +11,8 @@ public:
 
 private:
     // -----------------自动发布控制指令-----------------
-    enum class ControlMode { MANUAL, AUTO_BENCHMARK };
-    ControlMode current_mode_{ControlMode::MANUAL};
+    enum class ControlMode { INVALID, MANUAL, AUTO_BENCHMARK };
+    ControlMode current_mode_{ControlMode::INVALID};
     rclcpp::Time auto_start_time_;
     void run_auto_sequence(); // 新增：自动序列逻辑
     // -----------------------------------------------

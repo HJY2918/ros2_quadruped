@@ -106,6 +106,9 @@ void LegController::controlModeCallback(const quad_msgs::msg::Inputs::SharedPtr 
   } else if (control_mode_ == ControlMode::FIXSTAND && control_inputs_.command == 3) // 步态
   {
     control_mode_ = ControlMode::READY; // FIXSTAND状态，输入3，进入READY状态
+  } else if (control_mode_ == ControlMode::READY && control_inputs_.command == 2)
+  {
+    control_mode_ = ControlMode::FIXSTAND; // READY状态，输入2，回到FIXSTAND状态
   }
   // 其他不做任何改变
 }
