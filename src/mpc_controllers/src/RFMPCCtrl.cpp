@@ -551,6 +551,12 @@ void RFMPCCtrl::eta_co_w() {
 
     Eigen::Matrix3d Cx = Rop.transpose() * math::skew(sum_fop);
 
+    // ================== 核心物理陷阱修复（和官方不同！！） ==================
+    // 在 LTI-MPC 行走中，必须假设足端相对 CoM 的位置保持不变。
+    // 如果不清零 Cx，CoM 的前移会产生极大的虚假力矩，导致瞬间发散！
+    Cx.setZero();
+    // ====================================================
+
     Eigen::Matrix3d Ceta = math::kron(I3, (Rop.transpose() * Mop).transpose()) * kronN_ - temp_J_w * math::skew(wop);
     Eigen::Matrix3d Cw = temp_J_w;
     Eigen::MatrixXd Cu(3,12);
