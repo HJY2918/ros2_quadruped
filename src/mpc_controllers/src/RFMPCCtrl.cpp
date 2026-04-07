@@ -120,10 +120,10 @@ bool RFMPCCtrl::computeLegPlan(
     update_grf_ref2(initial_state, ref_traj, contact_schedule, foot_positions_body);
 
     // -----------更新求解器---------------
-    // r1_ = foot_positions_body.block<1, 3>(0, 0).transpose();
-    // r2_ = foot_positions_body.block<1, 3>(0, 3).transpose();
-    // r3_ = foot_positions_body.block<1, 3>(0, 6).transpose();
-    // r4_ = foot_positions_body.block<1, 3>(0, 9).transpose();
+    r1_ = foot_positions_body.block<1, 3>(0, 0).transpose();
+    r2_ = foot_positions_body.block<1, 3>(0, 3).transpose();
+    r3_ = foot_positions_body.block<1, 3>(0, 6).transpose();
+    r4_ = foot_positions_body.block<1, 3>(0, 9).transpose();
 
     // 提取位置向量 (索引 0–2)
     xop = initial_state.segment<3>(0);
@@ -134,12 +134,6 @@ bool RFMPCCtrl::computeLegPlan(
     vop = initial_state.segment<3>(6);
     // 提取角速度向量 (索引 9–11)
     wop = initial_state.segment<3>(9); // IMU读取的为局部坐标系下的角速度
-
-    // 必须使用世界坐标系下的力臂： r_world = foot_pos_world - com_pos_world
-    r1_ = foot_positions_world.block<1, 3>(0, 0).transpose() - xop;
-    r2_ = foot_positions_world.block<1, 3>(0, 3).transpose() - xop;
-    r3_ = foot_positions_world.block<1, 3>(0, 6).transpose() - xop;
-    r4_ = foot_positions_world.block<1, 3>(0, 9).transpose() - xop;
 
     // 求解
     bool success = this->computePlan(initial_state, ref_traj, contact_schedule,
@@ -176,6 +170,10 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     qp_int m_eq = Aeq_.rows(); // 等式约束的数量
     qp_int m_ineq = Aineq_.rows(); // 不等式约束的数量
 
+    for (int i = 0; i < n; ++i) {
+        H(i, i) += 1e-6; // 必须添加极小的正则化，防止 qpSWIFT KKT 矩阵分解崩溃
+    }
+
     // 设置 QP 问题
     QP *myQP;
 
@@ -191,32 +189,31 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
 	*
 	******************************************/
 
-    // qp_int ExitCode = QP_SOLVE(myQP);
-    QP_SOLVE(myQP);
-
-
-
-    F_ = F_prev_ + get_control_var_from_QPSolver(myQP->x, 0);
-    // update state_traj and control_traj
-    for (int ihor = 0; ihor < N_ - 1; ihor++) {
-        if (ihor == 0)
-        {
-            control_traj.row(ihor) = F_.transpose();
-        } else
-        {
-            // control_traj.row(ihor) = grf_ref.row(ihor) + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
-            control_traj.row(ihor) = F_prev_.transpose() + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
+    qp_int ExitCode = QP_SOLVE(myQP);
+    if (ExitCode == QP_OPTIMAL || ExitCode == QP_MAXIT) {
+        F_ = F_prev_ + get_control_var_from_QPSolver(myQP->x, 0);
+        // update state_traj and control_traj
+        state_traj.row(0) = initial_state.transpose();
+        for (int ihor = 0; ihor < N_ - 1; ihor++) { // 修复：必须是 N_ - 1，否则最后一次迭代时 ihor+1 会引发致命越界！
+            if (ihor == 0) {
+                control_traj.row(ihor) = F_.transpose();
+            } else {
+                control_traj.row(ihor) = F_prev_.transpose() + get_control_var_from_QPSolver(myQP->x, ihor).transpose();
+            }
+            state_traj.block<1, 3>(ihor + 1, 0) = get_state_pos_from_QPSolver(myQP->x, ihor).transpose();
+            state_traj.block<1, 3>(ihor + 1, 6) = get_state_vel_from_QPSolver(myQP->x, ihor).transpose();
+            Vec3<double> delta_theta = get_state_ori_from_QPSolver(myQP->x, ihor);
+            RotMat<double> Rot = Rop * math::Exp(delta_theta);
+            state_traj.block<1, 3>(ihor + 1, 3) = math::rotMatToRPY(Rot).transpose(); // orientation
+            state_traj.block<1, 3>(ihor + 1, 9) = get_state_angvel_from_QPSolver(myQP->x, ihor).transpose();
         }
-        // state_traj.row(ihor + 1) = get_state_var_from_QPSolver(myQP->x, ihor).transpose();
-        state_traj.block<1, 3>(ihor + 1, 0) = get_state_pos_from_QPSolver(myQP->x, ihor).transpose();
-        state_traj.block<1, 3>(ihor + 1, 6) = get_state_vel_from_QPSolver(myQP->x, ihor).transpose();
-        Vec3<double> delta_theta = get_state_ori_from_QPSolver(myQP->x, ihor);
-        RotMat<double> Rot = Rop * math::Exp(delta_theta);
-        Vec3<double> rpy_qp = math::rotMatToRPY(Rot);
-        state_traj.block<1, 3>(ihor + 1, 3) = rpy_qp.transpose(); // orientation
-        state_traj.block<1, 3>(ihor + 1, 9) = get_state_angvel_from_QPSolver(myQP->x, ihor).transpose();
+        F_prev_ = F_; // 保存上一次真实的受力 F
+    } else {
+        RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 500, "qpSWIFT failed! Using fallback control.");
+        for (int ihor = 0; ihor < N_ - 1; ihor++) {
+            control_traj.row(ihor) = grf_ref.row(ihor);
+        }
     }
-    F_prev_ = F_; // 保存上一次的F
 
 	QP_CLEANUP_dense(myQP);
 
@@ -286,8 +283,10 @@ void RFMPCCtrl::update_grf_ref2(const Eigen::VectorXd &initial_state, const Eige
         }
         F_balance_prev_ = F_balance;
         grf_ref.row(j) = F_balance.transpose();
+        QP_CLEANUP_dense(balanceQP);
+        balanceQP = nullptr;
     }
-    QP_CLEANUP_dense(balanceQP);
+    
     double contact_count;
     double grf_ref_z_;
     for (int i = 3; i < N_; i++) {
@@ -506,15 +505,6 @@ void RFMPCCtrl::get_ABD_eta() {
          CE_c,
          Cw_c;
 
-    // 调试，输出Ad_, Bd_, d_
-    // std::stringstream Ass,Bss,dss;
-    // Ass << Ad_;
-    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Ad_: \n%s", Ass.str().c_str());
-    // Bss << Bd_;
-    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Bd_: \n%s", Bss.str().c_str());
-    // dss << d_;
-    // RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "d_: \n%s", dss.str().c_str());
-    // std::exit(0);
 }
 
 void RFMPCCtrl::eta_co_xv() {
@@ -537,7 +527,8 @@ void RFMPCCtrl::eta_co_R() {
     Eigen::Matrix<double, 9, 3> C_eta = math::kron(I3, Rop * math::skew(wop)) * kronN_ + math::kron(I3, Rop) * kron_skew(wop);
     Eigen::Matrix<double, 9, 3> C_w = math::kron(I3, Rop) * kronN_;
     Eigen::Matrix<double, 3, 3> RWW = Rop * math::skew(wop);
-    Eigen::Matrix<double, 9, 1> C_c = Eigen::Map<const Eigen::VectorXd>(RWW.data(), RWW.size()) - math::kron(I3, Rop) * kronN_ * wop;
+    Eigen::Matrix<double, 9, 1> vecRWW = Eigen::Map<const Eigen::Matrix<double, 9, 1>>(RWW.data());
+    Eigen::Matrix<double, 9, 1> C_c = vecRWW - math::kron(I3, Rop) * kronN_ * wop;
 
     
     CE_eta = I3 + invkronN_ * dt_ * math::kron(I3, Rop.transpose()) * C_eta; 
@@ -568,11 +559,6 @@ void RFMPCCtrl::eta_co_w() {
     Eigen::Vector3d Cc = -math::skew(wop) * Ib_ * wop + Rop.transpose() * Mop - temp_J_w * wop - Cx * xop;
 
     Eigen::Matrix3d inv_Ib_ = Ib_.inverse();
-    // std::stringstream Ib, invIb;
-    // Ib << Ib_;
-    // RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "Ib_: \n%s", Ib.str().c_str());
-    // invIb << inv_Ib_;
-    // RCLCPP_INFO(rclcpp::get_logger("RFMPCCtrl"), "inv_Ib_: \n%s", invIb.str().c_str());
 
     Cw_x =  dt_ * (inv_Ib_ * Cx);
     Cw_eta = dt_ * (inv_Ib_ * Ceta);
