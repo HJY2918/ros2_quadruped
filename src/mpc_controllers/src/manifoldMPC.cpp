@@ -382,8 +382,9 @@ void ManifoldMPC::update_grf_ref2(const Eigen::VectorXd &initial_state, const Ei
         // F_ss << F_.transpose();
         // RCLCPP_INFO(node_->get_logger(), "F_: %s", F_ss.str().c_str());
         grf_ref.row(j) = F_.transpose();
+        QP_CLEANUP_dense(balanceQP);
+        balanceQP = nullptr;
     }
-    QP_CLEANUP_dense(balanceQP);
     double contact_count;
     double grf_ref_z_;
     for (int i = 3; i < N_; i++) {

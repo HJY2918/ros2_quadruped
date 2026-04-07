@@ -131,24 +131,24 @@ bool ConvexMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     x_next.segment<3>(6) = initial_state.segment<3>(9);
     x_next.segment<3>(9) = initial_state.segment<3>(6);
     x_next[12] = -9.81;
+
     for (int i = 0; i < N_ - 1; ++i) {
-      x_next = Ad_ * x_next + Bd_ * F_;
+      VecM<double, 12> current_F;
+      for (int j = 0; j < 12; ++j) {
+        current_F[j] = x[12 * i + j];
+      }
+      x_next = Ad_ * x_next + Bd_ * current_F;
       // 期望rpy = 0
       state_traj.block(i + 1, 0, 1, 3) = x_next.segment<3>(3).transpose(); // xyz
       state_traj.block(i + 1, 3, 1, 3) = x_next.segment<3>(0).transpose(); // rpy
       state_traj.block(i + 1, 6, 1, 3) = x_next.segment<3>(9).transpose(); // 线速度
       state_traj.block(i + 1, 9, 1, 3) = x_next.segment<3>(6).transpose(); // 角速度
-      control_traj.block(i, 0, 1, 12) = F_.transpose(); // 为什么第一个力不正确？？
-      for (int j = 0; j < 12; ++j) {
-        F_[j] = x[12 * (i+1) + j]; 
-      }
-    //   // control_traj.block(i, 0, 1, 12) = F_.transpose();
-    //   // 输出F_
-    //   row_str = "F[" + std::to_string(i+1) + "]: ";
-    //   for (int j = 0; j < 12; ++j) {
-    //       row_str += std::to_string(F_[j]) + " ";
-    //   }
-    //   RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "%s", row_str.c_str());
+      control_traj.block(i, 0, 1, 12) = current_F.transpose(); 
+    }
+
+    // 将 QP 规划的本周期第一步控制力更新到 F_，用于下一次计算预估力
+    for (int j = 0; j < 12; ++j) {
+        F_[j] = x[j];
     }
 
     // // 逐行输出ref_traj
@@ -248,7 +248,7 @@ bool ConvexMPC::calF(const Eigen::VectorXd &initial_state, const Eigen::MatrixXd
         fT_qpoases.setZero();
 
         H_qpoases = 2*(Bqp_.transpose()*Q_*Bqp_ + R_);
-        fT_qpoases = 2*(Aqp_*initial_state_vec - X_ref).transpose()*Q_*Bqp_;
+        fT_qpoases = 2 * Bqp_.transpose() * Q_ * (Aqp_ * initial_state_vec - X_ref);
         // std::stringstream Aqpss,Bqpss;
         // Aqpss << Aqp_;
         // Bqpss << Bqp_;
@@ -353,12 +353,7 @@ void ConvexMPC::Continuous2Discrete()
 
 void ConvexMPC::calAqpBqp()
 {
-  if (N_ > 19)
-  {
-    throw std::runtime_error("horizon is too long!");
-  }
-
-  Eigen::Matrix<double,13, 13> powerMats[20];
+  std::vector<Eigen::Matrix<double, 13, 13>> powerMats(N_ + 1);
   powerMats[0].setIdentity();
   for (int i = 1; i < N_ + 1; i++)
   {
@@ -387,61 +382,48 @@ void ConvexMPC::calAqpBqp()
 
 void ConvexMPC::calConstraints(const std::vector<std::vector<bool>> &contact_schedule)
 {
-  int contactLegNum = 0;
-  for (int i(0); i < 4; ++i)
+  int totalContactLegNum = 0;
+  for (int i = 0; i < N_; ++i)
   {
-    if (contact_schedule[0][i] == 1)
+    for (int j = 0; j < 4; ++j)
     {
-      contactLegNum += 1;
-    }
-  }
-//   RCLCPP_INFO(rclcpp::get_logger("mpc_controllers"), "contactLegNum: %d", contactLegNum);
-
-  // 触地足摩擦约束， 每个触地足有5个约束， 12为接触力的维度
-  Eigen::MatrixXd CE, CI; // QP约束矩阵
-  Eigen::VectorXd ce0, ci0; // QP约束向量
-  CI.resize(5 * contactLegNum, 12);
-  ci0.resize(5 * contactLegNum);
-  // 非接触足支撑约束 [fx fy fz] = 0， 每个非接触足有3个约束
-  CE.resize(3 * (4 - contactLegNum), 12);
-  ce0.resize(3 * (4 - contactLegNum));
-
-  CI.setZero();
-  ci0.setZero();  // 右边的0向量
-  CE.setZero();
-  ce0.setZero();  // 右边的0向量
-
-  int ceID = 0;
-  int ciID = 0;
-  for (int i(0); i < 4; ++i)
-  {
-    if (contact_schedule[0][i] == 1)
-    {  // 接触足,不等式约束
-      CI.block(5 * ciID, 3 * i, 5, 3) = friction_mat_;
-      ++ciID;
-    }
-    else
-    {  // 非接触足，等式约束
-      CE.block(3 * ceID, 3 * i, 3, 3) = I3;
-      ++ceID;
+      if (contact_schedule[i][j])
+      {
+        totalContactLegNum += 1;
+      }
     }
   }
 
-  CI_.resize(5 * contactLegNum* N_, 12 * N_);  // 维数应该为 p x n
+  int totalNonContactLegNum = 4 * N_ - totalContactLegNum;
+
+  CI_.resize(5 * totalContactLegNum, 12 * N_);
   CI_.setZero();
-  ci0_.resize(5 * contactLegNum * N_);
+  ci0_.resize(5 * totalContactLegNum);
   ci0_.setZero();
-  CE_.resize(3 * (4 - contactLegNum)* N_, 12 * N_); // 维数应该为 m x n
+
+  CE_.resize(3 * totalNonContactLegNum, 12 * N_);
   CE_.setZero();
-  ce0_.resize(3 * (4 - contactLegNum) * N_);
+  ce0_.resize(3 * totalNonContactLegNum);
   ce0_.setZero();
+
+  int ceRow = 0;
+  int ciRow = 0;
 
   for (int i = 0; i < N_; ++i)
   {
-    CI_.block(5 * contactLegNum * i, 12 * i, 5 * contactLegNum, 12) = CI;
-    ci0_.block(5 * contactLegNum * i, 0, 5 * contactLegNum, 1) = ci0;
-    CE_.block(3 * (4 - contactLegNum) * i, 12 * i, 3 * (4 - contactLegNum), 12) = CE;
-    ce0_.block(3 * (4 - contactLegNum) * i, 0, 3 * (4 - contactLegNum), 1) = ce0;
+    for (int j = 0; j < 4; ++j)
+    {
+      if (contact_schedule[i][j])
+      {
+        CI_.block(ciRow, 12 * i + 3 * j, 5, 3) = friction_mat_;
+        ciRow += 5;
+      }
+      else
+      {
+        CE_.block(ceRow, 12 * i + 3 * j, 3, 3) = I3;
+        ceRow += 3;
+      }
+    }
   }
 }
 
@@ -475,6 +457,7 @@ void ConvexMPC::solveQP()
     {
       G[i][j] = H_qpoases(i, j);
     }
+    G[i][i] += 1e-6; // 添加极小的正定正则化，防止求解器因秩亏报错
   }
   // Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(H_qpoases);
   // std::cout << "Eigenvalues of H_qpoases:\n" << es.eigenvalues() << std::endl;
