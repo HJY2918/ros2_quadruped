@@ -215,12 +215,18 @@ if __name__ == "__main__":
     # output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push_0d8'
     # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim_push_1d2/manifoldmpc_sim_push_1d2_0.db3'
     # output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push_1d2'
-    db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim_push_1d4/manifoldmpc_sim_push_1d4_0.db3'
-    output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push_1d4'
+    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim_push_1d4/manifoldmpc_sim_push_1d4_0.db3'
+    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push_1d4'
     # db_path = '/home/hjy/ros2_quadruped/data/rfmpc_sim_push/rfmpc_sim_push_0.db3'
     # output_directory = './output_csvs_sim_compare/rfmpc_sim_push'
     # db_path = '/home/hjy/ros2_quadruped/data/cmpc_sim_push/cmpc_sim_push_0.db3'
     # output_directory = './output_csvs_sim_compare/cmpc_sim_push'
+    # db_path = '/home/hjy/ros2_quadruped/realrobotTIE/oursMPC_line_0.db3'
+    # output_directory = './output_csvs_realrobotTIE_compare/oursMPC_line'
+    # db_path = '/home/hjy/ros2_quadruped/realrobotTIE/RFMPC_sin_0.db3'
+    # output_directory = './output_csvs_realrobotTIE_compare/RFMPC_sin'
+    db_path = '/home/hjy/ros2_quadruped/realrobotTIE/go2_data_0.db3'
+    output_directory = './output_csvs_realrobotTIE_compare/RFMPC_sin2'
     read_and_process_db3_multiple_files(db_path, output_directory)
 
 # import sqlite3

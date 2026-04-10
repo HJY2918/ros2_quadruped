@@ -20,7 +20,7 @@ local_planner: #包名
     local_footstep_planner:
         grf_weight: 0.5
         period: 0.36 # s 最好是timestep的整数倍
-        ground_clearance: 0.07
+        ground_clearance: 0.07 # m 足底离地高度，过高可能导致不稳定，过低可能导致碰撞
         standing_error_threshold: 0.03 # m 没用
         foothold_obj_threshold: 0.001 # 最小步长，超过该步长才判定为落脚点
         obj_fun_layer: traversability # grid map才用到

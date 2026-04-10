@@ -8,4 +8,6 @@ output_csvs_realrobot/go2_data*
 output_csvs_sim_compare/manifoldmpc*
 output_csvs_sim_compare/rfmpc*
 output_csvs_sim_compare/nmpc*
+output_csvs_sim_compare/RF*
 read_db3/_matlab_custom_msgs
+realrobotTIE/

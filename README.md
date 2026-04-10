@@ -189,7 +189,7 @@ ros2 launch rviz_interface rvizview.launch.py
 ros2 bag record -a -o ./data/go2_data
 ```
 
-*(或使用 `ros2 bag record -o ./data/go2_data /leg_controller/grf_array /leg_controller/robot_state_topic /leg_controller/trajectry_robot_state` 记录关键数据)*
+*(或使用 `ros2 bag record -o ./data/go2_data /leg_controller/grf_array /leg_controller/robot_state_topic /leg_controller/trajectry_robot_state /local_planner/reference_state /local_planner/robot_plan /leg_controller/leg_command_array` 记录关键数据)*
 
 **回放数据及 RViz 可视化：**
 
@@ -204,7 +204,7 @@ ros2 launch rviz_interface replay.launch.py  # 启动 robot_state_publisher 播�
 修改 `read_db3/read_db3.py` 脚本中的 `.db3` 文件路径和输出目录，然后执行：
 
 ```bash
-python3 ./commands/read_db3/read_db3.py
+python3 ./read_db3/read_db3.py
 
 ```
 

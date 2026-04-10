@@ -3,7 +3,8 @@ PlotCfg.fs = 20;   % 字号 (稍微调小一点防止重叠)
 PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
-folders = { './manifoldmpc_sim_push/', './rfmpc_sim_push/'};
+% folders = { './manifoldmpc_sim_push/', './rfmpc_sim_push/'};
+folders = {'./RFMPC_sin','./RFMPC_sin'};
 names   = { 'Ours', 'RF-MPC'};
 Num = numel(folders);
 
