@@ -193,41 +193,30 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
 
 
 if __name__ == "__main__":
-    # db_path = '/home/hjy/ros2_quadruped/data/go2_data2_sim/go2_data2_sim_0.db3'
-    # output_directory = './output_csvs_realrobot/go2_data2_sim'
-    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim/manifoldmpc_sim_0.db3'
-    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim'
-    # db_path = '/home/hjy/ros2_quadruped/data/rfmpc_sim/rfmpc_sim_0.db3'
-    # output_directory = './output_csvs_sim_compare/rfmpc_sim'
-    # db_path = '/home/hjy/ros2_quadruped/data/nmpc_sim/nmpc_sim_0.db3'
-    # output_directory = './output_csvs_sim_compare/nmpc_sim'
-    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim1/manifoldmpc_sim1_0.db3'
-    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim1'
-    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim2/manifoldmpc_sim2_0.db3'
-    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim2'
-    # db_path = '/home/hjy/ros2_quadruped/data/rfmpc_sim1/rfmpc_sim1_0.db3'
-    # output_directory = './output_csvs_sim_compare/rfmpc_sim1'
-    # db_path = '/home/hjy/ros2_quadruped/data/nmpc_sim1/nmpc_sim1_0.db3'
-    # output_directory = './output_csvs_sim_compare/nmpc_sim1'
-    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim_push/manifoldmpc_sim_push_0.db3'
-    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push'
-    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim_push_0d8/manifoldmpc_sim_push_0d8_0.db3'
-    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push_0d8'
-    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim_push_1d2/manifoldmpc_sim_push_1d2_0.db3'
-    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push_1d2'
-    # db_path = '/home/hjy/ros2_quadruped/data/manifoldmpc_sim_push_1d4/manifoldmpc_sim_push_1d4_0.db3'
-    # output_directory = './output_csvs_sim_compare/manifoldmpc_sim_push_1d4'
-    # db_path = '/home/hjy/ros2_quadruped/data/rfmpc_sim_push/rfmpc_sim_push_0.db3'
-    # output_directory = './output_csvs_sim_compare/rfmpc_sim_push'
-    # db_path = '/home/hjy/ros2_quadruped/data/cmpc_sim_push/cmpc_sim_push_0.db3'
-    # output_directory = './output_csvs_sim_compare/cmpc_sim_push'
-    # db_path = '/home/hjy/ros2_quadruped/realrobotTIE/oursMPC_line_0.db3'
-    # output_directory = './output_csvs_realrobotTIE_compare/oursMPC_line'
-    # db_path = '/home/hjy/ros2_quadruped/realrobotTIE/RFMPC_sin_0.db3'
-    # output_directory = './output_csvs_realrobotTIE_compare/RFMPC_sin'
-    db_path = '/home/hjy/ros2_quadruped/realrobotTIE/go2_data_0.db3'
-    output_directory = './output_csvs_realrobotTIE_compare/RFMPC_sin2'
-    read_and_process_db3_multiple_files(db_path, output_directory)
+    # 固定基准路径
+    base_db_dir = '/media/hjy/Hu/博士期间论文投稿/Quadruped-四足/四足实验视频/实验数据2026'
+    base_out_dir = './data_and_plotfunc/experiment_data'
+
+    # 在这里列出所有变化的名字
+    data_names = [
+        # 'go2_data_0',
+        # 'oursMPC_line_0',
+        'oursMPC_sin_0',
+        # 'oursMPC_terrain_0',
+        # 'RFMPC_line_0',
+        # 'RFMPC_sin_0',
+        # 'RFMPC_terrain2_0',
+        # 'RFMPC_terrain_0',
+    ]
+
+    for name in data_names:
+        # 自动拼接出完整的 .db3 路径和输出文件夹路径
+        db_path = os.path.join(base_db_dir, f"{name}.db3")
+        output_directory = os.path.join(base_out_dir, name)
+
+        print(f"正在处理: {db_path} \n  输出到: {output_directory}")
+        read_and_process_db3_multiple_files(db_path, output_directory)
+        print(f"处理完成: {db_path}\n" + "-"*50)
 
 # import sqlite3
 # from rclpy.serialization import deserialize_message

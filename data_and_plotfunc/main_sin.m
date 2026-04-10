@@ -4,8 +4,12 @@ PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
 % folders = { './manifoldmpc_sim1/', './rfmpc_sim1/'};
-folders = { './RFMPC_sin/', './RFMPC_sin2/'};
+% folders = { './experiment_data/oursMPC_line_0/', './experiment_data/RFMPC_line_0/'};
+folders = { './experiment_data/oursMPC_terrain_0/', './experiment_data/RFMPC_terrain2_0/'};
 names   = { 'Ours', 'RF-MPC'};
+% t_search_starts = [115.0, 35.0]; % 为每个 folder 单独设置开始查找的起步时间 (单位: 秒)，例如 [2.5, 3.0]
+t_search_starts = [77.0, 35.0];
+% t_search_starts = [115.0, 35.0];
 Num = numel(folders);
 
 % 黄金配色方案 (RGB + Alpha)
@@ -18,8 +22,11 @@ PlotCfg.lw_ref  = 5; % 底层参考线最粗
 PlotCfg.lw_base = 4.0; % 中间层略细
 PlotCfg.lw_ours = 3.0; % 顶层最细，边缘能透出下面的蓝色
 
-% xlim
-PlotCfg.t_win = [0, 25];
+% xlim (时间窗口配置)
+% 注：底层的 shift_time 逻辑已经把"找到的那个起始时间"统一平移对齐到了 t=0
+% 因此这里的 0 就是你查找的起步点。只需要修改 plot_duration 即可控制往后画多少秒
+PlotCfg.plot_duration = 7; % 想往后绘制的时间长度 (单位：秒，比如 20 秒)
+PlotCfg.t_win = [2, PlotCfg.plot_duration];
 
 
 v_th = 0.1;     
@@ -41,7 +48,8 @@ for i = 1:Num
     Ref{i} = load_reference_raw(folders{i}, t0_base); 
     S{i}   = load_method_state_grf_raw(folders{i}, t0_base); 
     
-    idx0 = find_ref_start_index(Ref{i}, v_th, K)-500; 
+    % 传入自定义查找起始时间，并防止 -500 后索引越界变成负数
+    idx0 = max(1, find_ref_start_index(Ref{i}, v_th, K, t_search_starts(i)) - 500); 
     t0_ref = Ref{i}.t(idx0);
     
     Ref{i}.t0 = t0_ref;
@@ -494,13 +502,23 @@ function S = load_method_state_grf_raw(folder, t0)
 end
 
 
-function idx0 = find_ref_start_index(Ref, v_th, K)
+function idx0 = find_ref_start_index(Ref, v_th, K, t_search_start)
+if nargin < 4
+    t_search_start = 0;
+end
+
+% 找到满足 t >= t_search_start 的第一个索引作为查找起点
+idx_start = find(Ref.t >= t_search_start, 1);
+if isempty(idx_start)
+    idx_start = 1;
+end
+
 vnorm = sqrt(Ref.vx.^2 + Ref.vy.^2 + Ref.vz.^2);
 
 flag = vnorm > v_th;
-% 找到第一个"连续K个为真"的位置
+% 从 idx_start 开始寻找第一个"连续K个为真"的位置
 idx0 = NaN;
-for i = 1:(numel(flag)-K+1)
+for i = idx_start:(numel(flag)-K+1)
     if all(flag(i:i+K-1))
         idx0 = i;
         break;
@@ -508,8 +526,8 @@ for i = 1:(numel(flag)-K+1)
 end
 
 if isnan(idx0)
-    % 兜底：如果一直没超过阈值，就取第一个样本
-    idx0 = 1;
+    % 兜底：如果一直没超过阈值，就取查找的起始样本
+    idx0 = idx_start;
 end
 end
 

@@ -2,6 +2,8 @@ build/
 install/
 log/
 data/
+data_and_plotfunc/sim_data
+data_and_plotfunc/experiment_data
 src/nmpc_controller/scripts/utils/casadi # Ignore casadi files
 src/nmpc_controller/scripts/generated_codes # Ignore generated codes
 output_csvs_realrobot/go2_data*
