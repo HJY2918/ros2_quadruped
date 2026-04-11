@@ -522,7 +522,7 @@ void LocalPlanner::getReference()
                 cmd_vel_[0] * cos(yaw) - cmd_vel_[1] * sin(yaw);
             current_cmd_vel[1] =
                 cmd_vel_[0] * sin(yaw) + cmd_vel_[1] * cos(yaw);
-            current_cmd_vel[0] = cmd_vel_[0];
+            // current_cmd_vel[0] = cmd_vel_[0];
             // current_cmd_vel[1] = cmd_vel_[1];
             
             for (int j = 0; j < 6; j++) {
