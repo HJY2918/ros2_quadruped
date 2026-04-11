@@ -497,12 +497,12 @@ void LocalPlanner::getReference()
         ref_body_plan_(0, 4) = 0;   // pitch
         // ref_body_plan_(0, 4) = stand_pose_[2];  // pitch
         ref_body_plan_(0, 5) = stand_pose_[3];  // yaw
-        // ref_body_plan_(0, 6) = cmd_vel_[0] * cos(current_state_[5]) -
-        //                        cmd_vel_[1] * sin(current_state_[5]);
-        // ref_body_plan_(0, 7) = cmd_vel_[0] * sin(current_state_[5]) +
-        //                        cmd_vel_[1] * cos(current_state_[5]);
-        ref_body_plan_(0, 6) = cmd_vel_[0];
-        ref_body_plan_(0, 7) = cmd_vel_[1];
+        ref_body_plan_(0, 6) = cmd_vel_[0] * cos(current_state_[5]) -
+                               cmd_vel_[1] * sin(current_state_[5]);
+        ref_body_plan_(0, 7) = cmd_vel_[0] * sin(current_state_[5]) +
+                               cmd_vel_[1] * cos(current_state_[5]);
+        // ref_body_plan_(0, 6) = cmd_vel_[0];
+        // ref_body_plan_(0, 7) = cmd_vel_[1];
         ref_body_plan_(0, 8) = cmd_vel_[2];
         ref_body_plan_(0, 9) = cmd_vel_[3];
         ref_body_plan_(0, 10) = cmd_vel_[4];
@@ -518,12 +518,12 @@ void LocalPlanner::getReference()
             Eigen::VectorXd current_cmd_vel = cmd_vel_;
 
             double yaw = ref_body_plan_(i - 1, 5);
-            // current_cmd_vel[0] =
-            //     cmd_vel_[0] * cos(yaw) - cmd_vel_[1] * sin(yaw);
-            // current_cmd_vel[1] =
-            //     cmd_vel_[0] * sin(yaw) + cmd_vel_[1] * cos(yaw);
+            current_cmd_vel[0] =
+                cmd_vel_[0] * cos(yaw) - cmd_vel_[1] * sin(yaw);
+            current_cmd_vel[1] =
+                cmd_vel_[0] * sin(yaw) + cmd_vel_[1] * cos(yaw);
             current_cmd_vel[0] = cmd_vel_[0];
-            current_cmd_vel[1] = cmd_vel_[1];
+            // current_cmd_vel[1] = cmd_vel_[1];
             
             for (int j = 0; j < 6; j++) {
                 if (i == 1) {
@@ -857,4 +857,3 @@ void LocalPlanner::publishLocalPlan() {
 
     reference_pub_->publish(interp_ref_state_);
 }
-

@@ -492,16 +492,16 @@ bool LegController::updateControl()
         return false;
       }
 
-      if (abs(effort) >= torque_limits_[j]) {
-        RCLCPP_WARN(get_node()->get_logger(),
-            "Leg %d motor %d: total effort = %5.3f Nm exceeds threshold of "
-            "%5.3f Nm, protection activated",
-            i, j, effort, torque_limits_[j]);
-        effort =
-            std::min(std::max(effort, -torque_limits_[j]), torque_limits_[j]);
-        control_mode_ = ControlMode::INVALID;
-        return false;
-      }
+      // if (abs(effort) >= torque_limits_[j]) {
+      //   RCLCPP_WARN(get_node()->get_logger(),
+      //       "Leg %d motor %d: total effort = %5.3f Nm exceeds threshold of "
+      //       "%5.3f Nm, protection activated",
+      //       i, j, effort, torque_limits_[j]);
+      //   effort =
+      //       std::min(std::max(effort, -torque_limits_[j]), torque_limits_[j]);
+      //   control_mode_ = ControlMode::INVALID;
+      //   return false;
+      // }
       leg_command_array_msg_.leg_commands.at(i)
           .motor_commands.at(j)
           .pos_component = pos_component;
