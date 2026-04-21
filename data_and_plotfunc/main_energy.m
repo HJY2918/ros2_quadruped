@@ -4,8 +4,9 @@ PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
 % folders = { './manifoldmpc_sim2/'};
-folders = {'./experiment_data/RF_MPC_sim_2_0'};
-names   = { 'Ours'};
+% folders = {'./experiment_data/RF_MPC_sim_2_0'};
+folders = { './experiment_data/oursMPC_line_0/', './experiment_data/RFMPC_line_0/'};
+names   = { 'Ours', 'RF-MPC'};
 Num = numel(folders);
 
 % 黄金配色方案 (RGB + Alpha)
@@ -22,7 +23,7 @@ PlotCfg.lw_base = 2.0; % 中间层略细
 PlotCfg.lw_ours = 1; % 顶层最细，边缘能透出下面的蓝色
 
 % xlim
-PlotCfg.t_win = [0, 25];
+PlotCfg.t_win = [1.0, 9.8];
 v_th = 0.02;     
 K    = 1;        
 dt_grid = 0.002; 

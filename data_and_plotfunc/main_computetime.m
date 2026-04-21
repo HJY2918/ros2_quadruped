@@ -13,8 +13,9 @@ PlotCfg.c_base  = [0.000, 0.447, 0.741];   % RF-MPC: 科技蓝
 PlotCfg.c_limit = [1.000, 0.000, 0.000];   
 
 % ---------------- Path & Folder Config ----------------
-% folders = { './manifoldmpc_sim1/', './rfmpc_sim1/'};
-folders = {'./RFMPC_sin','./RFMPC_sin2'};
+folders = { './manifoldmpc_sim1/', './rfmpc_sim1/'};
+% folders = {'./RFMPC_sin','./RFMPC_sin2'};
+% folders = { './experiment_data/oursMPC_line_0/', './experiment_data/RFMPC_line_0/'};
 names   = { 'Ours', 'RF-MPC'};
 Num = numel(folders);
 
