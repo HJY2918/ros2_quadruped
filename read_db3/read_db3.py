@@ -195,18 +195,28 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
 if __name__ == "__main__":
     # 固定基准路径
     base_db_dir = '/media/hjy/Hu/博士期间论文投稿/Quadruped-四足/四足实验视频/实验数据2026'
+    # base_db_dir = './data'
     base_out_dir = './data_and_plotfunc/experiment_data'
 
     # 在这里列出所有变化的名字
     data_names = [
         # 'go2_data_0',
         # 'oursMPC_line_0',
-        'oursMPC_sin_0',
+        # 'oursMPC_sin_0',
+        # 'oursMPC_sin_2_0',
         # 'oursMPC_terrain_0',
         # 'RFMPC_line_0',
         # 'RFMPC_sin_0',
+        # 'RFMPC_sin_2_0',
         # 'RFMPC_terrain2_0',
         # 'RFMPC_terrain_0',
+        # 'RF_MPC_sim_0',
+        # 'Ours_MPC_sim_0',
+        # '9kg_417_0',
+        # '12kg_417_0',
+        # '15kg_417_0',
+        # 'rfmpc_9kg_418_0',
+        'rfmpc_12kg_418_0',
     ]
 
     for name in data_names:

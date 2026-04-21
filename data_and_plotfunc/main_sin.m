@@ -4,9 +4,13 @@ PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
 % folders = { './manifoldmpc_sim1/', './rfmpc_sim1/'};
-folders = { './experiment_data/oursMPC_line_0/', './experiment_data/RFMPC_line_0/'};
+% folders = { './experiment_data/oursMPC_line_0/', './experiment_data/RFMPC_line_0/'};
+folders = { './experiment_data/oursMPC_sin_2_0/', './experiment_data/RFMPC_sin_2_0/'};
 names   = { 'Ours', 'RF-MPC'};
-t_search_starts = [70.0, 70.0]; % 为每个 folder 单独设置开始查找的起步时间 (单位: 秒)，例如 [2.5, 3.0]
+% t_search_starts = [115.0, 35.0]; % 为每个 folder 单独设置开始查找的起步时间 (单位: 秒)，例如 [2.5, 3.0]
+% t_search_starts = [0.0, 123.0];
+t_search_starts = [0.0, 0.0];
+% t_search_starts = [115.0, 35.0];
 Num = numel(folders);
 
 % 黄金配色方案 (RGB + Alpha)
@@ -20,9 +24,9 @@ PlotCfg.lw_base = 4.0; % 中间层略细
 PlotCfg.lw_ours = 3.0; % 顶层最细，边缘能透出下面的蓝色
 
 % xlim (时间窗口配置)
-% 注：底层的 shift_time 逻辑已经把“找到的那个起始时间”统一平移对齐到了 t=0
+% 注：底层的 shift_time 逻辑已经把"找到的那个起始时间"统一平移对齐到了 t=0
 % 因此这里的 0 就是你查找的起步点。只需要修改 plot_duration 即可控制往后画多少秒
-PlotCfg.plot_duration = 12; % 想往后绘制的时间长度 (单位：秒，比如 20 秒)
+PlotCfg.plot_duration = 15; % 想往后绘制的时间长度 (单位：秒，比如 20 秒)
 PlotCfg.t_win = [0, PlotCfg.plot_duration];
 
 
@@ -297,18 +301,18 @@ function plot_compare_xy_pitch_dot(t, RefPlot, M, PlotCfg)
     % Subplot 1: vx
     subplot(3,1,1); hold on; grid on;
     % 1. 先画底层的参考轨迹 (最粗，灰色虚线)
-    plot(t, RefPlot.vx, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{x}^d$');
+    plot(t, -RefPlot.vx, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{x}^d$');
     % 2. 再画 RF-MPC (中间层，半透明蓝)
     plot(t, M{2}.vx, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     % 3. 最后画 Ours (最顶层，亮红)
-    plot(t, M{1}.vx, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
+    plot(t, -M{1}.vx, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);
     ylabel('$\dot{x}$ [m/s]', 'Interpreter','latex');
     legend('Interpreter','latex','Location','eastoutside');
 
     % Subplot 2: vy
     subplot(3,1,2); hold on; grid on;
-    plot(t, RefPlot.vy, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{y}^d$');
+    plot(t, RefPlot.roll, '--', 'Color', PlotCfg.c_ref, 'LineWidth', PlotCfg.lw_ref, 'DisplayName', '$\dot{y}^d$');
     plot(t, M{2}.vy, '-', 'Color', M{2}.color, 'LineWidth', M{2}.lw, 'DisplayName', M{2}.name);
     plot(t, M{1}.vy, '-', 'Color', M{1}.color, 'LineWidth', M{1}.lw, 'DisplayName', M{1}.name);
     xlim([PlotCfg.t_win(1) PlotCfg.t_win(2)]);

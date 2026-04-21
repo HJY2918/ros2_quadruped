@@ -4,7 +4,7 @@ PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
 % folders = { './manifoldmpc_sim2/'};
-folders = {'./RFMPC_sin2'};
+folders = {'./experiment_data/RF_MPC_sim_2_0'};
 names   = { 'Ours'};
 Num = numel(folders);
 

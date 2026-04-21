@@ -22,8 +22,8 @@ PlotCfg.lw_ours = 3.0; % 顶层最细，边缘能透出下面的蓝色
 % xlim (时间窗口配置)
 % 注：底层的 shift_time 逻辑已经把“找到的那个起始时间”统一平移对齐到了 t=0
 % 因此这里的 0 就是你查找的起步点。只需要修改 plot_duration 即可控制往后画多少秒
-PlotCfg.plot_duration = 9.5; % 想往后绘制的时间长度 (单位：秒，比如 20 秒)
-PlotCfg.t_win = [0, PlotCfg.plot_duration];
+PlotCfg.plot_duration = 9.8; % 想往后绘制的时间长度 (单位：秒，比如 20 秒)
+PlotCfg.t_win = [1.0, PlotCfg.plot_duration];
 
 
 v_th = 0.1;     

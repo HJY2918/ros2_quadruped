@@ -228,10 +228,12 @@ void KeyboardInput::timer_callback() {
         // }
 
 
+        
+        
         // ----------------------------Trot步态测试-------------------------------
         const float MAX_VEL_FWD = 1.0f;  // 第一阶段最大直线速度 (1.0 m/s)
-        const float MAX_VEL_TURN = 0.6f; // 第二阶段转弯时的线速度 (0.6 m/s)
-        const float MAX_YAW_RATE = 0.3f; // 最大转向角速度 (0.6 rad/s)
+        const float MAX_VEL_TURN = 0.5f; // 第二阶段转弯时的线速度 (0.3 m/s)
+        const float MAX_YAW_RATE = 0.25f; // 最大转向角速度 (0.5 rad/s)
 
         // 默认清空侧向和俯仰速度
         inputs_.lx = 0.0f; 
@@ -303,6 +305,63 @@ void KeyboardInput::timer_callback() {
             current_mode_ = ControlMode::MANUAL;
             RCLCPP_INFO(get_logger(), ">>> BENCHMARK: FINISHED! Returning to MANUAL.");
         }
+        
+
+        // // ----------------------------菱形平移轨迹测试-------------------------------
+        // const float V_DIAG = 0.4f; // 降低对角线方向 XY 轴分量速度至更加安全的 0.4 m/s
+
+        // // 局部辅助函数：生成梯形速度缩放因子 (0 -> 1 -> 0)
+        // // 每段持续 4s：0-1s加速，1-3s匀速，3-4s减速
+        // auto get_scale = [](float t_phase) {
+        //     if (t_phase < 1.0f) return t_phase;              // 加速段
+        //     if (t_phase < 3.0f) return 1.0f;                 // 匀速段
+        //     return std::max(0.0f, 4.0f - t_phase);           // 减速段
+        // };
+
+        // // 默认清空所有输入
+        // inputs_.lx = 0.0f; 
+        // inputs_.ly = 0.0f; 
+        // inputs_.rx = 0.0f; 
+        // inputs_.ry = 0.0f; 
+
+        // if (t < 1.0f) {
+        //     // 0 - 1s: 保持静止热身
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 0-1s IDLE");
+        // } 
+        // else if (t < 5.0f) {
+        //     // 1 - 5s: 右前方45° (+lx, +ly)
+        //     float scale = get_scale(t - 1.0f);
+        //     inputs_.lx = V_DIAG * scale;
+        //     inputs_.ly = V_DIAG * scale;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 1-5s FORWARD-RIGHT");
+        // } 
+        // else if (t < 9.0f) {
+        //     // 5 - 9s: 左前方45° (-lx, +ly)
+        //     float scale = get_scale(t - 5.0f);
+        //     inputs_.lx = -V_DIAG * scale;
+        //     inputs_.ly = V_DIAG * scale;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 5-9s FORWARD-LEFT");
+        // } 
+        // else if (t < 13.0f) {
+        //     // 9 - 13s: 左后方45° (-lx, -ly)
+        //     float scale = get_scale(t - 9.0f);
+        //     inputs_.lx = -V_DIAG * scale;
+        //     inputs_.ly = -V_DIAG * scale;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 9-13s BACKWARD-LEFT");
+        // } 
+        // else if (t < 17.0f) {
+        //     // 13 - 17s: 右后方45° (+lx, -ly)
+        //     float scale = get_scale(t - 13.0f);
+        //     inputs_.lx = V_DIAG * scale;
+        //     inputs_.ly = -V_DIAG * scale;
+        //     RCLCPP_INFO_ONCE(get_logger(), ">>> BENCHMARK: 13-17s BACKWARD-RIGHT");
+        // } 
+        // else {
+        //     // > 17s: 彻底停止，退出基准测试模式
+        //     current_mode_ = ControlMode::MANUAL;
+        //     RCLCPP_INFO(get_logger(), ">>> BENCHMARK: FINISHED! Returning to MANUAL.");
+        // }
+      
     } else if (current_mode_ == ControlMode::MANUAL)
     {
         // --- 手动模式：执行原有的平滑累加逻辑 ---

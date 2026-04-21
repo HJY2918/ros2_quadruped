@@ -5,8 +5,9 @@ PlotCfg.fn = 'Times New Roman';
 % ---------------- Config (视觉配置) ----------------
 % folders = { './manifoldmpc_sim1/', './rfmpc_sim1/'};
 % folders = { './experiment_data/oursMPC_line_0/', './experiment_data/RFMPC_line_0/'};
-% folders = { './experiment_data/go2_data_0/', './experiment_data/RFMPC_sin_0/'};
-folders = { './experiment_data/oursMPC_terrain_0/', './experiment_data/RFMPC_terrain_0/'};
+% folders = { './experiment_data/RF_MPC_sim_2_0/', './experiment_data/RF_MPC_sim_2_0/'};
+folders = { './experiment_data/Ours_MPC_sim_0/', './experiment_data/RF_MPC_sim_0/'};
+% folders = { './experiment_data/oursMPC_terrain_0/', './experiment_data/RFMPC_terrain_0/'};
 names   = { 'Ours', 'RF-MPC'};
 Num = numel(folders);
 
@@ -21,7 +22,7 @@ PlotCfg.lw_base = 4.0; % 中间层略细
 PlotCfg.lw_ours = 3.0; % 顶层最细，边缘能透出下面的蓝色
 
 % xlim
-PlotCfg.t_win = [0, 200];
+PlotCfg.t_win = [10, 26];
 
 
 v_th = 0.1;     
