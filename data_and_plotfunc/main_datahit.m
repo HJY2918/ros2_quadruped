@@ -7,8 +7,8 @@ PlotCfg.fn = 'Times New Roman';
 % folder = './experiment_data/9kg_417_0';  % 8-14s and 53s-57s
 % folder = './experiment_data/12kg_417_0'; % 53-58s and 93-97s and 126s-131s
 % folder = './experiment_data/15kg_417_0'; % fail: 7-11s&131-136s, success:60-65s & 94-98s
-folder = './experiment_data/rfmpc_9kg_418_0'; % 8-13s and 60-64s
-% folder = './experiment_data/rfmpc_12kg_418_0'; % 
+% folder = './experiment_data/rfmpc_9kg_418_0'; % 8-13s and 60-64s
+folder = './experiment_data/rfmpc_12kg_418_0'; % 39-45s
 name   = 'Ours';
 
 PlotCfg.c_ref  = [0.4 0.4 0.4];              
@@ -23,7 +23,7 @@ t_max_cap = inf;
 % ---------------- GRF-based alignment ----------------
 dF_th = 80;        % 突变量阈值，单位 N，可自行调
 K     = 1;         % 连续满足阈值的点数
-pre_shift = 0.00;  % 若想让触发点前保留一点时间，可设为 0.05 之类
+pre_shift = 10.00;  % 若想让触发点前保留一点时间，可设为 0.05 之类
 
 % ---------------- Load data ----------------
 state_table = readtable(fullfile(folder, 'leg_controller_robot_state_topic.csv'));
@@ -32,7 +32,7 @@ t0_base = state_table.timestamp(1);
 S = load_method_state_grf_raw(folder, t0_base);
 
 % ---------------- Align start time using GRF jump ----------------
-idx0 = find_grf_start_index(S, dF_th, K)-5000;
+idx0 = find_grf_start_index(S, dF_th, K);
 
 t0_align = S.grf_t(idx0) - pre_shift;
 t0_align = max(t0_align, 0);
