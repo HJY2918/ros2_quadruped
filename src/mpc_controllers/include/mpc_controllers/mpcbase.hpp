@@ -23,6 +23,9 @@
 // 存储robotplan_diagnostics诊断信息的结构体
 struct MPCDiagnostics {
     double compute_time;
+    double lineartime = 0.0;
+    double qpconstrution_time = 0.0;
+    double qpsolving_time = 0.0;
     void loadDiagnosticsMsg(quad_msgs::msg::RobotPlanDiagnostics &msg) {
         msg.compute_time = compute_time;
     }

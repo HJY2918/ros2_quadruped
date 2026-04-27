@@ -13,5 +13,8 @@ uint32[] plan_indices
 # ID:CONNECT_STANCE, LEAP_STANCE(跳跃支撑), FLIGHT, LAND_STANCE                    
 uint32[] primitive_ids             
 # local planner time     
-float64 compute_time                     
+float64 compute_time
+float64 lineartime
+float64 qpconstrution_time
+float64 qpsolving_time                     
 quad_msgs/RobotPlanDiagnostics diagnostics 

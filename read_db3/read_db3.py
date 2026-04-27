@@ -88,7 +88,14 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
                         fieldnames = ['timestamp']  
 
                 elif msg_type == RobotPlan:
-                    fieldnames = ['timestamp', 'compute_time']
+                    # fieldnames = ['timestamp', 'compute_time']
+                    fieldnames = [
+                        'timestamp', 
+                        'compute_time', 
+                        'lineartime', 
+                        'qpconstrution_time', 
+                        'qpsolving_time'
+                    ]
 
                 # --- 新增 LegCommandArray 表头逻辑 ---
                 elif msg_type == LegCommandArray:
@@ -165,6 +172,9 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
 
                     elif msg_type == RobotPlan:
                         row_dict['compute_time'] = msg.compute_time
+                        row_dict['lineartime'] = msg.lineartime
+                        row_dict['qpconstrution_time'] = msg.qpconstrution_time
+                        row_dict['qpsolving_time'] = msg.qpsolving_time
                         
                     # --- 新增解析 LegCommandArray 逻辑 ---
                     elif msg_type == LegCommandArray:
@@ -194,8 +204,8 @@ def read_and_process_db3_multiple_files(db_path, output_dir):
 
 if __name__ == "__main__":
     # 固定基准路径
-    base_db_dir = '/media/hjy/Hu/博士期间论文投稿/Quadruped-四足/四足实验视频/实验数据2026'
-    # base_db_dir = './data'
+    # base_db_dir = '/media/hjy/Hu/博士期间论文投稿/Quadruped-四足/四足实验视频/实验数据2026'
+    base_db_dir = './data'
     base_out_dir = './data_and_plotfunc/experiment_data'
 
     # 在这里列出所有变化的名字
@@ -217,7 +227,9 @@ if __name__ == "__main__":
         # '15kg_417_0',
         # 'rfmpc_9kg_418_0',
         # 'rfmpc_12kg_418_0',
-        'ourmpcsin4_22_0',
+        # 'ourmpcsin4_22_0',
+        'ours_time_0',
+        'rf_time_0',
     ]
 
     for name in data_names:

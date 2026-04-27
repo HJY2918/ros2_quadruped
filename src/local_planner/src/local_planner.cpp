@@ -764,8 +764,13 @@ void LocalPlanner::publishLocalPlan() {
     } 
     else
     {
-        local_body_planner_nonlinear_->getNLPDiagnostics().loadDiagnosticsMsg(
-        local_plan_msg.diagnostics);
+        // local_body_planner_nonlinear_->getNLPDiagnostics().loadDiagnosticsMsg(
+        // local_plan_msg.diagnostics);
+        auto diag = local_body_planner_nonlinear_->getNLPDiagnostics();
+        diag.loadDiagnosticsMsg(local_plan_msg.diagnostics);
+        local_plan_msg.lineartime = diag.lineartime;
+        local_plan_msg.qpconstrution_time = diag.qpconstrution_time;
+        local_plan_msg.qpsolving_time = diag.qpsolving_time;
     }
     
 

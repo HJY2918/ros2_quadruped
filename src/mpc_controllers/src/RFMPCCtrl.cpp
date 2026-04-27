@@ -150,6 +150,8 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
 {
     get_QP_sparse_form_eta(ref_traj); // 获取QP稀疏形式
 
+    // 3. QP求解计时
+    quad_utils::FunctionTimer timer_qp_solve("rfmpc_qp_solving");
 
     // 设置 QP 问题
     /*
@@ -216,6 +218,8 @@ bool RFMPCCtrl::computePlan(const Eigen::VectorXd &initial_state, const Eigen::M
     }
 
 	QP_CLEANUP_dense(myQP);
+
+    diagnostics_.qpsolving_time = 1000.0 * timer_qp_solve.reportSilent();
 
     return true;
 
@@ -365,6 +369,9 @@ void RFMPCCtrl::get_A_b(const Eigen::VectorXd &foot_positions_body_vec,
 
 void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
 {
+    // 1. 线性化计时
+    quad_utils::FunctionTimer timer_linear("rfmpc_linearization");
+
     int nX = 12;
     int nU = 12;
 
@@ -382,6 +389,11 @@ void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
     qt_ << xop, vop, Eigen::Vector3d::Zero(), wop;
 
     get_ABD_eta(); // 获取Ad_,Bd_,b_矩阵
+
+    diagnostics_.lineartime = 1000.0 * timer_linear.reportSilent();
+
+    // 2. QP问题构建计时
+    quad_utils::FunctionTimer timer_qp_cons("rfmpc_qp_construction");
 
     // lb <= Fz <= ub
     Eigen::MatrixXd Fzd_ = Eigen::MatrixXd::Zero(4, N_);
@@ -478,6 +490,8 @@ void RFMPCCtrl::get_QP_sparse_form_eta(const Eigen::MatrixXd &ref_traj)
         Aineq_.block(idx_A, idx_z, Fi.rows(), Fi.cols()) = Fi;
         bineq_.segment(idx_A, hi.size()) = hi;
     }
+
+    diagnostics_.qpconstrution_time = 1000.0 * timer_qp_cons.reportSilent();
 }
 
 

@@ -136,7 +136,10 @@ bool ManifoldMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen:
     Eigen::MatrixXd &foot_positions, Eigen::MatrixXd &foot_velocities, 
     Eigen::MatrixXd &state_traj, Eigen::MatrixXd &control_traj)
 {
+    // 1. 线性化计时
+    quad_utils::FunctionTimer timer_linear("manifold_linearization");
     get_FxFu(initial_state, ref_traj, foot_positions); // calculate Fx_ and Fu_
+    diagnostics_.lineartime = 1000.0 * timer_linear.reportSilent();
 
     // 输出Fx_, Fu_
     // std::stringstream Fx_ss, Fu_ss;
@@ -145,7 +148,10 @@ bool ManifoldMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen:
     // RCLCPP_INFO(node_->get_logger(), "Fx_: %s", Fx_ss.str().c_str());
     // RCLCPP_INFO(node_->get_logger(), "Fu_: %s", Fu_ss.str().c_str());
 
+    // 2. QP问题构建计时
+    quad_utils::FunctionTimer timer_qp_cons("manifold_qp_construction");
     get_QP_matrices(); // calculate Aeq_, beq_, bineq_
+    diagnostics_.qpconstrution_time = 1000.0 * timer_qp_cons.reportSilent();
 
     // 输出Hessian_， Aeq_, beq_, bineq_
     // std::stringstream Hessian_ss, Aeq_ss, beq_ss, bineq_ss;
@@ -159,7 +165,10 @@ bool ManifoldMPC::computePlan(const Eigen::VectorXd &initial_state, const Eigen:
     // RCLCPP_INFO(node_->get_logger(), "bineq_: %s", bineq_ss.str().c_str());
 
     
+    // 3. QP求解计时
+    quad_utils::FunctionTimer timer_qp_solve("manifold_qp_solving");
     bool success = solve_QP_qpSWIFT(initial_state, ref_traj, foot_positions, state_traj, control_traj);
+    diagnostics_.qpsolving_time = 1000.0 * timer_qp_solve.reportSilent();
 
     return success;
 
