@@ -4,10 +4,11 @@ PlotCfg.fs = 40;
 PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config ----------------
-% folder = './experiment_data/oursMPC_sin_2_0/';
+folder = './experiment_data/oursMPC_sin_2_0/';
 % folder = './experiment_data/RFMPC_sin_0';
+% folder = './experiment_data/ourmpcsin4_22_0';
 % folder = './experiment_data/oursMPC_terrain_0'; % 148s and 185s
-folder = './experiment_data/RFMPC_terrain_0'; % 160s and 200s
+% folder = './experiment_data/RFMPC_terrain_0'; % 160s and 200s
 name   = 'Ours';
 
 PlotCfg.c_ref  = [0.4 0.4 0.4];              

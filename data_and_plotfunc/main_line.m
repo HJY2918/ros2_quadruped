@@ -1,5 +1,5 @@
 clear; clc;
-PlotCfg.fs = 40;   % 字号 (稍微调小一点防止重叠)
+PlotCfg.fs = 35;   % 字号 (稍微调小一点防止重叠)
 PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
@@ -140,6 +140,14 @@ plot_compare_xy_pitch_dot(t_plot, RefPlot, M, PlotCfg);
 % plot_compare_xy_pitch_dot2(t_plot, RefPlot, M, PlotCfg);                 
 plot_compare_height_roll_pitch(t_plot, RefPlot, M, PlotCfg);      
 plot_compare_grf(t_plot, M, PlotCfg);
+
+% ---------------- RMSE statistics ----------------
+RMSE = cell(1, Num);
+for i = 1:Num
+    RMSE{i} = compute_rmse_all(M{i}, RefPlot);
+    fprintf('\n================ %s RMSE ================\n', M{i}.name);
+    disp(struct2table(RMSE{i}, 'AsArray', true));
+end
 
 % 新增：X-Y 平面空间轨迹对比图
 % plot_compare_xy_path(RefPlot, M, PlotCfg);
@@ -561,4 +569,44 @@ for k = 1:numel(f)
         S2.(name) = val(idx,:);
     end
 end
+end
+
+function RMSE = compute_rmse_all(Mi, RefPlot)
+    RMSE = struct();
+
+    RMSE.px = calc_rmse(Mi.px, RefPlot.px);
+    RMSE.py = calc_rmse(Mi.py, RefPlot.py);
+    RMSE.pz = calc_rmse(Mi.pz, RefPlot.pz);
+
+    RMSE.roll  = calc_rmse_angle(Mi.roll,  RefPlot.roll);
+    RMSE.pitch = calc_rmse_angle(Mi.pitch, RefPlot.pitch);
+    RMSE.yaw   = calc_rmse_angle(Mi.yaw,   RefPlot.yaw);
+
+    RMSE.vx = calc_rmse(Mi.vx, RefPlot.vx);
+    RMSE.vy = calc_rmse(Mi.vy, RefPlot.vy);
+    RMSE.vz = calc_rmse(Mi.vz, RefPlot.vz);
+
+    RMSE.wx = calc_rmse(Mi.wx, RefPlot.wx);
+    RMSE.wy = calc_rmse(Mi.wy, RefPlot.wy);
+    RMSE.wz = calc_rmse(Mi.wz, RefPlot.wz);
+end
+
+function val = calc_rmse(x, xd)
+    err = x - xd;
+    valid = ~(isnan(err) | isinf(err));
+    if any(valid)
+        val = sqrt(mean(err(valid).^2));
+    else
+        val = NaN;
+    end
+end
+
+function val = calc_rmse_angle(x, xd)
+    err = wrapToPi(x - xd);
+    valid = ~(isnan(err) | isinf(err));
+    if any(valid)
+        val = sqrt(mean(err(valid).^2));
+    else
+        val = NaN;
+    end
 end

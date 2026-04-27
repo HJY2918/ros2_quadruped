@@ -216,7 +216,8 @@ if __name__ == "__main__":
         # '12kg_417_0',
         # '15kg_417_0',
         # 'rfmpc_9kg_418_0',
-        'rfmpc_12kg_418_0',
+        # 'rfmpc_12kg_418_0',
+        'ourmpcsin4_22_0',
     ]
 
     for name in data_names:

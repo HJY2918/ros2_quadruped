@@ -1,7 +1,7 @@
 clear; clc;
 
 %% ===================== Global Plot Configuration =====================
-PlotCfg.fs = 20;
+PlotCfg.fs = 30;
 PlotCfg.fn = 'Times New Roman';
 
 PlotCfg.c_ref   = [0.4 0.4 0.4];
@@ -9,7 +9,7 @@ PlotCfg.lw_ref  = 3.0;
 PlotCfg.lw_line = 2.0;
 
 % 统一显示窗口：相对局部突变时刻 t_hit
-PlotCfg.t_win = [-1, 3];
+PlotCfg.t_win = [-0.3, 1.6];
 
 %% ===================== Dataset Configuration =====================
 folders = { ...
@@ -36,7 +36,7 @@ search_windows = [ ...
 fail_flags = [false, false, true, false, true];
 
 % 每组失败数据各自的截断时间（相对 t_hit = 0）
-fail_cutoff_times = [inf, inf, 0.29, inf, 0.53];
+fail_cutoff_times = [inf, inf, 0.29, inf, 0.58];
 
 %% ===================== Alignment Parameters =====================
 % -------- 先按你原始绘图函数做全局对齐 --------
@@ -61,7 +61,7 @@ names = cell(1, Num);
 for i = 1:Num
     % names{i} = sprintf('%s, %d kg (%.2f kg$\\cdot$m/s)', ...
     %     methods{i}, masses(i), P_vals(i));
-    names{i} = sprintf('%s (%d kg)', ...
+    names{i} = sprintf('%s(%d kg)', ...
         methods{i}, masses(i));
 end
 
@@ -209,6 +209,7 @@ function plot_compare_velocity(t, RefPlot, M, PlotCfg, fail_flags)
     end
     xline(0, ':k', 'LineWidth', 1.2, 'HandleVisibility', 'off');
     xlim([PlotCfg.t_win(1), PlotCfg.t_win(2)]);
+    ylim([-0.65, 0.25]);
     ylabel('$\dot{x}$ [m/s]', 'Interpreter','latex');
     legend('Interpreter','latex','Location','eastoutside');
 
@@ -236,6 +237,7 @@ function plot_compare_velocity(t, RefPlot, M, PlotCfg, fail_flags)
     end
     xline(0, ':k', 'LineWidth', 1.2, 'HandleVisibility', 'off');
     xlim([PlotCfg.t_win(1), PlotCfg.t_win(2)]);
+    ylim([-1, 0.5]);
     ylabel('$\dot{y}$ [m/s]', 'Interpreter','latex');
     legend('Interpreter','latex','Location','eastoutside');
 
@@ -263,6 +265,7 @@ function plot_compare_velocity(t, RefPlot, M, PlotCfg, fail_flags)
     end
     xline(0, ':k', 'LineWidth', 1.2, 'HandleVisibility', 'off');
     xlim([PlotCfg.t_win(1), PlotCfg.t_win(2)]);
+    ylim([-1.5, 0.5]);
     xlabel('Time [s]', 'Interpreter','latex');
     ylabel('$\dot{z}$ [m/s]', 'Interpreter','latex');
     legend('Interpreter','latex','Location','eastoutside');
@@ -300,6 +303,7 @@ function plot_compare_attitude(t, RefPlot, M, PlotCfg, fail_flags)
     end
     xline(0, ':k', 'LineWidth', 1.2, 'HandleVisibility', 'off');
     xlim([PlotCfg.t_win(1), PlotCfg.t_win(2)]);
+    ylim([-0.3, 1.6]);
     ylabel('Roll $\phi$ [rad]', 'Interpreter', 'latex');
     legend('Interpreter','latex','Location','eastoutside');
 
@@ -327,6 +331,7 @@ function plot_compare_attitude(t, RefPlot, M, PlotCfg, fail_flags)
     end
     xline(0, ':k', 'LineWidth', 1.2, 'HandleVisibility', 'off');
     xlim([PlotCfg.t_win(1), PlotCfg.t_win(2)]);
+    ylim([-0.4, 0.3]);
     ylabel('Pitch $\theta$ [rad]', 'Interpreter', 'latex');
     legend('Interpreter','latex','Location','eastoutside');
 
@@ -354,6 +359,7 @@ function plot_compare_attitude(t, RefPlot, M, PlotCfg, fail_flags)
     end
     xline(0, ':k', 'LineWidth', 1.2, 'HandleVisibility', 'off');
     xlim([PlotCfg.t_win(1), PlotCfg.t_win(2)]);
+    ylim([-0.5, 0.3]);
     xlabel('Time [s]', 'Interpreter','latex');
     ylabel('Yaw $\psi$ [rad]', 'Interpreter', 'latex');
     legend('Interpreter','latex','Location','eastoutside');

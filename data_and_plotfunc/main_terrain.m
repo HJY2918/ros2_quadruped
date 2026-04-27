@@ -1,5 +1,5 @@
 clear; clc;
-PlotCfg.fs = 40;   % 字号 (稍微调小一点防止重叠)
+PlotCfg.fs = 35;   % 字号 (稍微调小一点防止重叠)
 PlotCfg.fn = 'Times New Roman';
 
 % ---------------- Config (视觉配置) ----------------
